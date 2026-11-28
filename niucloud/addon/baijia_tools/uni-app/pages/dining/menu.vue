@@ -8,6 +8,8 @@
       <view class="muted address">{{ store.address }}</view>
       <view v-if="!store.open" class="note">门店休息中</view>
       <view v-else-if="!items.length" class="note">暂无可选餐品</view>
+      <KfcCart v-if="params.brand === 'kfc' && store.open" :items="items" :source="source" :city="params.city" :store="store.id" />
+      <template v-else>
       <view v-for="item in displayed" :key="item.id" class="card">
         <view class="name">{{ item.name }}</view>
         <view class="muted">{{ item.spec }}</view>
@@ -26,15 +28,18 @@
         <view>餐品合计 ¥{{ yuan(total) }}<view v-if="reviewing" class="muted">当前仅供预览，尚未开放支付</view></view>
         <button @click="reviewing = !reviewing">{{ reviewing ? '返回选餐' : '核对餐品' }}</button>
       </view>
+      </template>
     </template>
   </view>
 </template>
 <script setup>
+import KfcCart from '../../components/kfc-cart.vue'
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { getService } from '../../lib/services.mjs'
 const store = ref(null)
+const source = ref('')
 const items = ref([])
 const counts = ref(new Map())
 const reviewing = ref(false)
@@ -58,13 +63,14 @@ async function load() {
     if (!params.store) throw new Error('缺少门店编号')
     const { data } = await request.get(params.brand === 'kfc' ? 'baijia_tools/native/kfc' : 'baijia_tools/dining/catalog', params, { showErrorMessage: false })
     if (!data.store || !Array.isArray(data.items)) throw new Error('门店菜单无效')
+    source.value = data.source || ''
     store.value = data.store
     items.value = data.items
   } catch { error.value = true }
   finally { loading.value = false }
 }
 onLoad(query => {
-  params = { brand: query?.brand, city: query?.city, store: query?.store }
+  params = { brand: query?.brand, source: query?.source || '', city: query?.city, store: query?.store }
   // The WeChat page receives the raw query. The H5 router decodes it itself.
   // #ifdef MP-WEIXIN
   try { params.store = decodeURIComponent(params.store || '') }

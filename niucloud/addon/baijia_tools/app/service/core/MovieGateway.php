@@ -2,46 +2,13 @@
 namespace addon\baijia_tools\app\service\core;
 
 use core\exception\ApiException;
-use GuzzleHttp\Client;
 
-class MovieGateway
+class MovieGateway extends NativeTradeGateway
 {
-    public function __construct(private int $site) {}
-
-    public static function sign(array $params, string $key, string $secret): string
-    {
-        ksort($params, SORT_STRING);
-        $edge = 'apikey=' . $key . '&secret=' . $secret;
-        $parts = [$edge];
-        foreach ($params as $name => $value) {
-            if ($value !== null && $value !== '') $parts[] = $name . '=' . $value;
-        }
-        $parts[] = $edge;
-        return md5(implode('&', $parts));
-    }
-
-    public function call(string $method, array $params): array
-    {
-        $key = (string)env('HAOJINGKE.APIKEY', '');
-        $secret = (string)env('HAOJINGKE.SECRET', '');
-        if (!$key || !$secret || $this->site <= 0 || $this->site !== (int)env('HAOJINGKE.SITE_ID')) throw new ApiException('本站影票服务暂不可用');
-        if ($method === 'ordercreate' && !self::approved($params['third_orderid'] ?? '')) throw new ApiException('该笔影票尚待商户确认');
-        if (!in_array($method, ['schedulelist', 'seat'], true)) $params['sign'] = self::sign($params, $key, $secret);
-        try {
-            $response = (new Client(['timeout'=>10, 'connect_timeout'=>4, 'allow_redirects'=>false]))
-                ->post('https://api-gw.haojingke.com/index.php/v2/api/movie/' . $method, ['query'=>['apikey'=>$key] + $params]);
-            $body = json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
-        } catch (\Throwable $e) {
-            throw new ApiException('影票供应商响应中断，请稍后查看订单');
-        }
-        if ((string)($body['status_code'] ?? '') !== '200') throw new ApiException('影票供应商未确认请求，请刷新场次或联系商户', (int)($body['status_code'] ?? 0));
-        return is_array($body['data'] ?? null) ? $body['data'] : [];
-    }
-
-    public static function approved(string $sn): bool
-    {
-        return $sn !== '' && hash_equals((string)env('HAOJINGKE.MOVIE_APPROVED_ORDER', ''), $sn);
-    }
+    protected const PREFIX = 'movie';
+    protected const APPROVAL = 'HAOJINGKE.MOVIE_APPROVED_ORDER';
+    protected const CREATE_METHOD = 'ordercreate';
+    protected const UNSIGNED = ['schedulelist','seat'];
 
     public function seating(string $cinema, string $film, string $showId): array
     {

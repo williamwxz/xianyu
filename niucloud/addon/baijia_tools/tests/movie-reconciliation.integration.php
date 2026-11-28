@@ -7,6 +7,7 @@ use app\service\core\pay\CorePayEventService;
 use app\service\core\pay\CorePayService;
 use think\facade\Db;
 use think\facade\Event;
+use addon\baijia_tools\app\service\core\KfcSupply;
 
 $root = getenv('NIUCLOUD_TEST_ROOT') ?: dirname(__DIR__, 3);
 chdir($root);
@@ -15,7 +16,7 @@ $app = new think\App();
 $app->setRuntimePath(sys_get_temp_dir() . '/baijia-test-' . getmypid() . '/');
 $app->initialize();
 $prefix = config('database.connections.' . config('database.default'))['prefix'];
-foreach (['baijia_movie_order', 'pay', 'baijia_cps_order', 'member', 'member_account_log'] as $table) {
+foreach (['baijia_movie_order', 'pay', 'baijia_cps_order', 'member', 'member_account_log','sys_config'] as $table) {
     $ddl = Db::query("SHOW CREATE TABLE `{$prefix}{$table}`")[0]['Create Table'];
     Db::execute(preg_replace('/^CREATE TABLE/', 'CREATE TEMPORARY TABLE', $ddl));
 }
@@ -108,4 +109,76 @@ $cps = new CpsOrderService();
 verify(!$cps->save($source),'withdrawn rebate is isolated for manual reconciliation');
 verify((int)Db::name('baijia_cps_order')->where('order_sn','withdrawn')->value('credited') === 1,'failed reversal rolled back');
 verify($cps->save(['order_sn'=>'next','member_id'=>0,'status'=>1]+$source),'following order can advance');
+
+$schema = preg_replace('/^CREATE (?:TEMPORARY )?TABLE/', 'CREATE TEMPORARY TABLE', Db::query("SHOW CREATE TABLE `{$prefix}baijia_movie_order`")[0]['Create Table']);
+$schema = str_replace("{$prefix}baijia_movie_order","{$prefix}baijia_kfc_order",$schema);
+Db::execute($schema);
+$kfcGateway = new class($site) extends \addon\baijia_tools\app\service\core\KfcGateway {
+    public int $submitted = 0;
+    public int $status = 2;
+    public string $code = '';
+    public array $params = [];
+    public function call(string $method, array $params): array {
+        if ($method === 'kfcordercheck') return ['storeCode'=>'fixture-store','officialStatus'=>true,'name'=>'测试门店','address'=>'测试街',
+            'totalAmount'=>'6.39','goods'=>[['goodsId'=>'A1','goodsName'=>'拿铁','num'=>1]]];
+        if ($method === 'orderpay') {
+            ++$this->submitted;
+            $this->params = $params;
+            return [];
+        }
+        if ($method !== 'orderdetail' || $params !== ['third_orderid'=>$this->params['third_orderid']]) throw new RuntimeException('unexpected detail query');
+        return $this->params + ['status'=>$this->status,'orderid'=>'fixture-kfc','takeCode'=>$this->code];
+    }
+};
+// Site configuration and cache keys are isolated from real tenants.
+$configSite = random_int(10000000, 99999999);
+verify(KfcSupply::active($configSite) === 'mayi','existing site defaults to Mayi');
+KfcSupply::select($configSite,'paused');
+verify(KfcSupply::active($configSite+1) === 'mayi','source selection is site scoped');
+try {
+    KfcSupply::forNewOrder($configSite);
+    throw new RuntimeException('paused site accepted a new order');
+} catch (\core\exception\ApiException $e) {
+    verify(str_contains($e->getMessage(),'暂停'),'paused source blocks checkout');
+}
+verify(KfcSupply::gateway($configSite,['source'=>'mayi']) instanceof \addon\baijia_tools\app\service\core\KfcGateway,'paid order keeps its gateway while new orders are paused');
+verify(KfcSupply::gateway($configSite,[]) instanceof \addon\baijia_tools\app\service\core\KfcGateway,'legacy order keeps original gateway');
+try {
+    KfcSupply::select($configSite,'unconnected');
+    throw new RuntimeException('unconnected source saved');
+} catch (\core\exception\ApiException $e) {
+    verify(KfcSupply::active($configSite)==='paused','invalid selection preserves previous setting');
+}
+KfcSupply::select($configSite,'mayi');
+verify(KfcSupply::forNewOrder($configSite,'mayi')==='mayi','manual reactivation restores checkout');
+$kfcSn = 'KFfixture';
+$kfcNo = 'fixture-kfc-pay';
+$kfcParams = ['third_orderid'=>$kfcSn,'storeId'=>'fixture-store','uid'=>'fixture-uid','pf'=>'kfc',
+    'goods'=>'[{"linkId":"A1","quantity":1}]'];
+$kfcOrder = fn()=>Db::name('baijia_kfc_order')->where('sn',$kfcSn);
+$kfcId = Db::name('baijia_kfc_order')->insertGetId(['site_id'=>$site,'member_id'=>7,'sn'=>$kfcSn,'request_key'=>'fixture',
+    'amount_fen'=>639,'expires_at'=>time()+600,'state'=>'paying','payload'=>json_encode(['params'=>$kfcParams]),'out_trade_no'=>$kfcNo]);
+Db::name('pay')->insert(['site_id'=>$site,'out_trade_no'=>$kfcNo,'trade_type'=>'baijia_kfc','trade_id'=>$kfcId,'from_main_id'=>7,
+    'main_id'=>7,'main_type'=>'member','status'=>2,'channel'=>'weapp','type'=>'wechatpay','money'=>'6.39','body'=>'fixture']);
+$job = new \addon\baijia_tools\app\service\core\KfcFulfillment($kfcGateway,$wechat);
+$kfcTick = function() use ($job,$kfcOrder) { $kfcOrder()->update(['next_check'=>0]); verify($job->run()===1,'KFC fixture selected'); };
+$app->env->set('HAOJINGKE.KFC_APPROVED_ORDER','');
+$kfcTick();
+verify($kfcGateway->submitted===0 && $kfcOrder()->value('state')==='refund','unapproved KFC payment cannot submit');
+$app->env->set('HAOJINGKE.KFC_APPROVED_ORDER',$kfcSn);
+$kfcOrder()->update(['state'=>'paying']);
+$kfcTick();
+$kfcTick();
+verify($kfcGateway->submitted===1 && $kfcOrder()->value('state')==='pending','single supplier submission, awaiting pickup');
+$kfcGateway->code='0017';
+$kfcGateway->status=3;
+$kfcTick();
+verify(json_decode($kfcOrder()->value('tickets'),true)['ticketcode']===['0017'],'leading zeros preserved in pickup code');
+$kfcGateway->code='';
+$kfcTick();
+verify($kfcOrder()->value('state')==='issued','delayed detail cannot erase pickup');
+$kfcGateway->status=5;
+$kfcTick();
+verify($kfcOrder()->value('state')==='refund','failed restaurant fulfillment enters original payment refund');
+
 echo "PASS all reconciliation fixtures\n";

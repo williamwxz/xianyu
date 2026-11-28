@@ -1,5 +1,7 @@
 <?php
+require __DIR__.'/../app/service/core/NativeTradeGateway.php';
 require __DIR__.'/../app/service/core/MovieGateway.php';
+require __DIR__.'/../app/service/core/NativeOrderFulfillment.php';
 require __DIR__.'/../app/service/core/MovieFulfillment.php';
 use addon\baijia_tools\app\service\core\MovieGateway;
 use addon\baijia_tools\app\service\core\MovieFulfillment;

@@ -10,11 +10,13 @@ require 'vendor/autoload.php';
 use app\service\core\addon\CoreAddonInstallService;
 use app\service\core\schedule\CoreScheduleInstallService;
 use think\facade\Db;
+use app\service\core\menu\CoreMenuService;
 
 // CREATE TABLE IF NOT EXISTS — safe to repeat
 CoreAddonInstallService::executeSql($root . '/addon/baijia_tools/sql/install.sql');
 // registers schedule keys that do not exist yet
 (new CoreScheduleInstallService())->installAddonSchedule('baijia_tools');
+(new CoreMenuService())->refreshAddonMenu('baijia_tools');
 
 $prefix = config('database.connections.mysql.prefix');
 $table = $prefix . 'baijia_cps_order';

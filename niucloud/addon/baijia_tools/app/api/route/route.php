@@ -7,6 +7,7 @@ use think\facade\Route;
 // Login is optional: logged-in members get their own sid for order attribution.
 Route::group('baijia_tools', function () {
     Route::get('movie/seats', 'addon\baijia_tools\app\api\controller\MovieOrder@seats');
+    Route::get('native/kfc-item', 'addon\baijia_tools\app\api\controller\NativeCatalog@kfcItem');
     Route::get('native/kfc', 'addon\baijia_tools\app\api\controller\NativeCatalog@kfc');
     Route::get('native/movies', 'addon\baijia_tools\app\api\controller\NativeCatalog@movies');
     Route::get('dining/catalog', 'addon\baijia_tools\app\api\controller\Dining@catalog');
@@ -20,6 +21,10 @@ Route::group('baijia_tools', function () {
 
 // Member's own rebate orders: login required.
 Route::group('baijia_tools', function () {
+    Route::post('kfc/checkout', 'addon\baijia_tools\app\api\controller\KfcOrder@checkout');
+    Route::post('kfc/pay', 'addon\baijia_tools\app\api\controller\KfcOrder@pay');
+    Route::get('kfc/detail', 'addon\baijia_tools\app\api\controller\KfcOrder@detail');
+    Route::get('kfc/orders', 'addon\baijia_tools\app\api\controller\KfcOrder@orders');
     Route::post('movie/checkout', 'addon\baijia_tools\app\api\controller\MovieOrder@checkout');
     Route::post('movie/pay', 'addon\baijia_tools\app\api\controller\MovieOrder@pay');
     Route::get('movie/detail', 'addon\baijia_tools\app\api\controller\MovieOrder@detail');

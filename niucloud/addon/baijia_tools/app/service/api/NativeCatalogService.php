@@ -22,6 +22,11 @@ class NativeCatalogService extends BaseApiService
         } catch (\Throwable $e) {
             throw new ApiException('供应商暂时无法连接，请重试');
         }
+        // Simple KFC products have no options endpoint data; ordercheck still validates the item and price.
+        if ($method === 'diancan/kfcgoodsdetail' && (string)($body['status_code'] ?? '') === '999999'
+            && trim((string)($body['message'] ?? '')) === '单品无详情') {
+            return ['linkId'=>$params['linkId'],'menuFlag'=>'1','condimentRoundList'=>[]];
+        }
         if ((string)($body['status_code'] ?? '') !== '200') throw new ApiException('供应商暂未提供该数据，请稍后重试');
         if (($body['data'] ?? null) === '' || ($body['data'] ?? null) === null) return [];
         if (!is_array($body['data'])) throw new ApiException('供应商数据格式有误');
@@ -92,6 +97,14 @@ class NativeCatalogService extends BaseApiService
             }
         }
         return ['store' => $this->store($row), 'items' => array_values($items)];
+    }
+
+    public function kfcItem(string $store, string $item): array
+    {
+        foreach ([$store,$item] as $id) {
+            if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D',$id)) throw new ApiException('门店或餐品编号有误');
+        }
+        return $this->read('diancan/kfcgoodsdetail',['storeCode'=>$store,'linkId'=>$item]);
     }
 
     public function movies(string $city, string $film, string $cinema, int $page): array

@@ -25,6 +25,7 @@
         <text>门店加载失败</text>
         <button class="retry" @click="load">重新加载</button>
       </view>
+      <view v-else-if="paused" class="white-card feedback">肯德基暂时停止接单</view>
       <view v-else-if="!filtered.length" class="white-card feedback">
         {{ keyword.trim() ? '没有匹配的门店' : '当前城市暂无可点餐门店' }}
       </view>
@@ -38,7 +39,7 @@
           </view>
         </view>
         <view class="actions">
-          <button v-if="store.open" class="menu-button" hover-class="pressed" @click.stop="select(store)">预览菜单</button>
+          <button v-if="store.open" class="menu-button" hover-class="pressed" @click.stop="select(store)">选餐</button>
           <text v-else class="closed">休息中</text>
         </view>
       </view>
@@ -55,6 +56,7 @@ import { getService } from '../../lib/services.mjs'
 const brand = ref(null)
 const cityIndex = ref(0)
 const keyword = ref('')
+const source = ref(''), paused = ref(false)
 const limit = ref(30)
 const stores = ref([])
 const loading = ref(true)
@@ -72,7 +74,11 @@ async function load() {
     const city = cities[cityIndex.value]
     const res = await request.get(kfc ? 'baijia_tools/native/kfc' : 'baijia_tools/dining/catalog',
       { brand: brand.value.id, city: kfc ? city.name : city.id }, { showErrorMessage: false })
-    if (version === current) stores.value = res.data.stores
+    if (version === current) {
+      stores.value = res.data.stores
+      source.value = res.data.source || ''
+      paused.value = res.data.paused === true
+    }
   } catch { if (version === current) error.value = true }
   finally { if (version === current) loading.value = false }
 }
@@ -83,7 +89,7 @@ function changeCity(e) {
   load()
 }
 function select(store) {
-  if (store.open) uni.navigateTo({ url: './menu?brand=' + brand.value.id + '&city=' + cities[cityIndex.value].id + '&store=' + encodeURIComponent(store.id) })
+  if (store.open) uni.navigateTo({ url: './menu?brand=' + brand.value.id + '&city=' + cities[cityIndex.value].id + '&store=' + encodeURIComponent(store.id) + '&source=' + encodeURIComponent(source.value) })
 }
 onLoad(query => {
   const service = getService(query?.brand)
