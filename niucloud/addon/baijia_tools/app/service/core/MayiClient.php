@@ -48,7 +48,9 @@ class MayiClient
     {
         $orders = [];
         foreach ($data['list'] as $row) {
-            if ($kind === 'movie' && preg_match('/^BQ[0-9a-f]{24}$/D',(string)($row['third_orderid'] ?? ''))) continue;
+            // Native orders are listed from local tables; skip their supplier copies to avoid duplicates.
+            $native = ['movie'=>'BQ','dining'=>'KF'][$kind] ?? null;
+            if ($native && preg_match('/^'.$native.'[0-9a-f]{24}$/D',(string)($row['third_orderid'] ?? ''))) continue;
             if ((string)($row['uid'] ?? '') !== $uid || empty($row['orderid'])) continue;
             $amount = $row['payprice'] ?? null;
             $orders[] = [

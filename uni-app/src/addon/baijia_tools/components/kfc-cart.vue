@@ -135,7 +135,9 @@ async function checkout() {
   busy.value=true
   try {
     const {data}=await request.post('baijia_tools/kfc/checkout',{...args,request_key:requestKey})
-    if (data.state==='expired') {last=''; return toast('报价已过期，请重新确认')}
+    // Keep the key only to retry a request that got no answer; the next confirm must re-quote.
+    last=''
+    if (data.state==='expired') return toast('报价已过期，请重新确认')
     uni.navigateTo({url:'./order?sn='+encodeURIComponent(data.id)})
   } finally {busy.value=false}
 }

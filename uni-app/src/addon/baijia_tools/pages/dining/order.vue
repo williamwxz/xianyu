@@ -28,7 +28,7 @@ async function load() {
   try { order.value = (await request.get('baijia_tools/kfc/detail',{sn})).data }
   finally {
     reading = false
-    if (active && ['paying','submitting','pending','refund'].includes(order.value?.state)) timer = setTimeout(load,10000)
+    if (active && ['paying','payment_check','submitting','pending','refund'].includes(order.value?.state)) timer = setTimeout(load,10000)
   }
 }
 async function pay() {

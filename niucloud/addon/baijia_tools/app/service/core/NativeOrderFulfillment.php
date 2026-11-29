@@ -27,6 +27,11 @@ abstract class NativeOrderFulfillment
         return true;
     }
 
+    protected function refunds(): CoreRefundService
+    {
+        return new CoreRefundService();
+    }
+
     public function run(): int
     {
         $site = (int)env('HAOJINGKE.SITE_ID',0);
@@ -105,7 +110,7 @@ abstract class NativeOrderFulfillment
             return;
         }
         if ($row['state'] === 'refund') {
-            $refunds = new CoreRefundService();
+            $refunds = $this->refunds();
             $no = $row['refund_no'];
             if (!$no) {
                 $no = Db::transaction(function () use ($table,$lease,$row,$refunds) {
@@ -169,7 +174,10 @@ abstract class NativeOrderFulfillment
             return;
         }
         $result = static::result($data,$params);
-        if ($row['state'] === 'issued' && $result['state'] !== 'refund') {
+        if ($row['state'] === 'issued' && $result['state'] === 'review') {
+            // Escalate post-issue changes (such as a partial restaurant refund) without erasing delivered credentials.
+            unset($result['tickets']);
+        } elseif ($row['state'] === 'issued' && $result['state'] !== 'refund') {
             // A replacement must carry at least the credentials already delivered in each format.
             $old = json_decode($row['tickets'],true) ?: [];
             $new = json_decode($result['tickets'] ?? 'null',true) ?: [];

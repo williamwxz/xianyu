@@ -118,16 +118,20 @@ $kfcGateway = new class($site) extends \addon\baijia_tools\app\service\core\KfcG
     public int $status = 2;
     public string $code = '';
     public array $params = [];
+    public array $extra = [];
+    public string $total = '6.39';
+    public bool $closed = false;
     public function call(string $method, array $params): array {
+        if ($method === 'kfcordercheck' && $this->closed) throw new \core\exception\ApiException('门店已打烊');
         if ($method === 'kfcordercheck') return ['storeCode'=>'fixture-store','officialStatus'=>true,'name'=>'测试门店','address'=>'测试街',
-            'totalAmount'=>'6.39','goods'=>[['goodsId'=>'A1','goodsName'=>'拿铁','num'=>1]]];
+            'totalAmount'=>$this->total,'goods'=>[['goodsId'=>'A1','goodsName'=>'拿铁','num'=>1]]];
         if ($method === 'orderpay') {
             ++$this->submitted;
             $this->params = $params;
             return [];
         }
         if ($method !== 'orderdetail' || $params !== ['third_orderid'=>$this->params['third_orderid']]) throw new RuntimeException('unexpected detail query');
-        return $this->params + ['status'=>$this->status,'orderid'=>'fixture-kfc','takeCode'=>$this->code];
+        return $this->extra + $this->params + ['status'=>$this->status,'orderid'=>'fixture-kfc','takeCode'=>$this->code];
     }
 };
 // Site configuration and cache keys are isolated from real tenants.
@@ -160,7 +164,10 @@ $kfcId = Db::name('baijia_kfc_order')->insertGetId(['site_id'=>$site,'member_id'
     'amount_fen'=>639,'expires_at'=>time()+600,'state'=>'paying','payload'=>json_encode(['params'=>$kfcParams]),'out_trade_no'=>$kfcNo]);
 Db::name('pay')->insert(['site_id'=>$site,'out_trade_no'=>$kfcNo,'trade_type'=>'baijia_kfc','trade_id'=>$kfcId,'from_main_id'=>7,
     'main_id'=>7,'main_type'=>'member','status'=>2,'channel'=>'weapp','type'=>'wechatpay','money'=>'6.39','body'=>'fixture']);
-$job = new \addon\baijia_tools\app\service\core\KfcFulfillment($kfcGateway,$wechat);
+$job = new class($kfcGateway,$wechat) extends \addon\baijia_tools\app\service\core\KfcFulfillment {
+    public ?\app\service\core\pay\CoreRefundService $fakeRefunds = null;
+    protected function refunds(): \app\service\core\pay\CoreRefundService { return $this->fakeRefunds ?? parent::refunds(); }
+};
 $kfcTick = function() use ($job,$kfcOrder) { $kfcOrder()->update(['next_check'=>0]); verify($job->run()===1,'KFC fixture selected'); };
 $app->env->set('HAOJINGKE.KFC_APPROVED_ORDER','');
 $kfcTick();
@@ -177,8 +184,82 @@ verify(json_decode($kfcOrder()->value('tickets'),true)['ticketcode']===['0017'],
 $kfcGateway->code='';
 $kfcTick();
 verify($kfcOrder()->value('state')==='issued','delayed detail cannot erase pickup');
+$kfcGateway->code='0017';
+$kfcGateway->extra=['returnprice'=>'2.00','returnCount'=>1];
+$kfcTick();
+verify($kfcOrder()->value('state')==='review','partial restaurant refund after pickup code escalates to review');
+verify(json_decode($kfcOrder()->value('tickets'),true)['ticketcode']===['0017'],'review keeps the delivered pickup code');
+$kfcGateway->extra=[];
+$kfcOrder()->update(['state'=>'issued']);
 $kfcGateway->status=5;
 $kfcTick();
 verify($kfcOrder()->value('state')==='refund','failed restaurant fulfillment enters original payment refund');
+
+// Refund execution: one refund request per order, then the result decides the final state.
+$refunds = new class extends \app\service\core\pay\CoreRefundService {
+    public int $creates = 0;
+    public int $sent = 0;
+    public array $amounts = [];
+    public string $status = \app\dict\pay\RefundDict::WAIT;
+    public string $after = \app\dict\pay\RefundDict::SUCCESS;
+    public function __construct() {}
+    public function create(int $site_id, string $out_trade_no, float $money, string $reason = '', $trade_type = '', $trade_id = '') {
+        ++$this->creates; $this->amounts[] = [$out_trade_no,$money]; return 'fixture-refund-'.$this->creates;
+    }
+    public function findByRefundNo(int $site_id, string $refund_no) { return (object)['status'=>$this->status]; }
+    public function refund(int $site_id, string $refund_no, $voucher = '', $refund_type = '', $main_type = '', $main_id = 0) {
+        ++$this->sent; $this->status = \app\dict\pay\RefundDict::DEALING; return true;
+    }
+    public function check($site_id, $data) { $this->status = $this->after; return true; }
+};
+$job->fakeRefunds = $refunds;
+$kfcTick();
+verify($refunds->creates===1 && $refunds->sent===1 && $refunds->amounts===[[$kfcNo,6.39]],'refund requested once for the full paid amount');
+verify($kfcOrder()->value('refund_no')==='fixture-refund-1' && $kfcOrder()->value('state')==='refund','refund in progress keeps polling');
+$kfcTick();
+verify($refunds->creates===1 && $refunds->sent===1 && $kfcOrder()->value('state')==='refunded','confirmed refund completes without a second request');
+$kfcOrder()->update(['state'=>'refund']);
+$refunds->status = \app\dict\pay\RefundDict::FAIL;
+$kfcTick();
+verify($refunds->creates===1 && $kfcOrder()->value('state')==='review','failed refund goes to manual review');
+$kfcOrder()->update(['state'=>'review','next_check'=>4294967295]);
+
+// Price check right before submission to the supplier.
+$paidKfc = function (string $sn) use ($site,$kfcParams) {
+    $id = Db::name('baijia_kfc_order')->insertGetId(['site_id'=>$site,'member_id'=>7,'sn'=>$sn,'request_key'=>$sn,'amount_fen'=>639,
+        'expires_at'=>time()+600,'state'=>'paying','payload'=>json_encode(['source'=>'mayi','summary'=>'拿铁×1',
+        'params'=>['third_orderid'=>$sn,'storeName'=>'测试门店','storeAddress'=>'测试街']+$kfcParams]),'out_trade_no'=>$sn.'-pay']);
+    Db::name('pay')->insert(['site_id'=>$site,'out_trade_no'=>$sn.'-pay','trade_type'=>'baijia_kfc','trade_id'=>$id,'from_main_id'=>7,
+        'main_id'=>7,'main_type'=>'member','status'=>2,'channel'=>'weapp','type'=>'wechatpay','money'=>'6.39','body'=>'fixture']);
+    return fn() => Db::name('baijia_kfc_order')->where('sn',$sn);
+};
+$priceSn = 'KFprice';
+$priceOrder = $paidKfc($priceSn);
+$app->env->set('HAOJINGKE.KFC_APPROVED_ORDER',$priceSn);
+$submitted = $kfcGateway->submitted;
+$kfcGateway->closed = true;
+$priceOrder()->update(['next_check'=>0]);
+$job->run();
+verify($kfcGateway->submitted===$submitted && $priceOrder()->value('state')==='paying','closed store before submission neither submits nor refunds early');
+$kfcGateway->closed = false;
+$kfcGateway->total = '7.00';
+$priceOrder()->update(['next_check'=>0]);
+verify($job->run()===1,'KFC fixture selected');
+verify($kfcGateway->submitted===$submitted && $priceOrder()->value('state')==='refund','price change after payment refunds instead of submitting');
+$kfcGateway->total = '6.39';
+$priceOrder()->update(['state'=>'review','next_check'=>4294967295]);
+
+// Members and sites only see their own KFC orders.
+$service = function (int $siteId, int $memberId) {
+    $s = (new ReflectionClass(\addon\baijia_tools\app\service\api\KfcOrderService::class))->newInstanceWithoutConstructor();
+    foreach (['site_id'=>$siteId,'member_id'=>$memberId] as $field=>$value) (new ReflectionProperty($s,$field))->setValue($s,$value);
+    return $s;
+};
+$hidden = function ($s) use ($priceSn) {
+    try { $s->detail($priceSn); return false; } catch (\core\exception\ApiException $e) { return $e->getMessage()==='订单不存在'; }
+};
+verify($service($site,7)->detail($priceSn)['id']===$priceSn,'owner can open the order');
+verify($hidden($service($site,8)) && $service($site,8)->memberOrders(1)['list']===[],'another member cannot see the order');
+verify($hidden($service($site+1,7)),'same member id on another site cannot see the order');
 
 echo "PASS all reconciliation fixtures\n";

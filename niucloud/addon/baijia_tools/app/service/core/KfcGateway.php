@@ -13,7 +13,7 @@ class KfcGateway extends NativeTradeGateway
     public function quote(string $store, array $goods): array
     {
         $response = $this->call('kfcordercheck', ['storeCode'=>$store, 'goods'=>self::encode($goods)]);
-        if (($response['storeCode'] ?? null) !== $store || !in_array($response['officialStatus'] ?? null,[true,1,'1'],true))
+        if ((string)($response['storeCode'] ?? '') !== $store || !in_array($response['officialStatus'] ?? null,[true,1,'1'],true))
             throw new ApiException('门店已暂停接单');
         $expected = [];
         foreach ($goods as $item) $expected[] = [$item['linkId'], $item['quantity']];

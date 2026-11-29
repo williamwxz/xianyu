@@ -19,4 +19,7 @@ $page = MayiClient::memberPage(['list'=>[array_merge($row, ['payprice'=>1234])],
 same($page['list'][0]['amount'], '12.34');
 same($page['list'][0]['pickup'], '');
 same($page['has_more'], true);
+$native = array_merge($row, ['third_orderid'=>'KF'.str_repeat('a', 24)]);
+same(count(MayiClient::memberPage(['list'=>[$native, $row], 'total'=>2], 'dining', 'member-a', 1)['list']), 1);
+same(count(MayiClient::memberPage(['list'=>[$native], 'total'=>1], 'recharge', 'member-a', 1)['list']), 1);
 echo "PASS Mayi signing, ownership, pickup, amounts and pagination\n";
