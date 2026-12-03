@@ -14,7 +14,7 @@ class Meituan extends BaseApiController
     public function link(): Response
     {
         return success((new MeituanService())->link($this->request->params([
-            ['id', ''], ['platform', 2], ['biz_line', '']
+            ['id', ''], ['platform', 2], ['biz_line', ''], ['shop', '']
         ])));
     }
 }

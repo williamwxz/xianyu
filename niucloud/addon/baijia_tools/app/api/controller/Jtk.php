@@ -14,7 +14,7 @@ class Jtk extends BaseApiController
 
     public function link(): Response
     {
-        $data = $this->request->params([['key', '']]);
-        return success((new JtkService())->link((string)$data['key']));
+        $data = $this->request->params([['key', ''], ['shop', '']]);
+        return success((new JtkService())->link((string)$data['key'], $data['shop']));
     }
 }

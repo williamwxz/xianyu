@@ -4,13 +4,16 @@ require __DIR__ . '/../app/service/core/CpsOrderNormalizer.php';
 use addon\baijia_tools\app\service\core\CpsOrderNormalizer as N;
 function check($value, $message) { if (!$value) throw new RuntimeException($message); }
 
-check(N::parseSid('s100000m12') === [100000, 12], 'member sid');
-check(N::parseSid('s100000g') === [100000, 0], 'guest sid');
-check(N::parseSid('test') === [0, 0] && N::parseSid('s1m2x') === [0, 0] && N::parseSid('') === [0, 0], 'foreign sid ignored');
+check(N::parseSid('s100000m12') === [100000, 12, 0], 'member sid');
+check(N::parseSid('s100000g') === [100000, 0, 0], 'guest sid');
+check(N::parseSid('s100000m12d3') === [100000, 12, 3] && N::parseSid('s100000gd3') === [100000, 0, 3], 'shop entry sid');
+check(N::parseSid('test') === [0, 0, 0] && N::parseSid('s1m2x') === [0, 0, 0] && N::parseSid('') === [0, 0, 0]
+    && N::parseSid("s1m2\n") === [0, 0, 0] && N::parseSid('s1m2d') === [0, 0, 0] && N::parseSid('s1d2') === [0, 0, 0], 'foreign sid ignored');
 
 // 聚推客: 1.00 commission × 0.8 net × 50% = 0.40, rounded down
 $j = N::jtk(['order_sn' => 'A1', 'sid' => 's100000m7', 'status' => 3, 'jtk_share_fee' => '1.00', 'pay_price' => '20', 'order_title' => '外卖', 'act_name' => '美团外卖', 'pay_time' => '2026-11-10 12:00:00', 'modified_time' => '2026-11-11 08:00:00'], 0.5);
-check($j['site_id'] === 100000 && $j['member_id'] === 7 && $j['status'] === N::SETTLED, 'jtk mapped');
+check($j['site_id'] === 100000 && $j['member_id'] === 7 && $j['shop_id'] === 0 && $j['status'] === N::SETTLED, 'jtk mapped');
+check(N::jtk(['order_sn' => 'A2', 'sid' => 's100000m7d4', 'status' => 1], 0.5)['shop_id'] === 4, 'shop entry kept per order');
 check(abs($j['member_commission'] - 0.40) < 1e-9, 'jtk rebate');
 check($j['pay_time'] === strtotime('2026-11-10 12:00:00'), 'jtk time');
 check(abs(N::memberCommission('jtk', 0.37, 0.5) - 0.14) < 1e-9, 'rounds down, never overpays');

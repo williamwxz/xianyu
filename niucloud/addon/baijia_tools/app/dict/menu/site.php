@@ -8,4 +8,17 @@ return [[
         'menu_type'=>'2','icon'=>'','api_url'=>'baijia_tools/kfc/supply','router_path'=>'','view_path'=>'',
         'methods'=>'put','sort'=>0,'status'=>1,'is_show'=>0,
     ]],
+], [
+    'menu_name'=>'合伙人店铺','menu_key'=>'baijia_partner_shop','menu_short_name'=>'合伙人店铺',
+    'parent_key'=>'setting_tool','menu_type'=>'1','icon'=>'','api_url'=>'baijia_tools/partner/shops',
+    'router_path'=>'baijia_tools/partner/shops','view_path'=>'partner/shops','methods'=>'get','sort'=>0,'status'=>1,'is_show'=>1,
+    'children'=>[[
+        'menu_name'=>'绑定合伙人店铺','menu_key'=>'baijia_partner_shop_bind','menu_short_name'=>'绑定店铺',
+        'menu_type'=>'2','icon'=>'','api_url'=>'baijia_tools/partner/shops','router_path'=>'','view_path'=>'',
+        'methods'=>'post','sort'=>0,'status'=>1,'is_show'=>0,
+    ], [
+        'menu_name'=>'停用或启用合伙人店铺','menu_key'=>'baijia_partner_shop_status','menu_short_name'=>'店铺状态',
+        'menu_type'=>'2','icon'=>'','api_url'=>'baijia_tools/partner/shops/<id>/status','router_path'=>'','view_path'=>'',
+        'methods'=>'put','sort'=>0,'status'=>1,'is_show'=>0,
+    ]],
 ]];

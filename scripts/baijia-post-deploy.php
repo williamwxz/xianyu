@@ -22,11 +22,12 @@ $prefix = config('database.connections.mysql.prefix');
 $table = $prefix . 'baijia_cps_order';
 $existing = array_column(Db::query("SHOW COLUMNS FROM `{$table}`"), 'Field');
 $changes = [];
-foreach (['promoter_id' => 'int', 'promoter_commission' => 'decimal(10,2)', 'promoter_credited' => 'tinyint', 'promoter_credited_amount' => 'decimal(10,2)'] as $column => $type) {
+foreach (['promoter_id' => 'int', 'promoter_commission' => 'decimal(10,2)', 'promoter_credited' => 'tinyint', 'promoter_credited_amount' => 'decimal(10,2)', 'shop_id' => 'int'] as $column => $type) {
     if (!in_array($column, $existing, true)) $changes[] = "ADD COLUMN `{$column}` {$type} NOT NULL DEFAULT 0";
 }
 $indexes = array_column(Db::query("SHOW INDEX FROM `{$table}`"), 'Key_name');
 if (!in_array('idx_promoter', $indexes, true)) $changes[] = 'ADD INDEX idx_promoter (site_id, promoter_id, status)';
+if (!in_array('idx_shop', $indexes, true)) $changes[] = 'ADD INDEX idx_shop (site_id, shop_id, status)';
 if ($changes) Db::execute("ALTER TABLE `{$table}` " . implode(', ', $changes));
 
 echo json_encode([

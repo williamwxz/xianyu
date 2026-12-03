@@ -11,12 +11,12 @@ class CpsOrderNormalizer
     /** Share of the upstream commission we actually keep (聚推客 deducts 10%, some activities 20%). */
     public const NET_FACTOR = ['jtk' => 0.8, 'meituan' => 1.0];
 
-    /** sid format written by our link services: s{site}m{member} or s{site}g */
+    /** sid format written by our link services: s{site}m{member} or s{site}g, optionally d{shop} for a shop entry */
     public static function parseSid(string $sid): array
     {
-        if (preg_match('/^s(\d{1,9})m(\d{1,9})$/', $sid, $m)) return [(int)$m[1], (int)$m[2]];
-        if (preg_match('/^s(\d{1,9})g$/', $sid, $m)) return [(int)$m[1], 0];
-        return [0, 0];
+        if (preg_match('/^s(\d{1,9})m(\d{1,9})(?:d(\d{1,9}))?$/D', $sid, $m)) return [(int)$m[1], (int)$m[2], (int)($m[3] ?? 0)];
+        if (preg_match('/^s(\d{1,9})g(?:d(\d{1,9}))?$/D', $sid, $m)) return [(int)$m[1], 0, (int)($m[2] ?? 0)];
+        return [0, 0, 0];
     }
 
     public static function memberCommission(string $source, float $commission, float $rate): float
@@ -51,10 +51,10 @@ class CpsOrderNormalizer
 
     private static function row(string $source, string $sn, string $sid, string $title, string $act, float $pay, float $commission, int $status, int $payTime, int $updateTime, float $rate): array
     {
-        [$site, $member] = self::parseSid($sid);
+        [$site, $member, $shop] = self::parseSid($sid);
         return [
             'source' => $source, 'order_sn' => mb_substr($sn, 0, 64), 'sid' => mb_substr($sid, 0, 64),
-            'site_id' => $site, 'member_id' => $member,
+            'site_id' => $site, 'member_id' => $member, 'shop_id' => $shop,
             'title' => mb_substr($title, 0, 255), 'act_name' => mb_substr($act, 0, 100),
             'pay_amount' => round(max(0.0, $pay), 2), 'commission' => round($commission, 2),
             'member_commission' => $member > 0 && $status !== self::INVALID ? self::memberCommission($source, $commission, $rate) : 0.0,

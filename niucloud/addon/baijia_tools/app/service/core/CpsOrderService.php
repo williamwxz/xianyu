@@ -59,6 +59,7 @@ class CpsOrderService
     public function save(array $row): bool
     {
         $now = time();
+        $row['shop_id'] = (int)($row['shop_id'] ?? 0);
         Db::startTrans();
         try {
             $existing = Db::name(self::TABLE)->where(['source' => $row['source'], 'order_sn' => $row['order_sn']])->lock(true)->find();
@@ -71,6 +72,9 @@ class CpsOrderService
                 if ((int)$existing['member_id'] > 0) {
                     foreach (['site_id', 'member_id', 'sid'] as $key) $row[$key] = $existing[$key];
                 }
+                // The shop entry recorded first stays with the order.
+                if ((int)$existing['shop_id'] > 0) $row['shop_id'] = (int)$existing['shop_id'];
+                elseif (!PartnerShop::belongs((int)$row['site_id'], (int)$row['shop_id'])) $row['shop_id'] = 0;
                 if ((int)$existing['status'] === CpsOrderNormalizer::INVALID) $row['status'] = CpsOrderNormalizer::INVALID;
                 elseif ((int)$existing['status'] === CpsOrderNormalizer::SETTLED && in_array($row['status'], [0, 1, 2], true)) $row['status'] = CpsOrderNormalizer::SETTLED;
                 $row['promoter_id'] = (int)$existing['member_id'] <= 0 && (int)$row['member_id'] > 0
@@ -82,6 +86,8 @@ class CpsOrderService
                 $id = (int)$existing['id'];
                 $credited = (int)$existing['credited'];
             } else {
+                // Only a shop of the order's own site can be attributed.
+                if (!PartnerShop::belongs((int)$row['site_id'], (int)$row['shop_id'])) $row['shop_id'] = 0;
                 $row['promoter_id'] = $this->promoter($row);
                 $row['promoter_commission'] = $this->promotionAmount($row);
                 $id = (int)Db::name(self::TABLE)->insertGetId(array_merge($row, ['credited' => 0, 'create_time' => $now, 'update_time' => $now]));

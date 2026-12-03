@@ -37,6 +37,10 @@ Route::group('baijia_tools', function () {
     Route::get('distribution/fans', 'addon\baijia_tools\app\api\controller\Distribution@fans');
     Route::get('distribution/summary', 'addon\baijia_tools\app\api\controller\Distribution@summary');
     Route::get('promotion/fans', 'addon\baijia_tools\app\api\controller\CpsOrder@fans');
+    Route::get('partner/shop', 'addon\baijia_tools\app\api\controller\Partner@shop');
+    Route::get('partner/orders', 'addon\baijia_tools\app\api\controller\Partner@orders');
+    Route::get('partner/income', 'addon\baijia_tools\app\api\controller\Partner@income');
+    Route::get('partner/qrcode', 'addon\baijia_tools\app\api\controller\Partner@qrcode');
 })->middleware(ApiChannel::class)
     ->middleware(ApiCheckToken::class, true)
     ->middleware(ApiLog::class);

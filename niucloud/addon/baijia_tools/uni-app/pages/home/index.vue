@@ -67,6 +67,7 @@ import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import ProductFeed from '../../components/product-feed.vue'
 import { getAddressByLatlng } from '@/app/api/system'
 import { saveInviteReferrer } from '@/utils/interceptor'
+import { enterShop } from '../../lib/shop-entry.mjs'
 import useSystemStore from '@/stores/system'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
@@ -119,6 +120,7 @@ function browse(search) {
 }
 onLoad(query => {
   saveInviteReferrer(query?.mid)
+  enterShop(query)
   if (query?.search) browse(true)
 })
 watch(() => systemStore.initStatus, status => {

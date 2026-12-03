@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\PartnerShop;
 use addon\baijia_tools\app\dict\JtkActDict;
 use core\base\BaseApiService;
 use core\exception\ApiException;
@@ -42,11 +43,11 @@ class JtkService extends BaseApiService
     }
 
     /** 转链：sid 记录站点和会员，用于之后的订单归属与分佣 */
-    public function link(string $key): array
+    public function link(string $key, $shop = ''): array
     {
         $item = JtkActDict::get($key);
         if (!$item) throw new ApiException('活动不存在');
-        $sid = 's' . (int)$this->site_id . ($this->member_id ? 'm' . (int)$this->member_id : 'g');
+        $sid = PartnerShop::sid((int)$this->site_id, (int)$this->member_id, PartnerShop::activeId((int)$this->site_id, $shop));
         return Cache::remember('baijia_jtk_link_' . $key . '_' . $sid, function () use ($item, $sid) {
             $data = $this->call('act', ['act_id' => $item['act_id'], 'sid' => $sid]);
             $weapp = $data['we_app_info'] ?? [];
