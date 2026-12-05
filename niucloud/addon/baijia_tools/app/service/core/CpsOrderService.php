@@ -274,7 +274,7 @@ class CpsOrderService
     private const INVITER_FIELDS = ['promoter_id', 'promoter2_id', 'promoter2_rate'];
     private const SHOP_FIELDS = ['shop_id', 'shop_owner_id', 'shop_rate'];
     private const NET_FIELDS = ['net_income', 'net_confirmed', 'net_evidence', 'net_confirmed_time'];
-    public const HOLD_NONE = 0, HOLD_NET = 1, HOLD_SELF = 2;
+    public const HOLD_NONE = 0, HOLD_NET = 1;
 
     /** Fixes both inviters and the second-level rate in force now on this order. */
     private function attributeInviters(array $row): array
@@ -305,16 +305,16 @@ class CpsOrderService
 
     /**
      * Shop reward from the confirmed net income less what this order actually pays the buyer and
-     * its inviters. Without settlement evidence the reward waits (待对账); a shop reward on the
-     * owner's own purchase is not approved and waits too (自购待确认). Neither is skipped for good.
+     * its inviters. Without settlement evidence the reward waits (待对账), never skipped for good.
+     * The owner's own purchase earns no shop reward (William, 2026-12-04); the buyer rebate stays.
      */
     private function shopAmounts(array $row): array
     {
         $row['shop_hold'] = self::HOLD_NONE;
         $row['shop_commission'] = 0.0;
         if ((int)$row['shop_owner_id'] <= 0 || (float)$row['shop_rate'] <= 0 || (int)$row['status'] === CpsOrderNormalizer::INVALID) return $row;
-        if ((int)$row['shop_owner_id'] === (int)$row['member_id']) $row['shop_hold'] = self::HOLD_SELF;
-        elseif ((int)($row['net_confirmed'] ?? 0) !== 1) $row['shop_hold'] = self::HOLD_NET;
+        if ((int)$row['shop_owner_id'] === (int)$row['member_id']) return $row;
+        if ((int)($row['net_confirmed'] ?? 0) !== 1) $row['shop_hold'] = self::HOLD_NET;
         if ((int)($row['net_confirmed'] ?? 0) === 1) {
             $rebate = (int)$row['member_id'] > 0 ? $row['member_commission'] : 0;
             $row['shop_commission'] = ReferralCommission::shop($row['net_income'], $rebate,

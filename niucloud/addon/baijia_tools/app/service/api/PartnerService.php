@@ -53,7 +53,7 @@ class PartnerService extends BaseApiService
         else $query->whereIn('status', [N::PAID, N::PENDING, N::SETTLED, N::INVALID]);
         $total = (clone $query)->count();
         // No buyer identity is exposed to the shop owner.
-        $rows = $query->field('id, source, title, act_name, pay_amount, status, pay_time, shop_owner_id, shop_rate, shop_hold, shop_commission, shop_credited, shop_credited_amount')
+        $rows = $query->field('id, source, title, act_name, pay_amount, status, pay_time, member_id, shop_owner_id, shop_rate, shop_hold, shop_commission, shop_credited, shop_credited_amount')
             ->order('pay_time desc, id desc')->page($page, self::PAGE)->select()->toArray();
         $states = [N::PAID => '已付款', N::PENDING => '待结算', N::SETTLED => '已结算', N::INVALID => '已失效'];
         foreach ($rows as &$row) {
@@ -62,7 +62,7 @@ class PartnerService extends BaseApiService
             $row['title'] = $row['title'] ?: $row['act_name'];
             $row['pay_time'] = $row['pay_time'] ? date('Y-m-d H:i', (int)$row['pay_time']) : '';
             $row['reward'] = $this->reward($row);
-            unset($row['act_name'], $row['shop_owner_id'], $row['shop_rate'], $row['shop_hold'], $row['shop_commission'], $row['shop_credited'], $row['shop_credited_amount']);
+            unset($row['act_name'], $row['member_id'], $row['shop_owner_id'], $row['shop_rate'], $row['shop_hold'], $row['shop_commission'], $row['shop_credited'], $row['shop_credited_amount']);
         }
         return ['shop' => ['id' => (int)$shop['id']], 'list' => $rows, 'total' => $total, 'page' => $page,
             'has_more' => $page * self::PAGE < $total];
@@ -75,7 +75,7 @@ class PartnerService extends BaseApiService
         if ((int)$row['shop_owner_id'] !== (int)$this->member_id || (float)$row['shop_rate'] <= 0) return ['state' => 'none', 'text' => '无店铺奖励', 'amount' => '0.00'];
         if ((int)$row['shop_credited'] === 2) return ['state' => 'reversed', 'text' => '已扣回', 'amount' => '0.00'];
         if ((int)$row['status'] === N::INVALID) return ['state' => 'none', 'text' => '订单失效，无奖励', 'amount' => '0.00'];
-        if ((int)$row['shop_hold'] === CpsOrderService::HOLD_SELF) return ['state' => 'self', 'text' => '自购订单，店铺奖励待平台确认', 'amount' => $money($row['shop_credited_amount'])];
+        if ((int)$row['member_id'] === (int)$row['shop_owner_id']) return ['state' => 'self', 'text' => '自购订单，无店铺奖励', 'amount' => '0.00'];
         if ((int)$row['shop_hold'] === CpsOrderService::HOLD_NET) return ['state' => 'reconcile', 'text' => '待对账', 'amount' => $money($row['shop_credited_amount'])];
         if ((int)$row['shop_credited'] === 1) return ['state' => 'credited', 'text' => '已入账', 'amount' => $money($row['shop_credited_amount'])];
         return ['state' => 'pending', 'text' => '待结算', 'amount' => $money($row['shop_commission'])];
@@ -106,7 +106,6 @@ class PartnerService extends BaseApiService
                 'credited' => $money((clone $mine)->where('shop_credited', 1)->sum('shop_credited_amount')),
                 'pending' => $money((clone $live)->where('shop_hold', CpsOrderService::HOLD_NONE)->whereIn('status', [N::PAID, N::PENDING])->sum('shop_commission')),
                 'reconcile_orders' => (clone $live)->where('shop_hold', CpsOrderService::HOLD_NET)->count(),
-                'self_orders' => (clone $live)->where('shop_hold', CpsOrderService::HOLD_SELF)->count(),
                 'note' => '店铺奖励 = （渠道实际结算净收入 − 买家返利 − 邀请奖励）× 20%，不为正时为 0。渠道净收入按结算账单逐单核对，核对前显示待对账；订单失效后扣回',
             ],
         ];

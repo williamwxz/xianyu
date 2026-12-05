@@ -441,12 +441,14 @@ verify($res['shop_commission'] === '0.00' && (int)$res['shop_credited'] === 1 &&
 $res = ok($confirm('meituan', 'e2e-shop-7', '4.00'), 'confirm negative');
 verify($res['shop_commission'] === '0.00' && count(ledger($s['id'], 'cps_shop')) === 3 && ledger($s['id'], 'cps_shop_refund') == ['-0.84', '-0.52'], 'a negative remainder pays nothing');
 
-// The owner's own purchase keeps the normal rebate; its shop reward waits for a decision.
+// The owner's own purchase keeps the normal rebate and earns no shop reward, so it needs no reconciliation.
 upstream('e2e-shop-8', "s100000m{$s['id']}d$shopS", 3, '10.00', '2026-12-04 12:00:00');
-ok($confirm('jtk', 'e2e-shop-8', '9.00'), 'confirm self purchase');
 $row = $order('e2e-shop-8');
-verify(ledger($s['id'], 'cps_rebate') == ['4.00'] && (int)$row['shop_hold'] === CpsOrderService::HOLD_SELF && (float)$row['shop_commission'] === 1.0
-    && (int)$row['shop_credited'] === 0 && count(ledger($s['id'], 'cps_shop')) === 3, 'self purchase: rebate 4.00 paid, shop reward 1.00 held (自购待确认)');
+verify(ledger($s['id'], 'cps_rebate') == ['4.00'] && (int)$row['shop_hold'] === CpsOrderService::HOLD_NONE && (float)$row['shop_commission'] === 0.0
+    && (int)$row['shop_credited'] === 1 && (float)$row['shop_credited_amount'] === 0.0 && count(ledger($s['id'], 'cps_shop')) === 3,
+    'self purchase: rebate 4.00 paid, no shop reward and not 待对账');
+ok($confirm('jtk', 'e2e-shop-8', '9.00'), 'confirm self purchase anyway');
+verify((float)$order('e2e-shop-8')['shop_commission'] === 0.0 && count(ledger($s['id'], 'cps_shop')) === 3, 'even with confirmed net income a self purchase pays no shop reward');
 
 // An order attributed before release keeps its old terms: no second level, no shop reward.
 upstream('e2e-shop-old', $sidCS, 1, '10.00', '2026-12-04 12:00:00');
@@ -470,7 +472,7 @@ $bOrders = ok(api('GET', 'baijia_tools/partner/orders', [], $b2['token']), 'B2 s
 verify($bOrders['total'] === 1 && $bOrders['list'][0]['reward']['amount'] === '0.88', 'B\'s shop shows only its own order and reward');
 $sIncome = ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income');
 $shopLedger = array_sum(ledger($s['id'], 'cps_shop')) + array_sum(ledger($s['id'], 'cps_shop_refund'));
-verify($sIncome['revenue']['credited'] === '2.16' && abs($shopLedger - 2.16) < 1e-9 && $sIncome['revenue']['self_orders'] === 1 && $sIncome['revenue']['reconcile_orders'] === 0,
+verify($sIncome['revenue']['credited'] === '2.16' && abs($shopLedger - 2.16) < 1e-9 && !isset($sIncome['revenue']['self_orders']) && $sIncome['revenue']['reconcile_orders'] === 0,
     'S income 2.16 equals the cps_shop ledger (1.36 + 1.36 − 0.84 − 0.52 + 0.80)');
 verify(abs(commission($s['id']) - 6.16) < 1e-9, 'S balance = shop 2.16 + own rebate 4.00');
 $cashS = (int)ok(api('POST', 'member/cash_out/apply', ['apply_money' => 6.16, 'account_type' => 'commission', 'transfer_type' => TransferDict::WECHAT], $s['token']), 'S withdraws 6.16');

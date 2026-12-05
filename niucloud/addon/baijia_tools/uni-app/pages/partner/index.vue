@@ -44,7 +44,6 @@
             <view class="line"><text class="name">店铺奖励已入账</text><text>¥{{ income.revenue.credited }}</text></view>
             <view v-if="Number(income.revenue.pending) > 0" class="line"><text>待结算</text><text>¥{{ income.revenue.pending }}</text></view>
             <view v-if="income.revenue.reconcile_orders" class="line"><text>待对账订单</text><text>{{ income.revenue.reconcile_orders }} 笔</text></view>
-            <view v-if="income.revenue.self_orders" class="line"><text>自购订单（待平台确认）</text><text>{{ income.revenue.self_orders }} 笔</text></view>
             <text class="note">{{ income.revenue.note }}。上方笔数和金额为顾客实付，退款或失效的订单计入已失效。已入账奖励可在佣金中提现。</text>
           </view>
         </template>

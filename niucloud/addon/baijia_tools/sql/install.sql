@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_cps_order` (
   `shop_commission` decimal(10,2) NOT NULL DEFAULT 0 COMMENT '店主奖励（按已确认净收入计算）',
   `shop_credited` tinyint NOT NULL DEFAULT 0 COMMENT '0未入账 1已入账 2已扣回',
   `shop_credited_amount` decimal(10,2) NOT NULL DEFAULT 0,
-  `shop_hold` tinyint NOT NULL DEFAULT 0 COMMENT '0 可结算 1 待对账（净收入未确认） 2 自购待确认',
+  `shop_hold` tinyint NOT NULL DEFAULT 0 COMMENT '0 可结算或无店铺奖励 1 待对账（净收入未确认）',
   `net_income` decimal(10,2) NOT NULL DEFAULT 0 COMMENT '结算凭据确认的渠道实际可结算净收入',
   `net_confirmed` tinyint NOT NULL DEFAULT 0 COMMENT '1 净收入已按凭据确认',
   `net_evidence` varchar(255) NOT NULL DEFAULT '' COMMENT '结算凭据（账单号/文件）',
