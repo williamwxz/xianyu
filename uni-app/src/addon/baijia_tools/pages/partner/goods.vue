@@ -44,7 +44,8 @@ import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import cityData from '../../lib/meituan-cities.json'
 
-const savedCityId = String(uni.getStorageSync('baijia_meituan_city') || '')
+const DEFAULT_CITY_ID = 'WKV2HMXUEK634WP64CUCUQGM64'
+const savedCityId = String(uni.getStorageSync('baijia_meituan_city') || DEFAULT_CITY_ID)
 const initialIdx = Math.max(0, cityData.findIndex((c) => String(c.id) === savedCityId))
 const cityIdx = ref(initialIdx)
 const cityNames = cityData.map((c) => c.name)
