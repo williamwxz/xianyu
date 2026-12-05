@@ -145,8 +145,6 @@ CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_member_profile` (
   site_id int unsigned NOT NULL,
   member_id int unsigned NOT NULL,
   wechat_no varchar(64) NOT NULL DEFAULT '',
-  real_name varchar(64) NOT NULL DEFAULT '',
-  id_card varchar(32) NOT NULL DEFAULT '',
   email varchar(120) NOT NULL DEFAULT '',
   occupation varchar(64) NOT NULL DEFAULT '',
   hobby varchar(120) NOT NULL DEFAULT '',

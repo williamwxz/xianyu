@@ -109,12 +109,19 @@ class DistributionService extends BaseApiService
             $query = $this->fansQuery();
         }
         $total = (clone $query)->count();
+        // Level 1 shows direct invitees' display nickname/avatar; level 2 masks nickname and omits avatar.
         // No phone, openid, address or other private account fields are returned.
-        $rows = $query->field('member_id, member_no, nickname, headimg, create_time')
+        $fields = $level === 2 ? 'member_id, member_no, nickname, create_time' : 'member_id, member_no, nickname, headimg, create_time';
+        $rows = $query->field($fields)
             ->order('member_id desc')->page($page, 20)->select()->toArray();
         foreach ($rows as &$row) {
             $row['create_time'] = date('Y-m-d', (int)$row['create_time']);
             $row['level'] = $level;
+            if ($level === 2) {
+                $name = trim((string)($row['nickname'] ?? ''));
+                $row['nickname'] = $name !== '' ? mb_substr($name, 0, 1) . '***' : '的确省用户';
+                $row['headimg'] = '';
+            }
         }
         return ['list' => $rows, 'total' => $total, 'page' => $page, 'has_more' => $page * 20 < $total];
     }

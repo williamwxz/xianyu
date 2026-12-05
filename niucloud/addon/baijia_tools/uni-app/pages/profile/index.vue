@@ -41,14 +41,6 @@
         </picker>
       </view>
       <view class="row">
-        <text class="label">姓名</text>
-        <input v-model="form.real_name" class="input" placeholder="请输入姓名" />
-      </view>
-      <view class="row">
-        <text class="label">身份证号</text>
-        <input v-model="form.id_card" class="input" placeholder="请输入身份证号" />
-      </view>
-      <view class="row">
         <text class="label">邮箱</text>
         <input v-model="form.email" class="input" placeholder="请输入邮箱" />
       </view>
@@ -91,11 +83,9 @@ const loaded = ref(false)
 const form = reactive({
   nickname: '',
   headimg: '',
-  sex: 1,
+  sex: 0,
   mobile: '',
   birthday: '',
-  real_name: '',
-  id_card: '',
   email: '',
   occupation: '',
   hobby: ''
@@ -114,11 +104,9 @@ onShow(() => {
       Object.assign(form, {
         nickname: data.nickname || '',
         headimg: data.headimg || '',
-        sex: Number(data.sex || 1),
+        sex: Number(data.sex ?? 0),
         mobile: data.mobile || '',
         birthday: data.birthday || '',
-        real_name: data.real_name || '',
-        id_card: data.id_card || '',
         email: data.email || '',
         occupation: data.occupation || '',
         hobby: data.hobby || ''
@@ -158,8 +146,6 @@ async function save() {
       headimg: form.headimg,
       sex: form.sex,
       birthday: form.birthday,
-      real_name: form.real_name,
-      id_card: form.id_card,
       email: form.email,
       occupation: form.occupation,
       hobby: form.hobby

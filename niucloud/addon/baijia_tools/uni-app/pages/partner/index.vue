@@ -174,7 +174,10 @@
         </view>
         <text class="p-sub">保存店铺码张贴或发给顾客，扫码进入下单即归属本店</text>
         <image v-if="qrcode" class="p-qr" :src="qrcode" mode="aspectFit" show-menu-by-longpress />
-        <view v-else class="p-qr-empty">{{ qrLoading ? '生成店铺码中…' : '暂未生成店铺码' }}</view>
+        <view v-else class="p-qr-empty">
+          <text>{{ qrLoading ? '生成店铺码中…' : '暂未生成店铺码' }}</text>
+          <button v-if="!qrLoading && shop?.status === 1" class="dark-btn" @click="loadQrcode">生成店铺码</button>
+        </view>
         <text v-if="qrcode" class="p-tip">长按店铺码保存到相册</text>
       </view>
     </view>
@@ -250,9 +253,9 @@ function openGoods(g) {
     let extra = {}
     try { extra = g.payload ? JSON.parse(g.payload) : {} } catch {}
     openMeituanProduct({
-      skuViewId: g.item_id,
-      title: g.title,
-      ...extra
+      id: extra.id || g.item_id,
+      platform: extra.platform,
+      biz_line: extra.biz_line ?? ''
     })
   } else {
     go('/addon/baijia_tools/pages/catalog/index')
@@ -285,6 +288,7 @@ async function refresh() {
     if (shop.value) {
       if (panel.value === 'orders') loadOrders()
       if (panel.value === 'income') loadIncome()
+      if (posterOpen.value && !qrcode.value) loadQrcode()
     }
   } catch {
     if (current === version) state.value = 'error'
@@ -434,6 +438,6 @@ onShareAppMessage(() => ({
 .p-close { font-size: 48rpx; color: #8a8c88; line-height: 1; }
 .p-sub { display: block; font-size: 24rpx; color: #8a8c88; margin-bottom: 24rpx; }
 .p-qr { width: 380rpx; height: 380rpx; margin: 0 auto; display: block; }
-.p-qr-empty { width: 380rpx; height: 380rpx; margin: 0 auto; border-radius: 20rpx; background: #f4f5f0; color: #8a8c88; display: flex; align-items: center; justify-content: center; font-size: 26rpx; }
+.p-qr-empty { width: 380rpx; height: 380rpx; margin: 0 auto; border-radius: 20rpx; background: #f4f5f0; color: #8a8c88; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 26rpx; }
 .p-tip { display: block; margin-top: 20rpx; font-size: 24rpx; color: #6e706b; }
 </style>

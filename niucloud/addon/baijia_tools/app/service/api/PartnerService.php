@@ -203,6 +203,23 @@ class PartnerService extends BaseApiService
                 $key = $source . ':' . $itemId;
                 if (isset($seen[$key])) continue;
                 $seen[$key] = true;
+
+                // Store only validated link-conversion parameters so payload is always valid JSON.
+                $rawPayload = $it['payload'] ?? [];
+                if (is_string($rawPayload)) $rawPayload = json_decode($rawPayload, true) ?: [];
+                $linkMeta = ['id' => $itemId];
+                if ($source === 'meituan' && is_array($rawPayload)) {
+                    $platform = isset($rawPayload['platform']) ? (int)$rawPayload['platform'] : 0;
+                    $bizLine = array_key_exists('biz_line', $rawPayload) && $rawPayload['biz_line'] !== '' && $rawPayload['biz_line'] !== null
+                        ? (int)$rawPayload['biz_line'] : null;
+                    if (!preg_match('/^[A-Za-z0-9_]{1,200}$/D', $itemId) || !in_array($platform, [1, 2], true)
+                        || ($platform === 2 && !in_array($bizLine, [1, 2, 3, 4], true))
+                        || ($platform === 1 && !in_array($bizLine, [null, 1, 5], true))) {
+                        continue;
+                    }
+                    $linkMeta = ['id' => $itemId, 'platform' => $platform, 'biz_line' => $bizLine];
+                }
+
                 $rows[] = [
                     'site_id' => (int)$this->site_id,
                     'shop_id' => $shopId,
@@ -213,7 +230,7 @@ class PartnerService extends BaseApiService
                     'price' => round(max(0, (float)($it['price'] ?? 0)), 2),
                     'origin_price' => round(max(0, (float)($it['origin_price'] ?? 0)), 2),
                     'sales' => max(0, (int)($it['sales'] ?? 0)),
-                    'payload' => isset($it['payload']) ? mb_substr(is_string($it['payload']) ? $it['payload'] : json_encode($it['payload'], JSON_UNESCAPED_UNICODE), 0, 2000) : null,
+                    'payload' => json_encode($linkMeta, JSON_UNESCAPED_UNICODE),
                     'create_time' => $now,
                 ];
             }

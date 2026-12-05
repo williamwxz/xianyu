@@ -5,7 +5,7 @@ use core\base\BaseApiService;
 use think\facade\Db;
 
 /**
- * Extended member profile (wechat_no, real_name, id_card, email, occupation, hobby)
+ * Extended member profile (wechat_no, email, occupation, hobby)
  * plus mentor lookup for 我的资料 / 我的导师 / 个人资料.
  */
 class MemberProfileService extends BaseApiService
@@ -29,6 +29,7 @@ class MemberProfileService extends BaseApiService
                 ->where('site_id', $this->site_id)
                 ->where('member_id', $pid)
                 ->where('is_del', 0)
+                ->where('delete_time', 0)
                 ->field('member_id, member_no, nickname, headimg')
                 ->find();
             if ($m) {
@@ -55,8 +56,6 @@ class MemberProfileService extends BaseApiService
             'sex' => (int)($member['sex'] ?? 0),
             'birthday' => (string)($member['birthday'] ?? ''),
             'wechat_no' => (string)($ext['wechat_no'] ?? ''),
-            'real_name' => (string)($ext['real_name'] ?? ''),
-            'id_card' => (string)($ext['id_card'] ?? ''),
             'email' => (string)($ext['email'] ?? ''),
             'occupation' => (string)($ext['occupation'] ?? ''),
             'hobby' => (string)($ext['hobby'] ?? ''),
@@ -92,8 +91,6 @@ class MemberProfileService extends BaseApiService
 
         $limits = [
             'wechat_no' => 64,
-            'real_name' => 64,
-            'id_card' => 32,
             'email' => 120,
             'occupation' => 64,
             'hobby' => 120,
@@ -119,8 +116,6 @@ class MemberProfileService extends BaseApiService
                     'site_id' => (int)$this->site_id,
                     'member_id' => (int)$this->member_id,
                     'wechat_no' => '',
-                    'real_name' => '',
-                    'id_card' => '',
                     'email' => '',
                     'occupation' => '',
                     'hobby' => '',

@@ -91,6 +91,7 @@ function resetAndLoad() {
   list.value = []
   page.value = 1
   hasMore.value = false
+  loading.value = false
   load()
 }
 

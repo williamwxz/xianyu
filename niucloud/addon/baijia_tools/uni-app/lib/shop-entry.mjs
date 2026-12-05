@@ -3,16 +3,24 @@
 // and a cold start clears it. Link conversion sends it so each order records its own shop.
 let current = ''
 
-export function parseShopEntry(query) {
+function parseSceneParam(query, paramName) {
   if (!query) return ''
-  let shop = query.shop
-  if (shop === undefined && query.scene) {
+  let val = query[paramName]
+  if (val === undefined && query.scene) {
     for (const part of decodeURIComponent(String(query.scene)).split('&')) {
       const [key, value] = part.split('-')
-      if (key === 'shop') shop = value
+      if (key === paramName) val = value
     }
   }
-  return /^[1-9]\d{0,8}$/.test(String(shop ?? '')) ? String(shop) : ''
+  return /^[1-9]\d{0,8}$/.test(String(val ?? '')) ? String(val) : ''
+}
+
+export function parseShopEntry(query) {
+  return parseSceneParam(query, 'shop')
+}
+
+export function parseInviteMid(query) {
+  return parseSceneParam(query, 'mid')
 }
 
 export function enterShop(query) {

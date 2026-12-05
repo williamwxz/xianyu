@@ -14,7 +14,7 @@
           <view class="badges">
             <view class="badge dark">享 {{ rateText }}% 返佣</view>
             <view class="badge light" @click="sheet = 'mentor'">我的导师</view>
-            <view class="badge light" @click="go('/addon/baijia_tools/pages/partner/index')">我的小店</view>
+            <view v-if="report?.has_shop" class="badge light" @click="go('/addon/baijia_tools/pages/partner/index')">我的小店</view>
           </view>
         </view>
       </view>
@@ -76,7 +76,7 @@
             <image class="tool-icon" src="/addon/baijia_tools/static/design/mine/order-manage.png" />
             <text class="tool-name">推广教程</text>
           </view>
-          <view class="tool" @click="openService('partner')">
+          <view class="tool" @click="go('/addon/baijia_tools/pages/promotion/invite')">
             <image class="tool-icon" src="/addon/baijia_tools/static/design/mine/material.png" />
             <text class="tool-name">推广素材</text>
           </view>
@@ -242,7 +242,6 @@ import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import BjNav from '../../components/bj-nav.vue'
-import { openService } from '../../lib/launch.js'
 
 const SHEET_TITLES = {
   rules: '推广规则及行为规范',
