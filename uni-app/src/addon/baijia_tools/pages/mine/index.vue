@@ -1,12 +1,17 @@
 <template>
   <view class="mine">
-    <view class="top" :style="{ paddingTop: `${navTop + navHeight}px` }">
+    <view class="top" :style="{ paddingTop: `${navTop}px` }">
+      <view class="nav-row" :style="{ height: `${navHeight}px` }">
+        <view class="gear-btn" @click="go('/addon/baijia_tools/pages/setting/index')">
+          <text class="gear-icon">⚙</text>
+        </view>
+      </view>
       <view class="profile">
-        <image v-if="info && info.headimg" class="avatar" :src="img(info.headimg)" mode="aspectFill" />
-        <view v-else class="avatar avatar-empty">省</view>
-        <view class="profile-copy" @click="info ? go('/app/pages/member/personal') : login()">
+        <image v-if="info && info.headimg" class="avatar" :src="img(info.headimg)" mode="aspectFill" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()" />
+        <view v-else class="avatar avatar-empty" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">省</view>
+        <view class="profile-copy" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">
           <text class="nickname">{{ info ? (info.nickname || '的确省用户') : '点击登录' }}</text>
-          <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和收益' }}</text>
+          <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
         </view>
         <view class="task" @click="need('/app/pages/member/sign_in')">做任务 ›</view>
       </view>
@@ -25,20 +30,48 @@
     </view>
 
     <view class="panel">
-      <view class="level" @click="need('/app/pages/member/level')">
-        <text class="level-name">{{ (info && info.member_level_name) || '普通会员' }}</text>
-        <text class="level-sub">当前等级</text>
-        <view v-if="perks.length" class="perks">
-          <view v-for="perk in perks" :key="perk.title" class="perk">
-            <image v-if="perk.icon" class="perk-icon" :src="img(perk.icon)" mode="aspectFit" />
-            <text>{{ perk.title }}</text>
+      <!-- 萝卜仓 · 省钱票券 -->
+      <view class="carrot-ticket" @click="need(ORDERS)">
+        <view class="ticket-left">
+          <view class="ticket-head">
+            <image class="carrot-icon" src="/addon/baijia_tools/static/design/mine/carrot.png" mode="aspectFit" />
+            <text class="ticket-brand">萝卜仓</text>
+            <text class="ticket-sub">已帮你省下</text>
           </view>
+          <text class="ticket-amount">¥{{ money(savedTotal) }}</text>
+        </view>
+        <view class="ticket-divider">
+          <view class="notch notch-top" />
+          <view class="dash" />
+          <view class="notch notch-bottom" />
+        </view>
+        <view class="ticket-right">
+          <image class="milktea-icon" src="/addon/baijia_tools/static/design/mine/milktea.png" mode="aspectFit" />
+          <text class="milktea-text">≈ {{ cups }} 杯奶茶</text>
         </view>
       </view>
+
+      <!-- 等级兔切换卡片 -->
+      <view class="rabbit-card">
+        <view class="rabbit-arrow" :class="{ disabled: tierIdx <= 0 }" @click="stepTier(-1)">◀</view>
+        <view class="rabbit-info" @click="need('/app/pages/member/level')">
+          <text class="rabbit-title">{{ currentTier.title }}</text>
+          <text class="rabbit-sub">{{ tierIdx === myTierIdx ? '当前等级' : (tierIdx < myTierIdx ? '已解锁等级' : `成长值满 ${currentTier.minGrowth} 解锁`) }}</text>
+        </view>
+        <image class="rabbit-img" :src="currentTier.img" mode="aspectFit" @click="need('/app/pages/member/level')" />
+        <view class="rabbit-arrow" :class="{ disabled: tierIdx >= RABBIT_TIERS.length - 1 }" @click="stepTier(1)">▶</view>
+      </view>
+
+      <view v-if="perks.length" class="perks">
+        <view v-for="perk in perks" :key="perk.title" class="perk">
+          <image v-if="perk.icon" class="perk-icon" :src="img(perk.icon)" mode="aspectFit" />
+          <text>{{ perk.title }}</text>
+        </view>
+      </view>
+
       <view class="stats">
         <view class="stat" @click="need('/app/pages/member/balance')"><text class="stat-num">{{ money(balanceTotal) }}</text><text class="stat-name">余额</text></view>
         <view class="stat" @click="need('/app/pages/member/point')"><text class="stat-num">{{ info ? (info.point || 0) : '--' }}</text><text class="stat-name">积分</text></view>
-        <view class="stat" @click="need('/app/pages/member/commission')"><text class="stat-num">{{ money(info && info.commission) }}</text><text class="stat-name">佣金</text></view>
       </view>
 
       <view v-for="group in groups" :key="group.title" class="group">
@@ -53,25 +86,20 @@
           </button>
         </view>
       </view>
-
-      <view class="links">
-        <view class="link-row" @click="need('/app/pages/member/address')"><text>收货地址</text><text class="arrow">›</text></view>
-        <view class="link-row" @click="go('/app/pages/setting/index')"><text>设置</text><text class="arrow">›</text></view>
-      </view>
     </view>
   </view>
   <BjTabbar current="mine" />
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import { img } from '@/utils/common'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import { openService } from '../../lib/launch.js'
-import { levelProgress, levelPerks } from '../../lib/level.mjs'
+import { levelProgress, levelPerks, RABBIT_TIERS, rabbitTierIndex, milkTeaCups } from '../../lib/level.mjs'
 import request from '@/utils/request'
 
 const memberStore = useMemberStore()
@@ -89,7 +117,12 @@ if (capsule && capsule.height) { navHeight = capsule.height + (capsule.top - nav
 
 const ORDERS = '/addon/baijia_tools/pages/orders/index'
 const PROMOTION = '/addon/baijia_tools/pages/promotion/index'
+const PROMO_ORDERS = '/addon/baijia_tools/pages/promotion/orders'
+const PROMO_TEAM = '/addon/baijia_tools/pages/promotion/team'
+const PROMO_INVITE = '/addon/baijia_tools/pages/promotion/invite'
+const PROMO_FAQ = '/addon/baijia_tools/pages/promotion/faq'
 const PARTNER = '/addon/baijia_tools/pages/partner/index'
+
 const groups = [
   { title: '订单中心', moreText: '全部', more: { url: ORDERS }, items: [
     { name: '我的消费', icon: 'orders', url: ORDERS },
@@ -98,32 +131,52 @@ const groups = [
     { name: '我的余额', icon: 'balance', url: '/app/pages/member/balance' }
   ] },
   { title: '推广管理', moreText: '进入', more: { url: PROMOTION }, items: [
-    { name: '订单管理', icon: 'order-manage', url: ORDERS },
-    { name: '收益明细', icon: 'income', url: '/app/pages/member/commission' },
-    { name: '我的粉丝', icon: 'fans', url: PROMOTION },
-    { name: '邀请好友', icon: 'invite', share: true }
+    { name: '订单管理', icon: 'order-manage', url: PROMO_ORDERS },
+    { name: '收益明细', icon: 'income', url: PROMOTION },
+    { name: '我的粉丝', icon: 'fans', url: PROMO_TEAM },
+    { name: '邀请好友', icon: 'invite', url: PROMO_INVITE }
   ] },
   { title: '合伙人管理', moreText: '进入', more: { url: PARTNER }, items: [
     { name: '店铺订单', icon: 'shop', url: PARTNER + '?tab=orders' },
     { name: '店铺收益', icon: 'shop-income', url: PARTNER + '?tab=income' },
-    { name: '隐私政策', icon: 'help', page: '/app/pages/auth/agreement?key=privacy' },
+    { name: '帮助中心', icon: 'help', page: PROMO_FAQ },
+    { name: '邀请好友', icon: 'invite', url: PROMO_INVITE },
     { name: '发圈素材', icon: 'material', service: 'partner' },
     { name: '店铺海报', icon: 'poster', url: PARTNER + '?tab=poster' }
   ] }
 ]
 
-// Levels, thresholds and perks are configured in the niucloud admin (会员等级).
 const levels = ref([])
+const savedTotal = ref(0)
 let levelsLoad = null
 const progress = computed(() => info.value ? levelProgress(levels.value, info.value.growth, info.value.member_level) : null)
 const perks = computed(() => {
   const id = info.value && info.value.member_level
   return levelPerks(levels.value.find((l) => l.level_id == id)).slice(0, 4)
 })
+const myTierIdx = computed(() => rabbitTierIndex(info.value?.growth || 0))
+const tierIdx = ref(0)
+watch(myTierIdx, (v) => { tierIdx.value = v }, { immediate: true })
+const currentTier = computed(() => RABBIT_TIERS[tierIdx.value] || RABBIT_TIERS[0])
+const cups = computed(() => milkTeaCups(savedTotal.value))
+
+function stepTier(delta) {
+  const next = tierIdx.value + delta
+  if (next >= 0 && next < RABBIT_TIERS.length) tierIdx.value = next
+}
+
 onShow(() => {
-  if (!memberStore.token) return
+  if (!memberStore.token) {
+    savedTotal.value = 0
+    return
+  }
   memberStore.getMemberInfo()
-  // Site-wide config: one shared request per page; cleared only on failure so a later show retries.
+  request.get('baijia_tools/cps/summary', {}, { showErrorMessage: false })
+    .then((res) => {
+      const d = res.data || {}
+      savedTotal.value = Number(d.credited || 0) + Number(d.pending || 0)
+    })
+    .catch(() => {})
   if (!levelsLoad) {
     levelsLoad = request.get('member/level', {}, { showErrorMessage: false })
       .then((res) => { levels.value = res.data || [] })
@@ -149,49 +202,73 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 
 <style scoped>
 @import "../../styles/base.css";
-.mine { min-height: 100vh; background: #fffdf7; color: #202120; font-size: 28rpx; padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
-.top { padding-left: 32rpx; padding-right: 32rpx; padding-bottom: 90rpx; background: linear-gradient(180deg, #e6fc7b 0%, #fcf490 70%, #fffdf7 100%); }
-.profile { display: flex; align-items: center; padding-top: 24rpx; }
+.mine { min-height: 100vh; background: #fff; color: #202120; font-size: 28rpx; padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); }
+.top { padding-left: 32rpx; padding-right: 32rpx; padding-bottom: 44rpx; background: linear-gradient(180deg, #dffb63 0%, #e7fb7f 70%, #eefc9a 100%); }
+.nav-row { display: flex; align-items: center; }
+.gear-btn { width: 64rpx; height: 64rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.72); display: flex; align-items: center; justify-content: center; }
+.gear-icon { font-size: 36rpx; color: #202120; line-height: 1; }
+.profile { display: flex; align-items: center; padding-top: 20rpx; }
 .avatar { width: 112rpx; height: 112rpx; border-radius: 50%; border: 4rpx solid #fff; flex-shrink: 0; }
 .avatar-empty { background: #202120; color: #d4fa20; font-size: 48rpx; font-weight: 800; text-align: center; line-height: 104rpx; }
 .profile-copy { flex: 1; min-width: 0; padding-left: 24rpx; }
 .nickname { display: block; font-size: 36rpx; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .uid { display: block; font-size: 22rpx; color: #6b6d69; margin-top: 6rpx; }
-.task { flex-shrink: 0; padding: 0 26rpx; height: 60rpx; line-height: 60rpx; border-radius: 30rpx; background: #202120; color: #fff; font-size: 24rpx; font-weight: 600; }
+.task { flex-shrink: 0; padding: 0 28rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #202120; color: #fff; font-size: 24rpx; font-weight: 600; }
 .growth { margin-top: 56rpx; }
-.track { position: relative; height: 8rpx; margin: 0 12rpx; border-radius: 4rpx; background: rgba(255, 255, 255, .8); }
+.track { position: relative; height: 8rpx; margin: 0 12rpx; border-radius: 4rpx; background: rgba(255, 255, 255, .85); }
 .track-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4rpx; background: #202120; }
 .node { position: absolute; top: 50%; width: 20rpx; height: 20rpx; margin: -10rpx 0 0 -10rpx; border-radius: 50%; background: #fff; border: 4rpx solid #d7d9d3; box-sizing: border-box; }
 .node.reached { border-color: #202120; }
 .node.current { background: #202120; }
-.node-tip { position: absolute; bottom: 30rpx; left: 50%; transform: translateX(-50%); padding: 8rpx 18rpx; border-radius: 10rpx; background: #202120; color: #fff; font-size: 20rpx; white-space: nowrap; }
+.node-tip { position: absolute; bottom: 30rpx; left: 50%; transform: translateX(-50%); padding: 8rpx 20rpx; border-radius: 12rpx; background: #202120; color: #fff; font-size: 22rpx; white-space: nowrap; }
 .node.first .node-tip { left: -10rpx; transform: none; }
 .node.last .node-tip { left: auto; right: -10rpx; transform: none; }
-.growth-text { display: flex; justify-content: space-between; margin-top: 20rpx; font-size: 22rpx; color: #6b6d69; }
+.growth-text { display: flex; justify-content: space-between; margin-top: 20rpx; font-size: 22rpx; color: #5b5e58; }
 .growth-num { color: #202120; font-weight: 800; }
-.perks { display: flex; flex-wrap: wrap; gap: 20rpx 40rpx; margin-top: 24rpx; }
+
+.panel { padding: 28rpx 32rpx 0; background: #fff; }
+.carrot-ticket { display: flex; align-items: stretch; border-radius: 24rpx; overflow: hidden; border: 2rpx solid #ece9dc; background: #fffcf1; }
+.ticket-left { flex: 1; padding: 24rpx 28rpx; display: flex; flex-direction: column; justify-content: center; }
+.ticket-head { display: flex; align-items: center; gap: 10rpx; }
+.carrot-icon { width: 30rpx; height: 30rpx; }
+.ticket-brand { font-size: 26rpx; font-weight: 700; color: #202120; }
+.ticket-sub { font-size: 22rpx; color: #8a8c88; }
+.ticket-amount { margin-top: 10rpx; font-size: 48rpx; font-weight: 800; color: #202120; line-height: 1.1; }
+.ticket-divider { position: relative; width: 24rpx; background: linear-gradient(90deg, #fffcf1 50%, #e7f99e 50%); display: flex; justify-content: center; }
+.dash { width: 0; border-left: 2rpx dashed #d2d9b8; margin: 16rpx 0; }
+.notch { position: absolute; left: 2rpx; width: 20rpx; height: 20rpx; border-radius: 50%; background: #fff; }
+.notch-top { top: -12rpx; }
+.notch-bottom { bottom: -12rpx; }
+.ticket-right { width: 210rpx; background: #e7f99e; padding: 18rpx 16rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.milktea-icon { width: 64rpx; height: 74rpx; }
+.milktea-text { margin-top: 8rpx; font-size: 22rpx; font-weight: 600; color: #3c4520; }
+
+.rabbit-card { display: flex; align-items: center; padding: 28rpx 0 24rpx; border-bottom: 1rpx solid #f1f0eb; }
+.rabbit-arrow { width: 48rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; font-size: 24rpx; color: #202120; flex-shrink: 0; }
+.rabbit-arrow.disabled { opacity: 0.25; }
+.rabbit-info { flex: 1; padding: 0 12rpx; }
+.rabbit-title { display: block; font-size: 40rpx; font-weight: 800; color: #202120; }
+.rabbit-sub { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 8rpx; }
+.rabbit-img { width: 132rpx; height: 132rpx; flex-shrink: 0; margin-right: 12rpx; }
+
+.perks { display: flex; flex-wrap: wrap; gap: 16rpx 32rpx; padding: 20rpx 0 0; }
 .perk { display: flex; align-items: center; font-size: 24rpx; }
-.perk-icon { width: 56rpx; height: 56rpx; margin-right: 12rpx; border-radius: 50%; background: #f7f5f2; }
-.panel { position: relative; margin-top: -50rpx; padding: 0 32rpx; border-radius: 40rpx 40rpx 0 0; background: #fffdf7; }
-.level { padding: 36rpx 0 8rpx; }
-.level-name { display: block; font-size: 40rpx; font-weight: 800; }
-.level-sub { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 4rpx; }
-.stats { display: flex; padding: 30rpx 0; border-bottom: 1rpx solid #ecebe6; }
+.perk-icon { width: 48rpx; height: 48rpx; margin-right: 10rpx; border-radius: 50%; background: #f7f5f2; }
+
+.stats { display: flex; padding: 30rpx 0; border-bottom: 1rpx solid #f1f0eb; }
 .stat { flex: 1; text-align: center; }
-.stat + .stat { border-left: 1rpx solid #ecebe6; }
-.stat-num { display: block; font-size: 38rpx; font-weight: 800; }
-.stat-name { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 4rpx; }
-.group { padding: 34rpx 0 6rpx; border-bottom: 1rpx solid #ecebe6; }
+.stat + .stat { border-left: 1rpx solid #f1f0eb; }
+.stat-num { display: block; font-size: 40rpx; font-weight: 800; color: #202120; }
+.stat-name { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 6rpx; }
+
+.group { padding: 34rpx 0 10rpx; }
 .group-head { display: flex; justify-content: space-between; align-items: center; }
-.group-title { font-size: 30rpx; font-weight: 800; }
-.group-more { display: flex; align-items: center; font-size: 22rpx; color: #8a8c88; }
+.group-title { font-size: 32rpx; font-weight: 800; }
+.group-more { display: flex; align-items: center; font-size: 24rpx; color: #8a8c88; }
 .chevron { width: 28rpx; height: 28rpx; margin-left: 4rpx; }
-.group-grid { display: flex; flex-wrap: wrap; margin-top: 12rpx; }
-.cell { width: 25%; background: transparent; padding: 18rpx 0 22rpx; line-height: 1.4; display: flex; flex-direction: column; align-items: center; }
+.group-grid { display: flex; flex-wrap: wrap; margin-top: 14rpx; }
+.cell { width: 25%; background: transparent; padding: 18rpx 0 22rpx; line-height: 1.4; display: flex; flex-direction: column; align-items: center; border: none; }
+.cell::after { border: none; }
 .cell-icon { width: 48rpx; height: 48rpx; }
-.cell-name { font-size: 24rpx; color: #202120; margin-top: 10rpx; }
-.links { padding: 12rpx 0; }
-.link-row { display: flex; justify-content: space-between; padding: 26rpx 0; font-size: 27rpx; }
-.link-row + .link-row { border-top: 1rpx solid #ecebe6; }
-.arrow { color: #b9bbb7; }
+.cell-name { font-size: 24rpx; color: #202120; margin-top: 12rpx; }
 </style>

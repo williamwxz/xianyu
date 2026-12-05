@@ -44,6 +44,22 @@ if ($changes) Db::execute("ALTER TABLE `{$table}` " . implode(', ', $changes));
 // but kept credited_amount. It now means "still paid", so zero it or a retry would deduct twice.
 if (!in_array('reversal_pending', $existing, true)) Db::execute("UPDATE `{$table}` SET credited_amount = 0 WHERE credited = 2");
 
+$shopTable = $prefix . 'baijia_partner_shop';
+$shopExisting = array_column(Db::query("SHOW COLUMNS FROM `{$shopTable}`"), 'Field');
+$shopChanges = [];
+foreach ([
+    'avatar' => 'varchar(255)',
+    'intro' => 'varchar(255)',
+    'region' => 'varchar(120)',
+    'address' => 'varchar(255)',
+    'wechat' => 'varchar(64)',
+    'phone' => 'varchar(32)',
+    'business_hours' => 'varchar(64)',
+] as $column => $type) {
+    if (!in_array($column, $shopExisting, true)) $shopChanges[] = "ADD COLUMN `{$column}` {$type} NOT NULL DEFAULT ''";
+}
+if ($shopChanges) Db::execute("ALTER TABLE `{$shopTable}` " . implode(', ', $shopChanges));
+
 echo json_encode([
     'cps_table' => (bool)Db::query("SHOW TABLES LIKE '{$prefix}baijia_cps_order'"),
     'schedules' => Db::name('sys_schedule')->where('addon', 'baijia_tools')->column('status', 'key'),

@@ -14,11 +14,16 @@ class Distribution extends BaseApiController
 
     public function fans(): Response
     {
-        return success((new DistributionService())->fans($this->request->params([['page', 1]])));
+        return success((new DistributionService())->fans($this->request->params([['page', 1], ['level', 1]])));
     }
 
     public function orders(): Response
     {
-        return success((new DistributionService())->orders($this->request->params([['page', 1], ['tab', '']])));
+        return success((new DistributionService())->orders($this->request->params([['page', 1], ['tab', ''], ['level', 0]])));
+    }
+
+    public function qrcode(): Response
+    {
+        return success((new DistributionService())->qrcode());
     }
 }
