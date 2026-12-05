@@ -26,4 +26,34 @@ class Partner extends BaseApiController
     {
         return success((new PartnerService())->qrcode());
     }
+
+    public function settings(): Response
+    {
+        return success((new PartnerService())->saveSettings($this->request->post()));
+    }
+
+    public function buttons(): Response
+    {
+        return success((new PartnerService())->buttons());
+    }
+
+    public function saveButton(): Response
+    {
+        return success((new PartnerService())->saveButton($this->request->post()));
+    }
+
+    public function deleteButton(): Response
+    {
+        return success((new PartnerService())->deleteButton((int)$this->request->post('id', 0)));
+    }
+
+    public function goods(): Response
+    {
+        return success((new PartnerService())->goods());
+    }
+
+    public function saveGoods(): Response
+    {
+        return success((new PartnerService())->saveGoods($this->request->post()));
+    }
 }

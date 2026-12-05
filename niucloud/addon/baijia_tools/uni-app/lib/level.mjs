@@ -42,3 +42,26 @@ export function levelPerks(level) {
     .filter((c) => c && c.title)
     .map((c) => ({ title: c.title, icon: c.icon || '' }))
 }
+
+export const RABBIT_TIERS = [
+  { id: 1, title: 'Lv1 干饭萌新', minGrowth: 0, img: '/addon/baijia_tools/static/design/rabbits/lv1.png' },
+  { id: 2, title: 'Lv2 薅毛学徒', minGrowth: 500, img: '/addon/baijia_tools/static/design/rabbits/lv2.png' },
+  { id: 3, title: 'Lv3 折扣猎人', minGrowth: 1500, img: '/addon/baijia_tools/static/design/rabbits/lv3.png' },
+  { id: 4, title: 'Lv4 省钱卷王', minGrowth: 5000, img: '/addon/baijia_tools/static/design/rabbits/lv4.png' },
+  { id: 5, title: '隐藏 钱包守护神', minGrowth: 15000, img: '/addon/baijia_tools/static/design/rabbits/lv5.png' }
+]
+
+export function rabbitTierIndex(growth) {
+  const g = Math.max(0, Number(growth) || 0)
+  let idx = 0
+  for (let i = 0; i < RABBIT_TIERS.length; i++) {
+    if (g >= RABBIT_TIERS[i].minGrowth) idx = i
+  }
+  return idx
+}
+
+export function milkTeaCups(savedAmount, unitPrice = 16.5) {
+  const n = Math.max(0, Number(savedAmount) || 0)
+  if (n <= 0 || unitPrice <= 0) return 0
+  return Math.max(1, Math.round(n / unitPrice))
+}

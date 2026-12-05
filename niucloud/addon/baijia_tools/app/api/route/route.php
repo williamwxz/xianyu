@@ -36,8 +36,17 @@ Route::group('baijia_tools', function () {
     Route::get('distribution/orders', 'addon\baijia_tools\app\api\controller\Distribution@orders');
     Route::get('distribution/fans', 'addon\baijia_tools\app\api\controller\Distribution@fans');
     Route::get('distribution/summary', 'addon\baijia_tools\app\api\controller\Distribution@summary');
+    Route::get('distribution/qrcode', 'addon\baijia_tools\app\api\controller\Distribution@qrcode');
     Route::get('promotion/fans', 'addon\baijia_tools\app\api\controller\CpsOrder@fans');
+    Route::get('profile', 'addon\baijia_tools\app\api\controller\Profile@get');
+    Route::post('profile', 'addon\baijia_tools\app\api\controller\Profile@save');
     Route::get('partner/shop', 'addon\baijia_tools\app\api\controller\Partner@shop');
+    Route::post('partner/settings', 'addon\baijia_tools\app\api\controller\Partner@settings');
+    Route::get('partner/buttons', 'addon\baijia_tools\app\api\controller\Partner@buttons');
+    Route::post('partner/buttons', 'addon\baijia_tools\app\api\controller\Partner@saveButton');
+    Route::post('partner/buttons/delete', 'addon\baijia_tools\app\api\controller\Partner@deleteButton');
+    Route::get('partner/goods', 'addon\baijia_tools\app\api\controller\Partner@goods');
+    Route::post('partner/goods', 'addon\baijia_tools\app\api\controller\Partner@saveGoods');
     Route::get('partner/orders', 'addon\baijia_tools\app\api\controller\Partner@orders');
     Route::get('partner/income', 'addon\baijia_tools\app\api\controller\Partner@income');
     Route::get('partner/qrcode', 'addon\baijia_tools\app\api\controller\Partner@qrcode');

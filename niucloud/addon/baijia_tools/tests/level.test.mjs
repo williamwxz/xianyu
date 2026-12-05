@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { levelProgress, levelPerks } from '../uni-app/lib/level.mjs'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { levelProgress, levelPerks, RABBIT_TIERS, rabbitTierIndex, milkTeaCups } from '../uni-app/lib/level.mjs'
 
 const levels = [
   { level_id: 2, level_name: '铜牌', growth: 500 },
@@ -51,4 +54,22 @@ test('perks come from configured benefits only', () => {
   const lvl = { level_benefits: { discount: { content: { title: '单单多返1元', icon: 'a.png' } }, empty: { content: null }, x: {} } }
   assert.deepEqual(levelPerks(lvl), [{ title: '单单多返1元', icon: 'a.png' }])
   assert.deepEqual(levelPerks(null), [])
+})
+test('rabbit tiers and milk-tea savings conversion', () => {
+  assert.equal(RABBIT_TIERS.length, 5)
+  assert.equal(rabbitTierIndex(0), 0)
+  assert.equal(rabbitTierIndex(500), 1)
+  assert.equal(rabbitTierIndex(1500), 2)
+  assert.equal(rabbitTierIndex(5000), 3)
+  assert.equal(rabbitTierIndex(20000), 4)
+  assert.equal(milkTeaCups(0), 0)
+  assert.equal(milkTeaCups(5), 1)
+  assert.equal(milkTeaCups(386.5), 23)
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uni-app')
+  for (const tier of RABBIT_TIERS) {
+    const rel = tier.img.replace(/^\/addon\/baijia_tools\//, '')
+    assert.equal(fs.existsSync(path.join(root, rel)), true, `missing ${rel}`)
+  }
+  assert.equal(fs.existsSync(path.join(root, 'static/design/mine/carrot.png')), true)
+  assert.equal(fs.existsSync(path.join(root, 'static/design/mine/milktea.png')), true)
 })

@@ -95,9 +95,59 @@ CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_partner_shop` (
   site_id int unsigned NOT NULL,
   member_id int unsigned NOT NULL COMMENT '合伙人会员（后台绑定）',
   shop_name varchar(60) NOT NULL DEFAULT '',
+  avatar varchar(255) NOT NULL DEFAULT '',
+  intro varchar(255) NOT NULL DEFAULT '',
+  region varchar(120) NOT NULL DEFAULT '',
+  address varchar(255) NOT NULL DEFAULT '',
+  wechat varchar(64) NOT NULL DEFAULT '',
+  phone varchar(32) NOT NULL DEFAULT '',
+  business_hours varchar(64) NOT NULL DEFAULT '',
   status tinyint NOT NULL DEFAULT 1 COMMENT '1 营业 0 停用',
   bind_uid int unsigned NOT NULL DEFAULT 0 COMMENT '绑定操作的后台账号',
   create_time int unsigned NOT NULL DEFAULT 0,
   update_time int unsigned NOT NULL DEFAULT 0,
   UNIQUE KEY partner_member (site_id, member_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='的确省 合伙人店铺';
+
+CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_partner_button` (
+  id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  site_id int unsigned NOT NULL,
+  shop_id int unsigned NOT NULL,
+  name varchar(24) NOT NULL DEFAULT '',
+  icon varchar(255) NOT NULL DEFAULT '',
+  link_title varchar(64) NOT NULL DEFAULT '',
+  link_url varchar(255) NOT NULL DEFAULT '',
+  visible tinyint NOT NULL DEFAULT 1,
+  sort int NOT NULL DEFAULT 0,
+  create_time int unsigned NOT NULL DEFAULT 0,
+  update_time int unsigned NOT NULL DEFAULT 0,
+  KEY idx_shop (site_id, shop_id, sort, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='的确省 合伙人店铺业务按钮';
+
+CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_partner_goods` (
+  id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  site_id int unsigned NOT NULL,
+  shop_id int unsigned NOT NULL,
+  source varchar(20) NOT NULL DEFAULT 'meituan',
+  item_id varchar(64) NOT NULL DEFAULT '',
+  title varchar(255) NOT NULL DEFAULT '',
+  cover varchar(500) NOT NULL DEFAULT '',
+  price decimal(10,2) NOT NULL DEFAULT 0.00,
+  origin_price decimal(10,2) NOT NULL DEFAULT 0.00,
+  sales int unsigned NOT NULL DEFAULT 0,
+  payload text NULL,
+  create_time int unsigned NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_shop_item (site_id, shop_id, source, item_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='的确省 合伙人小店商品';
+
+CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_member_profile` (
+  id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  site_id int unsigned NOT NULL,
+  member_id int unsigned NOT NULL,
+  wechat_no varchar(64) NOT NULL DEFAULT '',
+  email varchar(120) NOT NULL DEFAULT '',
+  occupation varchar(64) NOT NULL DEFAULT '',
+  hobby varchar(120) NOT NULL DEFAULT '',
+  update_time int unsigned NOT NULL DEFAULT 0,
+  UNIQUE KEY uk_member (site_id, member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='的确省 会员扩展资料';

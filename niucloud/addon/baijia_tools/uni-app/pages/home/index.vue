@@ -67,7 +67,7 @@ import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import ProductFeed from '../../components/product-feed.vue'
 import { getAddressByLatlng } from '@/app/api/system'
 import { saveInviteReferrer } from '@/utils/interceptor'
-import { enterShop } from '../../lib/shop-entry.mjs'
+import { enterShop, parseInviteMid } from '../../lib/shop-entry.mjs'
 import useSystemStore from '@/stores/system'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
@@ -119,7 +119,7 @@ function browse(search) {
   uni.navigateTo({ url: '/addon/baijia_tools/pages/catalog/index?city=' + city.value.id + (search ? '&search=1' : '') })
 }
 onLoad(query => {
-  saveInviteReferrer(query?.mid)
+  saveInviteReferrer(parseInviteMid(query))
   enterShop(query)
   if (query?.search) browse(true)
 })
