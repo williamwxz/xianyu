@@ -70,11 +70,4 @@ class CpsOrderNormalizer
         return $t === false ? 0 : $t;
     }
 
-    /** What to do with the member account after an upsert. */
-    public static function creditAction(array $row, int $credited): string
-    {
-        if ($credited === 0 && $row['status'] === self::SETTLED && $row['member_id'] > 0 && $row['member_commission'] > 0) return 'credit';
-        if ($credited === 1 && $row['status'] === self::INVALID) return 'reverse';
-        return 'none';
-    }
-}
+    /** What to do with the member account after an upsert. */}

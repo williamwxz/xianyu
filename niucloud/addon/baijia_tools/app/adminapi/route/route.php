@@ -12,4 +12,5 @@ Route::group('baijia_tools', function () {
     Route::put('partner/shops/:id/status','addon\baijia_tools\app\adminapi\controller\PartnerShop@status');
     Route::get('partner/net','addon\baijia_tools\app\adminapi\controller\PartnerShop@held');
     Route::post('partner/net','addon\baijia_tools\app\adminapi\controller\PartnerShop@confirmNet');
+    Route::get('partner/reversals','addon\baijia_tools\app\adminapi\controller\PartnerShop@reversals');
 })->middleware([AdminCheckToken::class,AdminCheckRole::class,AdminLog::class]);

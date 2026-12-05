@@ -92,7 +92,7 @@ class PartnerService extends BaseApiService
         ];
         // Rewards are the owner's own: orders attributed to this shop while they owned it, under the released rule.
         $mine = (clone $query)->where('shop_owner_id', $this->member_id)->where('shop_rate', '>', 0);
-        $live = (clone $mine)->where('status', '<>', N::INVALID);
+        $live = (clone $mine)->whereIn('status', [N::PAID, N::PENDING, N::SETTLED]);
         $money = fn($v) => number_format((float)$v, 2, '.', '');
         return [
             'shop' => ['id' => (int)$shop['id']],

@@ -53,7 +53,38 @@ class CpsOrderService
                 $result[$source] = 'error';
             }
         }
+        try {
+            $result['reversals_cleared'] = $this->retryReversals();
+        } catch (\Throwable $e) {
+            Log::write('baijia cps reversal retry failed: ' . $e->getMessage());
+        }
         return $result;
+    }
+
+    /**
+     * Retries reversals that could not be deducted because the member had already withdrawn.
+     * Each retry deducts only what is still recorded as paid, so nothing is deducted twice.
+     * @return int orders whose outstanding reversals are now all deducted
+     */
+    public function retryReversals(int $limit = 200): int
+    {
+        $cleared = 0;
+        foreach (Db::name(self::TABLE)->where('reversal_pending', 1)->order('id')->limit($limit)->column('id') as $id) {
+            Db::startTrans();
+            try {
+                $row = Db::name(self::TABLE)->where(['id' => $id, 'reversal_pending' => 1])->lock(true)->find();
+                if ($row) {
+                    $row['status'] = (int)$row['status'];
+                    $this->lockRecipients($row);
+                    if ($this->settleRewards((int)$id, $row, $row) === []) $cleared++;
+                }
+                Db::commit();
+            } catch (\Throwable $e) {
+                Db::rollback();
+                Log::write('baijia cps reversal retry ' . $id . ' failed: ' . $e->getMessage());
+            }
+        }
+        return $cleared;
     }
 
     public function save(array $row): bool
@@ -91,25 +122,18 @@ class CpsOrderService
                 $row = $this->shopAmounts($this->promotionAmounts($row));
                 Db::name(self::TABLE)->where('id', $existing['id'])->update(array_merge($row, ['update_time' => $now]));
                 $id = (int)$existing['id'];
-                $credited = (int)$existing['credited'];
             } else {
                 $row = $this->shopAmounts($this->promotionAmounts($this->attributeShop($this->attributeInviters($row))));
                 $id = (int)Db::name(self::TABLE)->insertGetId(array_merge($row, ['credited' => 0, 'create_time' => $now, 'update_time' => $now]));
-                $credited = 0;
             }
+            // The order's own state is saved above whatever happens to the balances below: a member
+            // who already withdrew never blocks the invalidation or the other recipients' reversals.
             $this->lockRecipients($row);
-            $action = CpsOrderNormalizer::creditAction($row, $credited);
-            if ($action === 'credit') $this->credit($id, $row);
-            if ($action === 'reverse') $this->reverse($id, $row);
             $this->settleRewards($id, $row, $existing ?: []);
             Db::commit();
             return true;
         } catch (\Throwable $e) {
             Db::rollback();
-            if ($e instanceof CommonException && $e->getMessage() === 'ACCOUNT_INSUFFICIENT') {
-                Log::warning('CPS reversal needs manual reconciliation: ' . $row['source'] . '/' . $row['order_sn']);
-                return false;
-            }
             Log::write('baijia cps order ' . $row['source'] . ':' . $row['order_sn'] . ' not saved: ' . $e->getMessage());
             // Keep the sync cursor unchanged so failed credits/refunds are retried.
             throw $e;
@@ -142,7 +166,8 @@ class CpsOrderService
                     array_flip(array_merge(self::NET_FIELDS, ['shop_commission', 'shop_hold']))) + ['update_time' => time()]);
                 $row['status'] = (int)$row['status'];
                 $this->lockRecipients($row);
-                $this->settle((int)$row['id'], $row, $existing, 'shop', 'shop_owner_id', (int)$row['shop_hold'] !== 0, '店铺奖励：', 'cps_shop', '店铺奖励扣回：');
+                // A lower correction the owner can no longer cover is kept as an outstanding reversal.
+                $this->settleRewards((int)$row['id'], $row, $existing);
             }
             Db::commit();
         } catch (\Throwable $e) {
@@ -150,7 +175,7 @@ class CpsOrderService
             throw $e;
         }
         return Db::name(self::TABLE)->where('id', $row['id'])
-            ->field('id, source, order_sn, status, commission, member_commission, promoter_commission, promoter2_commission, net_income, net_confirmed, shop_commission, shop_hold, shop_credited, shop_credited_amount')
+            ->field('id, source, order_sn, status, commission, member_commission, promoter_commission, promoter2_commission, net_income, net_confirmed, shop_commission, shop_hold, shop_credited, shop_credited_amount, reversal_pending, reversal_note')
             ->find();
     }
 
@@ -161,11 +186,73 @@ class CpsOrderService
         if ($ids) Db::name('member')->where('site_id', $row['site_id'])->whereIn('member_id', $ids)->order('member_id')->lock(true)->select();
     }
 
-    private function settleRewards(int $id, array $row, array $existing): void
+    /** Each paid role: who receives it, its state columns, its target amount and ledger wording. */
+    private const ROLES = [
+        'rebate' => ['member_id', 'credited', 'credited_amount', 'member_commission', 'cps_rebate', '购物返利：', '订单失效，扣回返利：'],
+        'promoter' => ['promoter_id', 'promoter_credited', 'promoter_credited_amount', 'promoter_commission', 'cps_promotion', '一级推广奖励：', '推广奖励扣回：'],
+        'promoter2' => ['promoter2_id', 'promoter2_credited', 'promoter2_credited_amount', 'promoter2_commission', 'cps_promotion_l2', '二级推广奖励：', '推广奖励扣回：'],
+        'shop' => ['shop_owner_id', 'shop_credited', 'shop_credited_amount', 'shop_commission', 'cps_shop', '店铺奖励：', '店铺奖励扣回：'],
+    ];
+    private const ROLE_NAMES = ['rebate' => '买家返利', 'promoter' => '一级', 'promoter2' => '二级', 'shop' => '店铺'];
+
+    /**
+     * Settles every role of one order independently and records the reversals that could not be
+     * deducted on the order (reversal_pending / reversal_note) for retry.
+     * @return array outstanding reversals, empty when none
+     */
+    private function settleRewards(int $id, array $row, array $existing): array
     {
-        $this->settle($id, $row, $existing, 'promoter', 'promoter_id', false, '一级推广奖励：', 'cps_promotion', '推广奖励扣回：');
-        $this->settle($id, $row, $existing, 'promoter2', 'promoter2_id', false, '二级推广奖励：', 'cps_promotion_l2', '推广奖励扣回：');
-        $this->settle($id, $row, $existing, 'shop', 'shop_owner_id', (int)$row['shop_hold'] !== 0, '店铺奖励：', 'cps_shop', '店铺奖励扣回：');
+        $owed = [];
+        foreach (array_keys(self::ROLES) as $role) {
+            $left = $this->settle($id, $row, $existing, $role);
+            if ($left > 0) $owed[] = self::ROLE_NAMES[$role] . ' 会员' . (int)$row[self::ROLES[$role][0]] . ' 待扣回 ' . number_format($left, 2, '.', '');
+        }
+        if ($owed || (int)($existing['reversal_pending'] ?? 0) === 1) {
+            Db::name(self::TABLE)->where('id', $id)->update(['reversal_pending' => $owed ? 1 : 0, 'reversal_note' => mb_substr(implode('；', $owed), 0, 255)]);
+            if ($owed) Log::warning('CPS reversal outstanding ' . $row['source'] . '/' . $row['order_sn'] . ': ' . implode('; ', $owed));
+        }
+        return $owed;
+    }
+
+    /**
+     * Credits one role on settlement and reverses it on invalidation or a lower amount. The paid
+     * column always holds what the member still has from this order, so a reversal the balance
+     * cannot cover stays recorded as paid and is retried later, never deducted twice.
+     * A held reward is neither credited nor marked; invalidation still reverses what was paid.
+     * @return float amount that should have been deducted but was not
+     */
+    private function settle(int $id, array $row, array $existing, string $role): float
+    {
+        [$memberKey, $creditedKey, $paidKey, $targetKey, $type, $label, $refundLabel] = self::ROLES[$role];
+        $member = (int)$row[$memberKey];
+        if ($member <= 0) return 0.0;
+        $status = (int)$row['status'];
+        $credited = (int)($existing[$creditedKey] ?? 0);
+        $paid = (float)($existing[$paidKey] ?? 0);
+        $terminal = $status === CpsOrderNormalizer::INVALID || $credited === 2;
+        if (!$terminal && $role === 'shop' && (int)$row['shop_hold'] !== CpsOrderService::HOLD_NONE) return 0.0;
+        // A buyer rebate already paid is never recalculated.
+        $target = $role === 'rebate' && $credited === 1 ? $paid : $row[$targetKey];
+        if ($role === 'rebate' && $credited === 0 && (float)$target <= 0 && !$terminal) return 0.0;
+        $delta = ReferralCommission::delta($status, $credited, $paid, $target);
+        $deducted = true;
+        if ($delta < 0) {
+            $balance = (float)Db::name('member')->where(['site_id' => $row['site_id'], 'member_id' => $member])->value('commission');
+            $deducted = ReferralCommission::cents($balance) >= ReferralCommission::cents(-$delta);
+        }
+        if ($delta != 0.0 && $deducted) {
+            (new CoreMemberAccountService())->addLog($row['site_id'], $member, 'commission', $delta,
+                $delta > 0 ? $type : $type . '_refund',
+                ($delta > 0 ? $label : $refundLabel) . mb_substr($row['title'] ?: $row['act_name'], 0, 40), $id);
+        }
+        $nowPaid = $deducted ? round($paid + $delta, 2) : $paid;
+        if ($terminal) {
+            // Terminal even at zero value so an invalidated order never earns again.
+            Db::name(self::TABLE)->where('id', $id)->update([$creditedKey => 2, $paidKey => $nowPaid]);
+        } elseif ($status === CpsOrderNormalizer::SETTLED) {
+            Db::name(self::TABLE)->where('id', $id)->update([$creditedKey => 1, $paidKey => $nowPaid]);
+        }
+        return $deducted ? 0.0 : round(-$delta, 2);
     }
 
     /** Direct inviter of the buyer, and that inviter's own inviter; [0, 0] when not applicable. */
@@ -234,50 +321,6 @@ class CpsOrderService
                 $row['promoter_commission'], $row['promoter2_commission'], (float)$row['shop_rate']);
         }
         return $row;
-    }
-
-    /**
-     * Credits a reward on settlement and reverses it on invalidation, once per order and role.
-     * A held reward is neither credited nor marked; invalidation still reverses what was paid.
-     */
-    private function settle(int $id, array $row, array $existing, string $level, string $memberKey, bool $held, string $label, string $type, string $refundLabel): void
-    {
-        $member = (int)$row[$memberKey];
-        if ($member <= 0) return;
-        $invalid = (int)$row['status'] === CpsOrderNormalizer::INVALID;
-        if ($held && !$invalid) return;
-        $credited = (int)($existing[$level . '_credited'] ?? 0);
-        $paid = (float)($existing[$level . '_credited_amount'] ?? 0);
-        $delta = ReferralCommission::delta((int)$row['status'], $credited, $paid, $row[$level . '_commission']);
-        if ($delta != 0.0) {
-            (new CoreMemberAccountService())->addLog($row['site_id'], $member, 'commission', $delta,
-                $delta > 0 ? $type : $type . '_refund',
-                ($delta > 0 ? $label : $refundLabel) . mb_substr($row['title'] ?: $row['act_name'], 0, 40), $id);
-        }
-        if ($invalid) {
-            // Mark even zero-value invalid orders terminal to prevent later resurrection.
-            Db::name(self::TABLE)->where('id', $id)->update([$level . '_credited' => 2, $level . '_credited_amount' => 0]);
-        } elseif ((int)$row['status'] === CpsOrderNormalizer::SETTLED && $credited !== 2) {
-            Db::name(self::TABLE)->where('id', $id)->update([$level . '_credited' => 1, $level . '_credited_amount' => $row[$level . '_commission']]);
-        }
-    }
-
-    private function credit(int $id, array $row): void
-    {
-        $changed = Db::name(self::TABLE)->where(['id' => $id, 'credited' => 0])->update(['credited' => 1, 'credited_amount' => $row['member_commission']]);
-        if ($changed !== 1) return;
-        (new CoreMemberAccountService())->addLog($row['site_id'], $row['member_id'], 'commission', $row['member_commission'], 'cps_rebate',
-            '购物返利：' . mb_substr($row['title'] ?: $row['act_name'], 0, 40), $id);
-    }
-
-    private function reverse(int $id, array $row): void
-    {
-        $amount = (float)Db::name(self::TABLE)->where('id', $id)->value('credited_amount');
-        $changed = Db::name(self::TABLE)->where(['id' => $id, 'credited' => 1])->update(['credited' => 2]);
-        if ($changed !== 1 || $amount <= 0) return;
-        // throws ACCOUNT_INSUFFICIENT if already withdrawn; the order is then kept as credited and logged for manual review
-        (new CoreMemberAccountService())->addLog($row['site_id'], $row['member_id'], 'commission', -$amount, 'cps_rebate_refund',
-            '订单失效，扣回返利：' . mb_substr($row['title'] ?: $row['act_name'], 0, 40), $id);
     }
 
     private function fetchJtk(int $from, int $to): array

@@ -50,11 +50,14 @@ class ReferralCommission
         return $rate > 0 && $remaining > 0 ? (int)floor($remaining * $rate + 1e-6) / 100.0 : 0.0;
     }
 
-    public static function delta(int $status, int $credited, $creditedAmount, $target): float
+    /**
+     * Change to apply to a role's paid amount. An invalidated order (status INVALID, or terminal
+     * credited = 2) returns whatever is still paid; a settled one moves to the target.
+     */
+    public static function delta(int $status, int $credited, $paid, $target): float
     {
-        if ($credited === 2) return 0.0; // a reversed order cannot earn again
-        if ($status === CpsOrderNormalizer::INVALID) return $credited === 1 ? -(float)$creditedAmount : 0.0;
+        if ($credited === 2 || $status === CpsOrderNormalizer::INVALID) return round(-(float)$paid, 2);
         if ($status !== CpsOrderNormalizer::SETTLED) return 0.0;
-        return round((float)$target - ($credited === 1 ? (float)$creditedAmount : 0), 2);
+        return round((float)$target - (float)$paid, 2);
     }
 }

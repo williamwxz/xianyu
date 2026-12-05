@@ -31,13 +31,14 @@ check($inv['status'] === N::INVALID && $inv['member_commission'] == 0, 'risk-con
 $guest = N::meituan(['orderId' => '11', 'sid' => 's100000g', 'status' => '6', 'profit' => '3'], 0.5);
 check($guest['member_id'] === 0 && $guest['member_commission'] == 0, 'guest orders earn nothing');
 
-// crediting state machine
-check(N::creditAction($m, 0) === 'credit', 'settled → credit once');
-check(N::creditAction($m, 1) === 'none', 'no double credit');
-check(N::creditAction($inv, 1) === 'reverse', 'invalid after credit → reverse');
-check(N::creditAction($inv, 2) === 'none', 'reverse only once');
-check(N::creditAction(array_merge($m, ['status' => N::PAID]), 0) === 'none', 'paid but unsettled waits');
-check(N::creditAction($guest, 0) === 'none', 'guest never credited');
+// crediting state machine: delta moves what is still paid toward the target
+check(R::delta(N::SETTLED, 0, 0, '4.00') === 4.0, 'settled → credit');
+check(R::delta(N::SETTLED, 1, '4.00', '4.00') === 0.0, 'no double credit');
+check(R::delta(N::SETTLED, 1, '1.00', '0.75') === -0.25, 'lower commission → reverse the difference');
+check(R::delta(N::INVALID, 1, '4.00', '0') === -4.0, 'invalid after credit → reverse what is paid');
+check(R::delta(N::INVALID, 2, '4.00', '0') === -4.0 && R::delta(N::SETTLED, 2, '4.00', '9') === -4.0, 'an outstanding reversal is retried, never re-credited');
+check(R::delta(N::INVALID, 2, '0', '0') == 0.0, 'reverse only once');
+check(R::delta(N::PAID, 0, 0, '4.00') === 0.0 && R::delta(N::INVALID, 0, 0, '0') == 0.0, 'unsettled or never paid: nothing moves');
 
 // approved split: direct 5%, second level an extra 1% of the same commission (not taken from the 5%)
 check(R::RATE === 0.05 && R::LEVEL2_RATE === 0.01 && R::SHOP_RATE === 0.20, 'released rates are 5% / 1% / 20%');

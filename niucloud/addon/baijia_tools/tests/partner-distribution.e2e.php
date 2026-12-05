@@ -269,10 +269,30 @@ ok(api('PUT', "member/cash_out/cancel/$cash2", [], $a['token']), 'A cancels the 
 $member = Db::name('member')->where('member_id', $a['id'])->find();
 verify((float)$member['commission'] === 1.0 && (float)$member['commission_cash_outing'] === 0.0, 'cancel returns 1.00 to A\'s commission');
 
-// A reversal after the money was withdrawn needs manual handling and never goes negative.
+// A reversal after A withdrew: the order is still invalidated, B's rebate is still reversed, and
+// A's 1.00 stays recorded as outstanding (never a negative balance) until A has a balance again.
 $cash3 = (int)ok(api('POST', 'member/cash_out/apply', ['apply_money' => 1, 'account_type' => 'commission', 'transfer_type' => TransferDict::WECHAT], $a['token']), 'apply 1.00 again');
-verify(!upstream('e2e-6', $sidPlain, 4, '0', '2026-12-02 17:00:00') && commission($a['id']) === 0.0
-    && (int)Db::name('baijia_cps_order')->where('order_sn', 'e2e-6')->value('promoter_credited') === 1, 'reversal of withdrawn commission is held for manual reconciliation');
+$row6 = fn() => Db::name('baijia_cps_order')->where('order_sn', 'e2e-6')->find();
+$bBefore = commission($b['id']);
+verify(upstream('e2e-6', $sidPlain, 4, '0', '2026-12-02 17:00:00'), 'the invalidation is saved although A already withdrew');
+$row = $row6();
+verify((int)$row['status'] === N::INVALID && (int)$row['credited'] === 2 && (float)$row['credited_amount'] === 0.0
+    && array_slice(ledger($b['id'], 'cps_rebate_refund'), -1) == ['-8.00'] && abs(commission($b['id']) - ($bBefore - 8)) < 1e-9,
+    'the buyer B\'s 8.00 rebate is reversed independently');
+verify((int)$row['promoter_credited'] === 2 && (float)$row['promoter_credited_amount'] === 1.0 && (int)$row['reversal_pending'] === 1
+    && str_contains($row['reversal_note'], '一级 会员' . $a['id'] . ' 待扣回 1.00') && commission($a['id']) === 0.0 && ledger($a['id'], 'cps_promotion_refund') == ['-0.16'],
+    'A\'s 1.00 is recorded as outstanding on the order; A\'s balance does not go negative');
+upstream('e2e-6', $sidPlain, 4, '0', '2026-12-02 17:30:00');
+upstream('e2e-6', $sidPlain, 3, '20.00', '2026-12-02 18:00:00');
+verify((int)$row6()['status'] === N::INVALID && ledger($b['id'], 'cps_rebate_refund') == ['-1.34', '-8.00'] && count(ledger($b['id'], 'cps_rebate')) === 3
+    && ledger($a['id'], 'cps_promotion_refund') == ['-0.16'] && (int)$row6()['reversal_pending'] === 1, 'repeated sync neither deducts B twice nor revives the order');
+verify((new CpsOrderService())->retryReversals() === 0 && (int)$row6()['reversal_pending'] === 1, 'a retry without balance changes nothing');
+verify(upstream('e2e-7', $sidPlain, 1, '2.00', '2026-12-02 19:00:00'), 'later orders keep saving');
+ok(api('PUT', "member/cash_out/cancel/$cash3", [], $a['token']), 'A cancels the 1.00 withdrawal');
+verify((new CpsOrderService())->retryReversals() === 1 && ledger($a['id'], 'cps_promotion_refund') == ['-0.16', '-1.00'] && commission($a['id']) === 0.0
+    && (int)$row6()['reversal_pending'] === 0 && $row6()['reversal_note'] === '' && (float)$row6()['promoter_credited_amount'] === 0.0,
+    'once A has a balance the retry deducts the outstanding 1.00');
+verify((new CpsOrderService())->retryReversals() === 0 && ledger($a['id'], 'cps_promotion_refund') == ['-0.16', '-1.00'], 'retrying again deducts nothing more');
 
 // ---- Two-level invites (5% + 1%): A invites B, B invites C, C invites D -------------------------
 $a2 = register("e2el2a$tag");
@@ -456,8 +476,52 @@ verify(abs(commission($s['id']) - 6.16) < 1e-9, 'S balance = shop 2.16 + own reb
 $cashS = (int)ok(api('POST', 'member/cash_out/apply', ['apply_money' => 6.16, 'account_type' => 'commission', 'transfer_type' => TransferDict::WECHAT], $s['token']), 'S withdraws 6.16');
 $member = Db::name('member')->where('member_id', $s['id'])->find();
 verify((float)$member['commission'] === 0.0 && (float)$member['commission_cash_outing'] === 6.16, 'S\'s shop reward is withdrawable like other commission');
-verify((int)$confirm('meituan', 'e2e-shop-1', '10.00')['code'] !== 1 && (float)$order('e2e-shop-1')['shop_credited_amount'] === 1.36
-    && (float)$order('e2e-shop-1')['net_income'] === 18.0 && (float)Db::name('member')->where('member_id', $s['id'])->value('commission') === 0.0,
-    'a downward correction after withdrawal is refused and nothing goes negative (manual handling)');
+
+// S has withdrawn everything: a lower correction, then an invalidation with four recipients.
+$res = ok($confirm('meituan', 'e2e-shop-1', '10.00', 'MT-BILL-20261204-001-FIX'), 'downward correction after withdrawal');
+verify($res['net_income'] === '10.00' && (int)$res['reversal_pending'] === 1 && $res['shop_credited_amount'] === '1.36'
+    && commission($s['id']) === 0.0 && ledger($s['id'], 'cps_shop_refund') == ['-0.84', '-0.52'],
+    'the corrected net is saved and S\'s 1.36 is recorded as outstanding; S\'s balance does not go negative');
+$refunds = fn() => [count(ledger($c2['id'], 'cps_rebate_refund')), count(ledger($b2['id'], 'cps_promotion_refund')),
+    count(ledger($a2['id'], 'cps_promotion_l2_refund')), count(ledger($s['id'], 'cps_shop_refund'))];
+$before = $refunds();
+meituan('e2e-shop-1', $sidCS, 4, '0', '2026-12-04 18:00:00');
+meituan('e2e-shop-1', $sidCS, 4, '0', '2026-12-04 18:00:00');
+meituan('e2e-shop-1', $sidCS, 6, '20.00', '2026-12-04 19:00:00');
+$row = $order('e2e-shop-1');
+verify((int)$row['status'] === N::INVALID && (int)$row['credited'] === 2 && (int)$row['promoter_credited'] === 2 && (int)$row['promoter2_credited'] === 2
+    && (int)$row['shop_credited'] === 2 && (float)$row['shop_credited_amount'] === 1.36 && (int)$row['reversal_pending'] === 1
+    && $refunds() == [$before[0] + 1, $before[1] + 1, $before[2] + 1, $before[3]]
+    && array_slice(ledger($c2['id'], 'cps_rebate_refund'), -1) == ['-10.00'] && array_slice(ledger($b2['id'], 'cps_promotion_refund'), -1) == ['-1.00']
+    && array_slice(ledger($a2['id'], 'cps_promotion_l2_refund'), -1) == ['-0.20'],
+    'the invalidation is saved and C, B, A are each reversed once while S\'s 1.36 stays outstanding; repeats change nothing');
+$owed = ok(api('GET', 'baijia_tools/partner/reversals', [], $admin, 100000, 'adminapi'), 'admin reversals');
+$held = ok(api('GET', 'baijia_tools/partner/net', ['page' => 2], $admin, 100000, 'adminapi'), 'admin held page 2');
+verify((int)$confirm('meituan', 'e2e-shop-1', '18.00')['code'] !== 1 && !in_array('e2e-shop-1', array_column($held['list'], 'order_sn'), true)
+    && $owed['total'] === 1 && $owed['list'][0]['order_sn'] === 'e2e-shop-1' && str_contains($owed['list'][0]['reversal_note'], '店铺 会员' . $s['id'] . ' 待扣回 1.36'),
+    'an invalidated order cannot be confirmed or paid again, leaves 待对账, and is listed as 待扣回');
+verify(meituan('e2e-shop-9', $sidCS, 6, '10.00', '2026-12-04 20:00:00') && array_slice(ledger($c2['id'], 'cps_rebate'), -1) == ['5.00'], 'later orders keep settling');
+verify((new CpsOrderService())->retryReversals() === 0 && count(ledger($s['id'], 'cps_shop_refund')) === 2, 'retry without balance changes nothing');
+ok(api('PUT', "member/cash_out/cancel/$cashS", [], $s['token']), 'S cancels the withdrawal');
+verify((new CpsOrderService())->retryReversals() === 1 && ledger($s['id'], 'cps_shop_refund') == ['-0.84', '-0.52', '-1.36']
+    && (int)$order('e2e-shop-1')['reversal_pending'] === 0 && (float)$order('e2e-shop-1')['shop_credited_amount'] === 0.0 && abs(commission($s['id']) - 4.80) < 1e-9,
+    'once S has a balance the retry deducts the outstanding 1.36 exactly once');
+verify((new CpsOrderService())->retryReversals() === 0 && count(ledger($s['id'], 'cps_shop_refund')) === 3
+    && ok(api('GET', 'baijia_tools/partner/reversals', [], $admin, 100000, 'adminapi'), 'admin reversals after')['total'] === 0, 'a second retry deducts nothing');
+$sIncome = ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income after recovery');
+$shopLedger = array_sum(ledger($s['id'], 'cps_shop')) + array_sum(ledger($s['id'], 'cps_shop_refund'));
+verify($sIncome['revenue']['credited'] === '0.80' && abs($shopLedger - 0.80) < 1e-9, 'S income 0.80 still equals the cps_shop ledger');
+
+// Unpaid orders are neither 待对账 nor counted; status filters split the rest.
+$heldTotal = fn() => ok(api('GET', 'baijia_tools/partner/net', [], $admin, 100000, 'adminapi'), 'held total')['total'];
+$h0 = $heldTotal();
+$r0 = ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income')['revenue']['reconcile_orders'];
+upstream('e2e-shop-unpaid', $sidCS, 0, '3.00', '2026-12-04 21:00:00');
+verify($heldTotal() === $h0 && ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income')['revenue']['reconcile_orders'] === $r0
+    && ok(api('GET', 'baijia_tools/partner/orders', [], $s['token']), 'S all')['total'] === 7, 'an unpaid order is not listed, not 待对账 and not counted');
+upstream('e2e-shop-paid', $sidCS, 1, '3.00', '2026-12-04 21:00:00');
+$tab = fn(string $t) => ok(api('GET', 'baijia_tools/partner/orders', ['tab' => $t], $s['token']), "S tab $t")['total'];
+verify($heldTotal() === $h0 + 1 && ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income')['revenue']['reconcile_orders'] === $r0 + 1
+    && $tab('') === 8 && $tab('pending') === 1 && $tab('settled') === 5 && $tab('invalid') === 2, 'once paid it is 待对账; filters: 1 pending, 5 settled, 2 invalid');
 
 echo "$passed checks passed\n";

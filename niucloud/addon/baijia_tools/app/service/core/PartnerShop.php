@@ -80,7 +80,8 @@ class PartnerShop
     {
         $query = Db::name('baijia_cps_order')->alias('o')
             ->leftJoin(self::TABLE . ' s', 's.id = o.shop_id')
-            ->where('o.site_id', $siteId)->where('o.shop_hold', CpsOrderService::HOLD_NET)->where('o.status', '<>', CpsOrderNormalizer::INVALID);
+            ->where('o.site_id', $siteId)->where('o.shop_hold', CpsOrderService::HOLD_NET)
+            ->whereIn('o.status', [CpsOrderNormalizer::PAID, CpsOrderNormalizer::PENDING, CpsOrderNormalizer::SETTLED]);
         $total = (clone $query)->count();
         $rows = $query->field('o.id, o.source, o.order_sn, o.title, o.act_name, o.status, o.pay_time, o.commission, o.member_id, o.member_commission,'
             . ' o.promoter_commission, o.promoter2_commission, o.shop_id, o.shop_owner_id, o.net_income, o.net_evidence, s.shop_name')
@@ -90,6 +91,21 @@ class PartnerShop
             $row['pay_time'] = $row['pay_time'] ? date('Y-m-d H:i', (int)$row['pay_time']) : '';
             if ((int)$row['member_id'] <= 0) $row['member_commission'] = '0.00';
             unset($row['act_name'], $row['member_id']);
+        }
+        return ['list' => $rows, 'total' => $total];
+    }
+
+    /** Orders with a reversal the member's balance could not cover yet; the sync job retries them. */
+    public static function reversals(int $siteId, int $page, int $limit = 20): array
+    {
+        $query = Db::name('baijia_cps_order')->where(['site_id' => $siteId, 'reversal_pending' => 1]);
+        $total = (clone $query)->count();
+        $rows = $query->field('id, source, order_sn, title, act_name, status, commission, reversal_note, update_time')
+            ->order('id asc')->page(max(1, $page), $limit)->select()->toArray();
+        foreach ($rows as &$row) {
+            $row['title'] = $row['title'] ?: $row['act_name'];
+            $row['update_time'] = date('Y-m-d H:i', (int)$row['update_time']);
+            unset($row['act_name']);
         }
         return ['list' => $rows, 'total' => $total];
     }

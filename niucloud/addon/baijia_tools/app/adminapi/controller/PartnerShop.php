@@ -36,6 +36,13 @@ class PartnerShop extends BaseAdminController
         return success(Shops::heldOrders($this->request->siteId(), $page));
     }
 
+    /** Orders whose reversal is still outstanding because the member had withdrawn. */
+    public function reversals(): Response
+    {
+        $page = (int)$this->request->params([['page', 1]])['page'];
+        return success(Shops::reversals($this->request->siteId(), $page));
+    }
+
     /** Confirms one order's net settleable income from settlement evidence. */
     public function confirmNet(): Response
     {

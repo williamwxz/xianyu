@@ -59,6 +59,18 @@
       </el-table>
       <el-pagination v-if="heldTotal > 20" class="mt-[16px]" layout="prev, pager, next" :total="heldTotal" :page-size="20" v-model:current-page="heldPage" @current-change="loadHeld" />
     </el-card>
+    <el-card v-loading="owedLoading" class="mt-[16px]">
+      <template #header>待扣回（余额不足）</template>
+      <p>订单失效、部分退款或下调净收入时，若会员已把奖励提现，余额不足的那一笔先记在这里，其他人照常扣回。同步任务每次运行都会重试，会员有余额后自动扣回，不会重复扣。</p>
+      <el-table :data="owed">
+        <el-table-column label="订单">
+          <template #default="{ row }">{{ row.source === 'meituan' ? '美团' : '聚推客' }} {{ row.order_sn }}<br />{{ row.title }}</template>
+        </el-table-column>
+        <el-table-column prop="reversal_note" label="未扣回" />
+        <el-table-column prop="update_time" label="更新时间" width="150" />
+      </el-table>
+      <el-pagination v-if="owedTotal > 20" class="mt-[16px]" layout="prev, pager, next" :total="owedTotal" :page-size="20" v-model:current-page="owedPage" @current-change="loadOwed" />
+    </el-card>
   </div>
 </template>
 <script setup lang="ts">
@@ -73,7 +85,7 @@ const form = reactive({ member_id: undefined as number | undefined, shop_name: '
 async function load() {
   loading.value = true
   try {
-    const { data } = await request.get(endpoint, { page: page.value })
+    const { data } = await request.get(endpoint, { params: { page: page.value } })
     list.value = data.list
     total.value = data.total
   } finally { loading.value = false }
@@ -99,10 +111,20 @@ const net = reactive({ source: 'jtk', order_sn: '', net_income: '', evidence: ''
 async function loadHeld() {
   heldLoading.value = true
   try {
-    const { data } = await request.get('baijia_tools/partner/net', { page: heldPage.value })
+    const { data } = await request.get('baijia_tools/partner/net', { params: { page: heldPage.value } })
     held.value = data.list
     heldTotal.value = data.total
   } finally { heldLoading.value = false }
+}
+const owed = ref<any[]>([])
+const owedTotal = ref(0), owedPage = ref(1), owedLoading = ref(false)
+async function loadOwed() {
+  owedLoading.value = true
+  try {
+    const { data } = await request.get('baijia_tools/partner/reversals', { params: { page: owedPage.value } })
+    owed.value = data.list
+    owedTotal.value = data.total
+  } finally { owedLoading.value = false }
 }
 function pick(row: any) {
   net.source = row.source
@@ -115,8 +137,8 @@ async function confirmNet() {
     net.order_sn = ''
     net.net_income = ''
     net.evidence = ''
-    await loadHeld()
+    await Promise.all([loadHeld(), loadOwed()])
   } finally { confirming.value = false }
 }
-onMounted(() => { load(); loadHeld() })
+onMounted(() => { load(); loadHeld(); loadOwed() })
 </script>

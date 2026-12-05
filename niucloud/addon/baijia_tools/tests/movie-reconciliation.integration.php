@@ -106,8 +106,11 @@ $source = ['source'=>'jtk','order_sn'=>'withdrawn','site_id'=>$site,'member_id'=
     'commission'=>1,'member_commission'=>1,'title'=>'fixture','act_name'=>'','sid'=>'s100000m7'];
 Db::name('baijia_cps_order')->insert(['status'=>3,'credited'=>1,'credited_amount'=>1]+$source);
 $cps = new CpsOrderService();
-verify(!$cps->save($source),'withdrawn rebate is isolated for manual reconciliation');
-verify((int)Db::name('baijia_cps_order')->where('order_sn','withdrawn')->value('credited') === 1,'failed reversal rolled back');
+verify($cps->save($source),'invalidation of a withdrawn rebate is saved');
+$withdrawn = Db::name('baijia_cps_order')->where('order_sn','withdrawn')->find();
+verify((int)$withdrawn['status'] === 4 && (int)$withdrawn['credited'] === 2 && (float)$withdrawn['credited_amount'] === 1.0
+    && (int)$withdrawn['reversal_pending'] === 1 && (float)Db::name('member')->where('member_id',7)->value('commission') === 0.0,
+    'withdrawn rebate stays outstanding for retry without a negative balance');
 verify($cps->save(['order_sn'=>'next','member_id'=>0,'status'=>1]+$source),'following order can advance');
 
 $schema = preg_replace('/^CREATE (?:TEMPORARY )?TABLE/', 'CREATE TEMPORARY TABLE', Db::query("SHOW CREATE TABLE `{$prefix}baijia_movie_order`")[0]['Create Table']);
