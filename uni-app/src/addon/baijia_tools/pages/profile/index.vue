@@ -1,0 +1,202 @@
+<template>
+  <view class="profile-page">
+    <view class="avatar-wrap">
+      <button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
+        <image v-if="form.headimg" class="avatar" :src="img(form.headimg)" mode="aspectFill" />
+        <view v-else class="avatar avatar-empty">{{ (form.nickname || '省').slice(0, 1) }}</view>
+        <view class="cam-badge">✎</view>
+      </button>
+    </view>
+
+    <view class="form">
+      <view class="row">
+        <text class="label">昵称</text>
+        <input v-model="form.nickname" class="input" type="nickname" placeholder="请输入昵称" />
+      </view>
+      <view class="row">
+        <text class="label">性别</text>
+        <view class="radios">
+          <view class="radio" @click="form.sex = 1">
+            <view class="dot" :class="{ on: form.sex === 1 }" />
+            <text>男</text>
+          </view>
+          <view class="radio" @click="form.sex = 2">
+            <view class="dot" :class="{ on: form.sex === 2 }" />
+            <text>女</text>
+          </view>
+        </view>
+      </view>
+      <view class="row">
+        <text class="label">手机号</text>
+        <text v-if="form.mobile" class="val">{{ form.mobile }}</text>
+        <button v-else class="mobile-btn" open-type="getPhoneNumber" @getphonenumber="onGetPhone">获取手机号</button>
+      </view>
+      <view class="row">
+        <text class="label">生日</text>
+        <picker mode="date" :value="form.birthday || '1995-01-01'" @change="e => form.birthday = e.detail.value">
+          <view class="picker-val">
+            <text :class="{ placeholder: !form.birthday }">{{ form.birthday || '请选择你的生日' }}</text>
+            <text class="arrow">›</text>
+          </view>
+        </picker>
+      </view>
+      <view class="row">
+        <text class="label">姓名</text>
+        <input v-model="form.real_name" class="input" placeholder="请输入姓名" />
+      </view>
+      <view class="row">
+        <text class="label">身份证号</text>
+        <input v-model="form.id_card" class="input" placeholder="请输入身份证号" />
+      </view>
+      <view class="row">
+        <text class="label">邮箱</text>
+        <input v-model="form.email" class="input" placeholder="请输入邮箱" />
+      </view>
+      <view class="row">
+        <text class="label">职业</text>
+        <picker :range="JOBS" @change="e => form.occupation = JOBS[e.detail.value]">
+          <view class="picker-val">
+            <text :class="{ placeholder: !form.occupation }">{{ form.occupation || '请选择职业' }}</text>
+            <text class="arrow">›</text>
+          </view>
+        </picker>
+      </view>
+      <view class="row">
+        <text class="label">爱好</text>
+        <input v-model="form.hobby" class="input" placeholder="请输入特长优点" />
+      </view>
+    </view>
+
+    <view class="footer">
+      <button class="save-btn" :class="{ ready: dirty }" :loading="saving" @click="save">保存</button>
+    </view>
+  </view>
+</template>
+
+<script setup>
+import { reactive, ref, watch } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import request from '@/utils/request'
+import { img } from '@/utils/common'
+import { uploadImage } from '@/app/api/system'
+import { getMobile } from '@/app/api/member'
+import useMemberStore from '@/stores/member'
+import { useLogin } from '@/hooks/useLogin'
+
+const JOBS = ['上班族', '自由职业', '学生', '宝妈', '个体商户', '企业管理', '其他']
+const memberStore = useMemberStore()
+const saving = ref(false)
+const dirty = ref(false)
+const loaded = ref(false)
+const form = reactive({
+  nickname: '',
+  headimg: '',
+  sex: 1,
+  mobile: '',
+  birthday: '',
+  real_name: '',
+  id_card: '',
+  email: '',
+  occupation: '',
+  hobby: ''
+})
+
+watch(form, () => { if (loaded.value) dirty.value = true }, { deep: true })
+
+onShow(() => {
+  if (!memberStore.token) {
+    useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/profile/index' })
+    return
+  }
+  loaded.value = false
+  request.get('baijia_tools/profile', {}, { showErrorMessage: false })
+    .then(({ data }) => {
+      Object.assign(form, {
+        nickname: data.nickname || '',
+        headimg: data.headimg || '',
+        sex: Number(data.sex || 1),
+        mobile: data.mobile || '',
+        birthday: data.birthday || '',
+        real_name: data.real_name || '',
+        id_card: data.id_card || '',
+        email: data.email || '',
+        occupation: data.occupation || '',
+        hobby: data.hobby || ''
+      })
+      dirty.value = false
+      setTimeout(() => { loaded.value = true }, 0)
+    })
+    .catch(() => { loaded.value = true })
+})
+
+function onChooseAvatar(e) {
+  const filePath = e.detail?.avatarUrl
+  if (!filePath) return
+  uploadImage({ filePath, name: 'file' })
+    .then((res) => {
+      if (res.data?.url) form.headimg = res.data.url
+    })
+    .catch(() => uni.showToast({ title: '头像上传失败', icon: 'none' }))
+}
+
+function onGetPhone(e) {
+  if (!e.detail?.code) return
+  getMobile({ mobile_code: e.detail.code })
+    .then(() => {
+      memberStore.getMemberInfo()
+      uni.showToast({ title: '绑定成功', icon: 'none' })
+    })
+    .catch(() => {})
+}
+
+async function save() {
+  if (saving.value) return
+  saving.value = true
+  try {
+    await request.post('baijia_tools/profile', {
+      nickname: form.nickname,
+      headimg: form.headimg,
+      sex: form.sex,
+      birthday: form.birthday,
+      real_name: form.real_name,
+      id_card: form.id_card,
+      email: form.email,
+      occupation: form.occupation,
+      hobby: form.hobby
+    })
+    memberStore.getMemberInfo()
+    dirty.value = false
+    uni.showToast({ title: '已保存', icon: 'success' })
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<style scoped>
+.profile-page { min-height: 100vh; background: #fff; color: #202120; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.avatar-wrap { display: flex; justify-content: center; padding: 40rpx 0 28rpx; }
+.avatar-btn { position: relative; width: 140rpx; height: 140rpx; padding: 0; background: transparent; border: none; overflow: visible; }
+.avatar-btn::after { border: none; }
+.avatar { width: 140rpx; height: 140rpx; border-radius: 50%; }
+.avatar-empty { background: #202120; color: #d4fa20; font-size: 56rpx; font-weight: 800; line-height: 140rpx; text-align: center; }
+.cam-badge { position: absolute; right: 0; bottom: 0; width: 42rpx; height: 42rpx; border-radius: 50%; background: #202120; color: #fff; font-size: 22rpx; display: flex; align-items: center; justify-content: center; border: 4rpx solid #fff; }
+.form { padding: 0 36rpx; }
+.row { display: flex; align-items: center; justify-content: space-between; min-height: 104rpx; border-bottom: 1rpx solid #f2f2ee; font-size: 28rpx; }
+.label { color: #202120; font-weight: 500; flex-shrink: 0; width: 160rpx; }
+.input { flex: 1; text-align: right; font-size: 28rpx; color: #202120; }
+.val { color: #202120; font-size: 28rpx; }
+.radios { display: flex; gap: 48rpx; }
+.radio { display: flex; align-items: center; gap: 12rpx; }
+.dot { width: 32rpx; height: 32rpx; border-radius: 50%; border: 3rpx solid #d4d6d1; box-sizing: border-box; }
+.dot.on { border: 10rpx solid #202120; }
+.mobile-btn { margin: 0; height: 60rpx; line-height: 60rpx; padding: 0 28rpx; border-radius: 30rpx; background: #1e1f1e; color: #fff; font-size: 24rpx; border: none; }
+.mobile-btn::after { border: none; }
+.picker-val { display: flex; align-items: center; gap: 10rpx; font-size: 28rpx; }
+.placeholder { color: #b5b7b2; }
+.arrow { color: #b5b7b2; font-size: 32rpx; }
+.footer { padding: 48rpx 36rpx 0; }
+.save-btn { height: 96rpx; line-height: 96rpx; border-radius: 48rpx; background: #dedfd9; color: #fff; font-size: 30rpx; font-weight: 600; border: none; }
+.save-btn.ready { background: #1e1f1e; color: #fff; }
+.save-btn::after { border: none; }
+</style>
