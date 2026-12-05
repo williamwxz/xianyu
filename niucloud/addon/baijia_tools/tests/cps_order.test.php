@@ -39,12 +39,19 @@ check(N::creditAction($inv, 2) === 'none', 'reverse only once');
 check(N::creditAction(array_merge($m, ['status' => N::PAID]), 0) === 'none', 'paid but unsettled waits');
 check(N::creditAction($guest, 0) === 'none', 'guest never credited');
 
-// referral split: direct 5% kept; second level only with an approved rate
-check(R::split('10.00', true, true, 0.0, false) === [0.5, 0.0], 'second level off by default');
-check(R::split('10.00', false, true, 0.02, false) === [0.0, 0.0], 'no direct inviter, no second level');
-check(R::split('10.00', true, true, 0.02, false) === [0.5, 0.2], 'second level added on top of the 5%');
-check(R::split('10.00', true, true, 0.02, true) === [0.3, 0.2], 'second level carved out of the 5%');
-check(R::split('3.37', true, true, 0.02, true) === [0.10, 0.06], 'both levels round down to a cent');
-check(R::split('10.00', true, false, 0.02, true) === [0.5, 0.0], 'without a second inviter the direct keeps the full 5%');
-check(R::split('0.01', true, true, 0.02, true) === [0.0, 0.0] && R::amount('3.37') === 0.16, 'tiny commission pays nothing');
+// approved split: direct 5%, second level an extra 1% of the same commission (not taken from the 5%)
+check(R::RATE === 0.05 && R::LEVEL2_RATE === 0.01 && R::SHOP_RATE === 0.20, 'released rates are 5% / 1% / 20%');
+check(R::split('20.00', true, true, R::LEVEL2_RATE) === [1.0, 0.2], '5% + 1% on top');
+check(R::split('10.00', false, true, R::LEVEL2_RATE) === [0.0, 0.0], 'no direct inviter, no second level');
+check(R::split('10.00', true, false, R::LEVEL2_RATE) === [0.5, 0.0], 'no upline: only the direct 5%');
+check(R::split('10.00', true, true, 0.0) === [0.5, 0.0], 'order attributed before release (rate 0) gets no second level');
+check(R::split('3.37', true, true, R::LEVEL2_RATE) === [0.16, 0.03], 'both levels round down to a cent');
+check(R::split('0.01', true, true, R::LEVEL2_RATE) === [0.0, 0.0] && R::amount('3.37') === 0.16, 'tiny commission pays nothing');
+// shop: 20% of confirmed net income less rebate and both referral rewards actually payable
+check(R::shop('18.00', '10.00', '1.00', '0.20', R::SHOP_RATE) === 1.36, 'worked example 18.00-10.00-1.00-0.20=6.80 -> 1.36');
+check(R::shop('18.00', '0', '0', '0', R::SHOP_RATE) === 3.6, 'no buyer, no inviters: 20% of the whole net');
+check(R::shop('11.20', '10.00', '1.00', '0.20', R::SHOP_RATE) === 0.0, 'zero remainder pays nothing');
+check(R::shop('8.00', '10.00', '1.00', '0.20', R::SHOP_RATE) === 0.0, 'negative remainder pays nothing');
+check(R::shop('0.04', '0', '0', '0', R::SHOP_RATE) === 0.0 && R::shop('3.33', '0', '0', '0', R::SHOP_RATE) === 0.66, 'shop rounds down to a cent');
+check(R::shop('18.00', '10.00', '1.00', '0.20', 0.0) === 0.0, 'shop attributed before release (rate 0) gets nothing');
 echo "CPS order checks passed\n";

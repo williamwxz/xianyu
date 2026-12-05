@@ -72,37 +72,36 @@ class CpsOrderService
                 if ((int)$existing['member_id'] > 0) {
                     foreach (['site_id', 'member_id', 'sid'] as $key) $row[$key] = $existing[$key];
                 }
-                // The shop entry recorded first stays with the order.
-                if ((int)$existing['shop_id'] > 0) $row['shop_id'] = (int)$existing['shop_id'];
-                elseif (!PartnerShop::belongs((int)$row['site_id'], (int)$row['shop_id'])) $row['shop_id'] = 0;
                 if ((int)$existing['status'] === CpsOrderNormalizer::INVALID) $row['status'] = CpsOrderNormalizer::INVALID;
                 elseif ((int)$existing['status'] === CpsOrderNormalizer::SETTLED && in_array($row['status'], [0, 1, 2], true)) $row['status'] = CpsOrderNormalizer::SETTLED;
                 // Inviters are fixed when the order is first attributed to a buyer, independent of
-                // the shop entry; rows attributed before second level existed never gain one.
+                // the shop entry; rows attributed before the rules were released never gain one.
                 if ((int)$existing['member_id'] <= 0 && (int)$row['member_id'] > 0) $row = $this->attributeInviters($row);
                 else foreach (self::INVITER_FIELDS as $key) $row[$key] = $existing[$key];
+                // The shop entry recorded first stays with the order, with its owner and rate.
+                if ((int)$existing['shop_id'] > 0) foreach (self::SHOP_FIELDS as $key) $row[$key] = $existing[$key];
+                else $row = $this->attributeShop($row);
                 // a rebate that was already paid out is never recalculated
                 if ((int)$existing['credited'] !== 0) $row['member_commission'] = $existing['member_commission'];
-                $row = $this->promotionAmounts($row);
+                // Confirmed net income belongs to the commission it was confirmed for; a changed
+                // commission (e.g. partial refund) holds the shop reward until re-confirmed.
+                $sameCommission = ReferralCommission::cents($row['commission']) === ReferralCommission::cents($existing['commission']);
+                foreach (self::NET_FIELDS as $key) $row[$key] = $existing[$key];
+                if (!$sameCommission) $row['net_confirmed'] = 0;
+                $row = $this->shopAmounts($this->promotionAmounts($row));
                 Db::name(self::TABLE)->where('id', $existing['id'])->update(array_merge($row, ['update_time' => $now]));
                 $id = (int)$existing['id'];
                 $credited = (int)$existing['credited'];
             } else {
-                // Only a shop of the order's own site can be attributed.
-                if (!PartnerShop::belongs((int)$row['site_id'], (int)$row['shop_id'])) $row['shop_id'] = 0;
-                $row = $this->promotionAmounts($this->attributeInviters($row));
+                $row = $this->shopAmounts($this->promotionAmounts($this->attributeShop($this->attributeInviters($row))));
                 $id = (int)Db::name(self::TABLE)->insertGetId(array_merge($row, ['credited' => 0, 'create_time' => $now, 'update_time' => $now]));
                 $credited = 0;
             }
-            // Lock recipient accounts in a stable order before either balance changes.
-            Db::name('member')->where('site_id', $row['site_id'])
-                ->whereIn('member_id', array_filter([(int)$row['member_id'], (int)$row['promoter_id'], (int)$row['promoter2_id']]))
-                ->order('member_id')->lock(true)->select();
+            $this->lockRecipients($row);
             $action = CpsOrderNormalizer::creditAction($row, $credited);
             if ($action === 'credit') $this->credit($id, $row);
             if ($action === 'reverse') $this->reverse($id, $row);
-            $this->settlePromotion($id, $row, $existing ?: [], 'promoter', $row['promoter2_split'] ? '推广奖励（一级）：' : '推广奖励（平台佣金5%）：', 'cps_promotion');
-            $this->settlePromotion($id, $row, $existing ?: [], 'promoter2', '推广奖励（二级）：', 'cps_promotion_l2');
+            $this->settleRewards($id, $row, $existing ?: []);
             Db::commit();
             return true;
         } catch (\Throwable $e) {
@@ -115,6 +114,58 @@ class CpsOrderService
             // Keep the sync cursor unchanged so failed credits/refunds are retried.
             throw $e;
         }
+    }
+
+    /**
+     * Records the channel's actual net settleable income for one order from settlement evidence
+     * (bill number or statement file) and settles or adjusts its shop reward. Repeating the same
+     * confirmation changes nothing; a corrected value adjusts the reward by the difference.
+     * @return array the order's reward state after confirmation
+     */
+    public function confirmNet(int $siteId, string $source, string $orderSn, $netIncome, string $evidence): array
+    {
+        $evidence = trim($evidence);
+        if ($evidence === '' || mb_strlen($evidence) > 255) throw new CommonException('请填写结算凭据（账单号或对账文件），最多 255 字');
+        if (!is_numeric($netIncome) || (float)$netIncome < 0) throw new CommonException('净收入需为不小于 0 的金额');
+        Db::startTrans();
+        try {
+            $row = Db::name(self::TABLE)->where(['site_id' => $siteId, 'source' => $source, 'order_sn' => $orderSn])->lock(true)->find();
+            if (!$row) throw new CommonException('订单不存在');
+            if ((int)$row['status'] === CpsOrderNormalizer::INVALID) throw new CommonException('订单已失效，无需确认净收入');
+            $cents = ReferralCommission::cents($netIncome);
+            if ($cents > ReferralCommission::cents($row['commission'])) throw new CommonException('净收入不能高于平台佣金');
+            $existing = $row;
+            if (!((int)$row['net_confirmed'] === 1 && ReferralCommission::cents($row['net_income']) === $cents)) {
+                $row = $this->shopAmounts(array_merge($row, ['net_income' => $cents / 100.0, 'net_confirmed' => 1,
+                    'net_evidence' => $evidence, 'net_confirmed_time' => time()]));
+                Db::name(self::TABLE)->where('id', $row['id'])->update(array_intersect_key($row,
+                    array_flip(array_merge(self::NET_FIELDS, ['shop_commission', 'shop_hold']))) + ['update_time' => time()]);
+                $row['status'] = (int)$row['status'];
+                $this->lockRecipients($row);
+                $this->settle((int)$row['id'], $row, $existing, 'shop', 'shop_owner_id', (int)$row['shop_hold'] !== 0, '店铺奖励：', 'cps_shop', '店铺奖励扣回：');
+            }
+            Db::commit();
+        } catch (\Throwable $e) {
+            Db::rollback();
+            throw $e;
+        }
+        return Db::name(self::TABLE)->where('id', $row['id'])
+            ->field('id, source, order_sn, status, commission, member_commission, promoter_commission, promoter2_commission, net_income, net_confirmed, shop_commission, shop_hold, shop_credited, shop_credited_amount')
+            ->find();
+    }
+
+    /** Lock recipient accounts in a stable order before any balance changes. */
+    private function lockRecipients(array $row): void
+    {
+        $ids = array_unique(array_filter([(int)$row['member_id'], (int)$row['promoter_id'], (int)$row['promoter2_id'], (int)$row['shop_owner_id']]));
+        if ($ids) Db::name('member')->where('site_id', $row['site_id'])->whereIn('member_id', $ids)->order('member_id')->lock(true)->select();
+    }
+
+    private function settleRewards(int $id, array $row, array $existing): void
+    {
+        $this->settle($id, $row, $existing, 'promoter', 'promoter_id', false, '一级推广奖励：', 'cps_promotion', '推广奖励扣回：');
+        $this->settle($id, $row, $existing, 'promoter2', 'promoter2_id', false, '二级推广奖励：', 'cps_promotion_l2', '推广奖励扣回：');
+        $this->settle($id, $row, $existing, 'shop', 'shop_owner_id', (int)$row['shop_hold'] !== 0, '店铺奖励：', 'cps_shop', '店铺奖励扣回：');
     }
 
     /** Direct inviter of the buyer, and that inviter's own inviter; [0, 0] when not applicable. */
@@ -133,15 +184,27 @@ class CpsOrderService
         return [$direct, $second];
     }
 
-    private const INVITER_FIELDS = ['promoter_id', 'promoter2_id', 'promoter2_rate', 'promoter2_split'];
+    private const INVITER_FIELDS = ['promoter_id', 'promoter2_id', 'promoter2_rate'];
+    private const SHOP_FIELDS = ['shop_id', 'shop_owner_id', 'shop_rate'];
+    private const NET_FIELDS = ['net_income', 'net_confirmed', 'net_evidence', 'net_confirmed_time'];
+    public const HOLD_NONE = 0, HOLD_NET = 1, HOLD_SELF = 2;
 
-    /** Fixes both inviters and the second-level settings in force now on this order. */
+    /** Fixes both inviters and the second-level rate in force now on this order. */
     private function attributeInviters(array $row): array
     {
         [$row['promoter_id'], $row['promoter2_id']] = $this->inviters($row);
-        [$rate, $fromDirect] = ReferralCommission::level2();
-        $row['promoter2_rate'] = $row['promoter2_id'] > 0 ? $rate : 0.0;
-        $row['promoter2_split'] = $row['promoter2_id'] > 0 && $rate > 0 && $fromDirect ? 1 : 0;
+        $row['promoter2_rate'] = $row['promoter2_id'] > 0 ? ReferralCommission::LEVEL2_RATE : 0.0;
+        return $row;
+    }
+
+    /** Fixes the shop of the order's entry, its owner and the shop rate in force now. */
+    private function attributeShop(array $row): array
+    {
+        // Only a shop of the order's own site can be attributed.
+        $shop = $row['shop_id'] > 0 ? Db::name(PartnerShop::TABLE)->where(['id' => $row['shop_id'], 'site_id' => (int)$row['site_id']])->value('member_id') : null;
+        $row['shop_id'] = $shop ? (int)$row['shop_id'] : 0;
+        $row['shop_owner_id'] = $shop ? (int)$shop : 0;
+        $row['shop_rate'] = $shop ? ReferralCommission::SHOP_RATE : 0.0;
         return $row;
     }
 
@@ -149,27 +212,52 @@ class CpsOrderService
     {
         $valid = $row['status'] !== CpsOrderNormalizer::INVALID;
         [$row['promoter_commission'], $row['promoter2_commission']] = ReferralCommission::split($row['commission'],
-            $valid && $row['promoter_id'] > 0, $row['promoter2_id'] > 0, (float)$row['promoter2_rate'], (int)$row['promoter2_split'] === 1);
+            $valid && $row['promoter_id'] > 0, $row['promoter2_id'] > 0, (float)$row['promoter2_rate']);
         return $row;
     }
 
-    /** Credits on settlement and reverses on invalidation, once per order and level. */
-    private function settlePromotion(int $id, array $row, array $existing, string $level, string $label, string $type): void
+    /**
+     * Shop reward from the confirmed net income less what this order actually pays the buyer and
+     * its inviters. Without settlement evidence the reward waits (待对账); a shop reward on the
+     * owner's own purchase is not approved and waits too (自购待确认). Neither is skipped for good.
+     */
+    private function shopAmounts(array $row): array
     {
-        $member = (int)$row[$level . '_id'];
+        $row['shop_hold'] = self::HOLD_NONE;
+        $row['shop_commission'] = 0.0;
+        if ((int)$row['shop_owner_id'] <= 0 || (float)$row['shop_rate'] <= 0 || (int)$row['status'] === CpsOrderNormalizer::INVALID) return $row;
+        if ((int)$row['shop_owner_id'] === (int)$row['member_id']) $row['shop_hold'] = self::HOLD_SELF;
+        elseif ((int)($row['net_confirmed'] ?? 0) !== 1) $row['shop_hold'] = self::HOLD_NET;
+        if ((int)($row['net_confirmed'] ?? 0) === 1) {
+            $rebate = (int)$row['member_id'] > 0 ? $row['member_commission'] : 0;
+            $row['shop_commission'] = ReferralCommission::shop($row['net_income'], $rebate,
+                $row['promoter_commission'], $row['promoter2_commission'], (float)$row['shop_rate']);
+        }
+        return $row;
+    }
+
+    /**
+     * Credits a reward on settlement and reverses it on invalidation, once per order and role.
+     * A held reward is neither credited nor marked; invalidation still reverses what was paid.
+     */
+    private function settle(int $id, array $row, array $existing, string $level, string $memberKey, bool $held, string $label, string $type, string $refundLabel): void
+    {
+        $member = (int)$row[$memberKey];
         if ($member <= 0) return;
+        $invalid = (int)$row['status'] === CpsOrderNormalizer::INVALID;
+        if ($held && !$invalid) return;
         $credited = (int)($existing[$level . '_credited'] ?? 0);
         $paid = (float)($existing[$level . '_credited_amount'] ?? 0);
         $delta = ReferralCommission::delta((int)$row['status'], $credited, $paid, $row[$level . '_commission']);
         if ($delta != 0.0) {
             (new CoreMemberAccountService())->addLog($row['site_id'], $member, 'commission', $delta,
                 $delta > 0 ? $type : $type . '_refund',
-                ($delta > 0 ? $label : '推广奖励扣回：') . mb_substr($row['title'] ?: $row['act_name'], 0, 40), $id);
+                ($delta > 0 ? $label : $refundLabel) . mb_substr($row['title'] ?: $row['act_name'], 0, 40), $id);
         }
-        if ($row['status'] === CpsOrderNormalizer::INVALID) {
+        if ($invalid) {
             // Mark even zero-value invalid orders terminal to prevent later resurrection.
             Db::name(self::TABLE)->where('id', $id)->update([$level . '_credited' => 2, $level . '_credited_amount' => 0]);
-        } elseif ($row['status'] === CpsOrderNormalizer::SETTLED && $credited !== 2) {
+        } elseif ((int)$row['status'] === CpsOrderNormalizer::SETTLED && $credited !== 2) {
             Db::name(self::TABLE)->where('id', $id)->update([$level . '_credited' => 1, $level . '_credited_amount' => $row[$level . '_commission']]);
         }
     }

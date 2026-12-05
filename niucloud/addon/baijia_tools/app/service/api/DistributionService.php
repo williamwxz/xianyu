@@ -2,6 +2,7 @@
 namespace addon\baijia_tools\app\service\api;
 
 use core\base\BaseApiService;
+use addon\baijia_tools\app\service\core\ReferralCommission;
 use think\facade\Db;
 
 /**
@@ -36,7 +37,8 @@ class DistributionService extends BaseApiService
         $promotion = $this->ordersQuery();
         $level2 = Db::name('baijia_cps_order')->where('site_id', $this->site_id)->where('promoter2_id', $this->member_id)->where('promoter2_rate', '>', 0);
         return [
-            'promotion_rate' => 0.05,
+            'promotion_rate' => ReferralCommission::RATE,
+            'level2_rate' => ReferralCommission::LEVEL2_RATE,
             'level2_credited' => number_format((float)(clone $level2)->where('promoter2_credited', 1)->sum('promoter2_credited_amount'), 2, '.', ''),
             'level2_pending' => number_format((float)(clone $level2)->where('status', 'in', [1, 2])->where('promoter2_credited', 0)->sum('promoter2_commission'), 2, '.', ''),
             'promotion_credited' => number_format((float)(clone $promotion)->where('promoter_credited', 1)->sum('promoter_credited_amount'), 2, '.', ''),

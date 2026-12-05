@@ -29,9 +29,6 @@ $base = rtrim((string)getenv('BAIJIA_E2E_BASE'), '/');
 $database = (string)config('database.connections.mysql.database');
 if ($base === '' || !str_ends_with($database, '_e2e')) throw new RuntimeException('Set BAIJIA_E2E_BASE and use a *_e2e database');
 
-// Second level stays off unless a section below turns it on in this process only.
-$app->env->set('DISTRIBUTION.LEVEL2_RATE', 0);
-$app->env->set('DISTRIBUTION.LEVEL2_FROM_DIRECT', 0);
 $passed = 0;
 function verify($condition, string $label): void
 {
@@ -40,10 +37,10 @@ function verify($condition, string $label): void
     $passed++;
     echo "PASS $label\n";
 }
-function api(string $method, string $path, array $data = [], string $token = '', int $site = 100000): array
+function api(string $method, string $path, array $data = [], string $token = '', int $site = 100000, string $entry = 'api'): array
 {
     global $base;
-    $url = $base . '/api/' . $path . ($method === 'GET' && $data ? '?' . http_build_query($data) : '');
+    $url = $base . '/' . $entry . '/' . $path . ($method === 'GET' && $data ? '?' . http_build_query($data) : '');
     $ch = curl_init($url);
     $headers = ['site-id: ' . $site, 'channel: weapp'];
     if ($token !== '') $headers[] = 'token: ' . $token;
@@ -82,6 +79,12 @@ function ledger(int $member, string $type): array
 {
     return Db::name('member_account_log')->where(['member_id' => $member, 'account_type' => 'commission', 'from_type' => $type])
         ->order('id')->column('account_data');
+}
+function meituan(string $sn, string $sid, int $status, string $profit, string $updated, string $refund = '0'): bool
+{
+    $row = N::meituan(['orderId' => $sn, 'sid' => $sid, 'status' => $status, 'profit' => $profit, 'refundProfit' => $refund, 'payPrice' => '200.00',
+        'productName' => 'E2E ' . $sn, 'payTime' => '2026-12-04 12:00:00', 'updateTime' => $updated], (new CpsOrderService())->rate());
+    return (new CpsOrderService())->save($row);
 }
 function upstream(string $sn, string $sid, int $status, string $fee, string $modified, string $pay = '100.00'): bool
 {
@@ -157,7 +160,9 @@ upstream('e2e-1', $sidShop, 3, '10.00', '2026-12-02 08:00:00'); // repeated noti
 upstream('e2e-1', $sidShop, 1, '10.00', '2026-12-01 13:00:00'); // late, older event
 verify(ledger($a['id'], 'cps_promotion') == ['0.50'] && commission($a['id']) === 0.5, 'A is credited 0.50 once despite repeats');
 verify(ledger($b['id'], 'cps_rebate') == ['4.00'], 'B self rebate 10.00 × 0.8 × 0.5 = 4.00 credited once');
-verify(ledger($e['id'], 'cps_promotion') === [] && commission($e['id']) === 0.0, 'shop owner E is not credited while the shop rate is unconfirmed');
+verify(ledger($e['id'], 'cps_shop') === [] && commission($e['id']) === 0.0
+    && (int)Db::name('baijia_cps_order')->where('order_sn', 'e2e-1')->value('shop_hold') === CpsOrderService::HOLD_NET,
+    'shop owner E is not credited while the channel net income is unconfirmed (待对账); A and B are paid anyway');
 verify((int)Db::name('baijia_cps_order')->where('order_sn', 'e2e-1')->value('status') === N::SETTLED, 'older event does not reopen a settled order');
 
 upstream('e2e-2', $sidPlain, 3, '3.37', '2026-12-02 09:00:00');
@@ -193,7 +198,9 @@ $aShop = ok(api('GET', 'baijia_tools/partner/orders', [], $a['token']), 'A shop 
 verify($aShop['total'] === 1 && $aShop['list'][0]['title'] === 'E2E e2e-5', 'A\'s shop shows only orders entered through A\'s shop, not A\'s fans\' orders');
 $income = ok(api('GET', 'baijia_tools/partner/income', [], $e['token']), 'E income');
 verify($income['settled']['orders'] === 1 && $income['pending']['orders'] === 22 && $income['pending']['turnover'] === '307.90'
-    && $income['revenue']['rule_confirmed'] === false && $income['revenue']['credited'] === '0.00', 'shop income reports settlement states and credits nothing');
+    && $income['revenue']['credited'] === '0.00' && $income['revenue']['reconcile_orders'] === 23 && $income['revenue']['rate'] === 0.2,
+    'shop income reports settlement states; all 23 shop rewards wait for reconciliation');
+verify($p1['list'][0]['reward']['state'] === 'reconcile' && $p1['list'][0]['reward']['text'] === '待对账', 'each shop order shows its reward as 待对账');
 verify(ok(api('GET', 'baijia_tools/partner/shop', [], $b['token']), 'B shop')['shop'] === null, 'a member without a shop sees no shop');
 verify((int)api('GET', 'baijia_tools/partner/orders', [], $e['token'], 100001)['code'] !== 1, 'a token is rejected on another site');
 $cShop = ok(api('GET', 'baijia_tools/partner/orders', [], $c['token'], 100001), 'C shop on other site');
@@ -267,7 +274,7 @@ $cash3 = (int)ok(api('POST', 'member/cash_out/apply', ['apply_money' => 1, 'acco
 verify(!upstream('e2e-6', $sidPlain, 4, '0', '2026-12-02 17:00:00') && commission($a['id']) === 0.0
     && (int)Db::name('baijia_cps_order')->where('order_sn', 'e2e-6')->value('promoter_credited') === 1, 'reversal of withdrawn commission is held for manual reconciliation');
 
-// ---- Two-level invites: A invites B, B invites C, C invites D ---------------------------------
+// ---- Two-level invites (5% + 1%): A invites B, B invites C, C invites D -------------------------
 $a2 = register("e2el2a$tag");
 $b2 = register("e2el2b$tag", $a2['id']);
 $c2 = register("e2el2c$tag", $b2['id']);
@@ -276,47 +283,32 @@ $order = fn(string $sn) => Db::name('baijia_cps_order')->where('order_sn', $sn)-
 $sidC = "s100000m{$c2['id']}";
 $level2 = fn(int $member) => ledger($member, 'cps_promotion_l2');
 
-upstream('e2e-l2-old', $sidC, 1, '10.00', '2026-12-03 08:00:00');
-$row = $order('e2e-l2-old');
-verify((int)$row['promoter_id'] === $b2['id'] && (int)$row['promoter2_id'] === $a2['id'] && (float)$row['promoter2_rate'] === 0.0,
-    'C\'s order fixes B as direct and A as second-level inviter');
-$app->env->set('DISTRIBUTION.LEVEL2_RATE', '0.02');
-upstream('e2e-l2-old', $sidC, 3, '10.00', '2026-12-03 09:00:00');
-verify($level2($a2['id']) === [] && ledger($b2['id'], 'cps_promotion') == ['0.50'],
-    'an order attributed before the second-level rate never pays A later; B keeps 5%');
-
-// Rate applies to new orders only (provisional 2% for the check, on top of the 5%).
 upstream('e2e-l2-1', "s100000m{$c2['id']}d$shopA", 1, '10.00', '2026-12-03 10:00:00');
 $row = $order('e2e-l2-1');
 verify((int)$row['shop_id'] === $shopA && (int)$row['promoter_id'] === $b2['id'] && (int)$row['promoter2_id'] === $a2['id']
-    && (float)$row['promoter2_commission'] === 0.2, 'inviters are fixed independently of the shop entry (shop A)');
+    && (float)$row['promoter2_rate'] === 0.01 && (float)$row['promoter_commission'] === 0.5 && (float)$row['promoter2_commission'] === 0.1,
+    'C\'s order fixes B (5% = 0.50) and A (1% = 0.10) independently of the shop entry (shop A)');
 verify(commission($a2['id']) === 0.0, 'no second-level credit before settlement');
 upstream('e2e-l2-1', $sidC, 3, '10.00', '2026-12-03 11:00:00');
 upstream('e2e-l2-1', $sidC, 3, '10.00', '2026-12-03 11:00:00');
-verify($level2($a2['id']) == ['0.20'] && ledger($b2['id'], 'cps_promotion') == ['0.50', '0.50'] && ledger($c2['id'], 'cps_rebate') == ['4.00', '4.00'],
-    'settlement pays A 0.20 and B 0.50 once despite a repeated notice');
+verify($level2($a2['id']) == ['0.10'] && ledger($b2['id'], 'cps_promotion') == ['0.50'] && ledger($c2['id'], 'cps_rebate') == ['4.00'],
+    'settlement pays B 0.50 and A an extra 0.10 (not taken from B) once despite a repeated notice');
 upstream('e2e-l2-1', $sidC, 4, '0', '2026-12-03 12:00:00');
 upstream('e2e-l2-1', $sidC, 4, '0', '2026-12-03 12:00:00');
-verify(ledger($a2['id'], 'cps_promotion_l2_refund') == ['-0.20'] && ledger($b2['id'], 'cps_promotion_refund') == ['-0.50'] && commission($a2['id']) === 0.0,
+verify(ledger($a2['id'], 'cps_promotion_l2_refund') == ['-0.10'] && ledger($b2['id'], 'cps_promotion_refund') == ['-0.50'] && commission($a2['id']) === 0.0,
     'invalidation reverses both levels once');
 upstream('e2e-l2-1', $sidC, 3, '10.00', '2026-12-03 13:00:00');
-verify($level2($a2['id']) == ['0.20'], 'a reversed order never pays the second level again');
+verify($level2($a2['id']) == ['0.10'], 'a reversed order never pays the second level again');
 
-// Carved out of the 5%: B 0.30 + A 0.20; settings are snapshotted per order.
-$app->env->set('DISTRIBUTION.LEVEL2_FROM_DIRECT', 1);
-upstream('e2e-l2-2', $sidC, 1, '10.00', '2026-12-03 14:00:00');
-$app->env->set('DISTRIBUTION.LEVEL2_RATE', 0);
-$app->env->set('DISTRIBUTION.LEVEL2_FROM_DIRECT', 0);
-upstream('e2e-l2-2', $sidC, 3, '10.00', '2026-12-03 15:00:00');
-verify(array_slice(ledger($b2['id'], 'cps_promotion'), -1) == ['0.30'] && array_slice($level2($a2['id']), -1) == ['0.20'],
-    'carved-out mode pays B 0.30 and A 0.20, priced by the settings at attribution');
+upstream('e2e-l2-2', $sidC, 3, '20.00', '2026-12-03 14:00:00');
+verify(array_slice(ledger($b2['id'], 'cps_promotion'), -1) == ['1.00'] && array_slice($level2($a2['id']), -1) == ['0.20'],
+    '5% + 1% of 20.00: B 1.00 and A 0.20');
 
 // Only two levels: D's order rewards C and B, never A.
-$app->env->set('DISTRIBUTION.LEVEL2_RATE', '0.02');
 upstream('e2e-l2-3', "s100000m{$d2['id']}", 3, '10.00', '2026-12-03 16:00:00');
 $row = $order('e2e-l2-3');
 verify((int)$row['promoter_id'] === $c2['id'] && (int)$row['promoter2_id'] === $b2['id'] && count($level2($a2['id'])) === 2
-    && $level2($b2['id']) == ['0.20'], 'a third level up (A) earns nothing from D\'s order');
+    && $level2($b2['id']) == ['0.10'], 'a third level up (A) earns nothing from D\'s order');
 
 // Loops, self-invites, no upline and other-site inviters never pay.
 Db::name('member')->where('member_id', $a2['id'])->update(['pid' => $b2['id']]);
@@ -328,7 +320,8 @@ upstream('e2e-l2-self', "s100000m{$a2['id']}", 3, '10.00', '2026-12-03 17:00:00'
 verify((int)$order('e2e-l2-self')['promoter_id'] === 0 && (int)$order('e2e-l2-self')['promoter2_id'] === 0, 'a self-invite earns nothing');
 Db::name('member')->where('member_id', $a2['id'])->update(['pid' => 0]);
 upstream('e2e-l2-top', "s100000m{$b2['id']}", 3, '10.00', '2026-12-03 17:00:00');
-verify((int)$order('e2e-l2-top')['promoter_id'] === $a2['id'] && (int)$order('e2e-l2-top')['promoter2_id'] === 0, 'no upline above A means no second level');
+verify((int)$order('e2e-l2-top')['promoter_id'] === $a2['id'] && (int)$order('e2e-l2-top')['promoter2_id'] === 0
+    && array_slice(ledger($a2['id'], 'cps_promotion'), -1) == ['0.50'], 'no upline above A: A gets only the direct 5%');
 Db::name('member')->where('member_id', $b2['id'])->update(['pid' => $c['id']]); // a member id of site 100001
 upstream('e2e-l2-site', $sidC, 3, '10.00', '2026-12-03 17:00:00');
 verify((int)$order('e2e-l2-site')['promoter2_id'] === 0, 'an inviter on another site is never a second level');
@@ -337,13 +330,134 @@ verify((int)$order('e2e-l2-other')['promoter_id'] === 0 && (int)$order('e2e-l2-o
 Db::name('member')->where('member_id', $b2['id'])->update(['pid' => $a2['id']]);
 verify((int)$order('e2e-l2-1')['promoter2_id'] === $a2['id'], 'later pid edits never move inviters on existing orders');
 
-// 推广中心 shows each member's own level and amount; nothing appears while the rate was off.
+// 推广中心 shows each member's own level and amount.
 $aOrders = ok(api('GET', 'baijia_tools/distribution/orders', [], $a2['token']), 'A2 promotion orders');
 $levels = array_count_values(array_map(fn($r) => (int)$r['level'], $aOrders['list']));
-verify($aOrders['total'] === 3 && ($levels[2] ?? 0) === 2 && ($levels[1] ?? 0) === 1, 'A sees 2 second-level orders with a rate and 1 direct order (the pre-rule order hidden)');
+verify($aOrders['total'] === 3 && ($levels[2] ?? 0) === 2 && ($levels[1] ?? 0) === 1, 'A sees 2 second-level orders and 1 direct order');
 $l2 = array_values(array_filter($aOrders['list'], fn($r) => $r['title'] === 'E2E e2e-l2-2'))[0];
 verify($l2['promoter_credited_amount'] === '0.20' && !isset($l2['promoter2_commission']), 'A sees only its own second-level amount');
 $sum = ok(api('GET', 'baijia_tools/distribution/summary', [], $a2['token']), 'A2 summary');
-verify($sum['level2_credited'] === '0.20' && $sum['fans'] === 1, 'A\'s summary: one direct fan, 0.20 second level credited (the reversed order excluded)');
+verify($sum['level2_credited'] === '0.20' && $sum['level2_rate'] === 0.01 && $sum['fans'] === 1, 'A\'s summary: one direct fan, 0.20 second level credited (the reversed order excluded)');
+
+// ---- Shop owner reward: 20% of the remaining positive net income ----------------------------
+$s = register("e2es$tag");
+$shopS = PartnerShop::bind(100000, $s['id'], 'S 的小店', 1);
+$shopB2 = PartnerShop::bind(100000, $b2['id'], 'B2 的小店', 1);
+$shopA2 = PartnerShop::bind(100000, $a2['id'], 'A2 的小店', 1);
+$admin = (new app\service\admin\auth\LoginService())->createToken(app\model\sys\SysUser::find(1), 'admin')['token'];
+$confirm = fn(string $source, string $sn, string $net, string $evidence = 'BILL-2026-12') =>
+    api('POST', 'baijia_tools/partner/net', ['source' => $source, 'order_sn' => $sn, 'net_income' => $net, 'evidence' => $evidence], $admin, 100000, 'adminapi');
+$sidCS = "s100000m{$c2['id']}d$shopS";
+
+// Worked example (美团): commission 20.00; C rebate 10.00, B 5% 1.00, A 1% 0.20; evidenced net 18.00.
+meituan('e2e-shop-1', $sidCS, 2, '20.00', '2026-12-04 12:00:00');
+meituan('e2e-shop-1', $sidCS, 6, '20.00', '2026-12-04 13:00:00');
+$row = $order('e2e-shop-1');
+verify((int)$row['shop_owner_id'] === $s['id'] && (float)$row['shop_rate'] === 0.2 && (int)$row['shop_hold'] === CpsOrderService::HOLD_NET
+    && ledger($s['id'], 'cps_shop') === [] && array_slice(ledger($c2['id'], 'cps_rebate'), -1) == ['10.00']
+    && array_slice(ledger($b2['id'], 'cps_promotion'), -1) == ['1.00'] && array_slice($level2($a2['id']), -1) == ['0.20'],
+    'without settlement evidence the shop reward waits (待对账) while rebate and both invite rewards are paid');
+$sIncome = ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income before evidence');
+verify($sIncome['revenue']['reconcile_orders'] === 1 && $sIncome['revenue']['credited'] === '0.00', 'S sees one order 待对账');
+$held = ok(api('GET', 'baijia_tools/partner/net', ['page' => 2], $admin, 100000, 'adminapi'), 'admin held list');
+verify($held['total'] === 25 && array_column($held['list'], 'order_sn')[4] === 'e2e-shop-1' && $held['list'][4]['shop_name'] === 'S 的小店'
+    && $held['list'][4]['member_commission'] === '10.00', 'admin sees all 25 waiting shop orders, oldest first, with the amounts already payable');
+verify((int)$confirm('meituan', 'e2e-shop-1', '25.00')['code'] !== 1 && (int)$confirm('meituan', 'e2e-shop-1', '18.00', ' ')['code'] !== 1
+    && (int)api('POST', 'baijia_tools/partner/net', ['source' => 'meituan', 'order_sn' => 'e2e-shop-1', 'net_income' => '18.00', 'evidence' => 'x'], $admin, 100001, 'adminapi')['code'] !== 1,
+    'net above the commission, missing evidence, or another site is refused');
+$res = ok($confirm('meituan', 'e2e-shop-1', '18.00', 'MT-BILL-20261204-001'), 'confirm net 18.00');
+verify($res['shop_commission'] === '1.36' && (int)$res['shop_credited'] === 1 && ledger($s['id'], 'cps_shop') == ['1.36'],
+    '(18.00 − 10.00 − 1.00 − 0.20) × 20% = 1.36 credited to S');
+ok($confirm('meituan', 'e2e-shop-1', '18.00', 'MT-BILL-20261204-001'), 'confirm again');
+meituan('e2e-shop-1', $sidCS, 6, '20.00', '2026-12-04 14:00:00');
+verify(ledger($s['id'], 'cps_shop') == ['1.36'] && array_slice(ledger($b2['id'], 'cps_promotion'), -1) == ['1.00'], 'repeat confirmation and repeat sync pay nothing twice');
+$id1 = (int)$order('e2e-shop-1')['id'];
+echo "WORKED EXAMPLE e2e-shop-1 ledger (member, type, amount):\n";
+foreach (Db::name('member_account_log')->where(['account_type' => 'commission', 'related_id' => $id1])->whereLike('from_type', 'cps_%')->order('id')->select() as $log) {
+    $who = [$c2['id'] => 'C buyer', $b2['id'] => 'B direct', $a2['id'] => 'A second', $s['id'] => 'S shop'][(int)$log['member_id']] ?? $log['member_id'];
+    echo "  $who {$log['from_type']} {$log['account_data']}\n";
+}
+
+// Partial refund then invalidation (美团 refundProfit): rewards follow the reduced commission.
+meituan('e2e-shop-2', $sidCS, 6, '20.00', '2026-12-04 12:00:00');
+ok($confirm('meituan', 'e2e-shop-2', '18.00'), 'confirm e2e-shop-2');
+meituan('e2e-shop-2', $sidCS, 6, '20.00', '2026-12-04 15:00:00', '5.00');
+$row = $order('e2e-shop-2');
+verify((float)$row['commission'] === 15.0 && (int)$row['shop_hold'] === CpsOrderService::HOLD_NET && (float)$row['shop_credited_amount'] === 1.36
+    && array_slice(ledger($b2['id'], 'cps_promotion_refund'), -1) == ['-0.25'] && array_slice(ledger($a2['id'], 'cps_promotion_l2_refund'), -1) == ['-0.05'],
+    'a partial refund (20.00 → 15.00) lowers B by 0.25 and A by 0.05 and puts the shop reward back to 待对账');
+ok($confirm('meituan', 'e2e-shop-2', '13.50'), 're-confirm e2e-shop-2');
+verify(ledger($s['id'], 'cps_shop') == ['1.36', '1.36'] && ledger($s['id'], 'cps_shop_refund') == ['-0.84'],
+    're-confirmed net 13.50: (13.50 − 10.00 − 0.75 − 0.15) × 20% = 0.52, so S is adjusted by −0.84');
+meituan('e2e-shop-2', $sidCS, 4, '0', '2026-12-04 16:00:00');
+meituan('e2e-shop-2', $sidCS, 6, '20.00', '2026-12-04 17:00:00');
+$row = $order('e2e-shop-2');
+verify(ledger($s['id'], 'cps_shop_refund') == ['-0.84', '-0.52'] && (int)$row['shop_credited'] === 2 && (int)$row['credited'] === 2
+    && (int)$confirm('meituan', 'e2e-shop-2', '13.50')['code'] !== 1, 'invalidation reverses the shop reward once and the order never earns again');
+
+// Stacking: the owner is also the direct (B) or second-level (A) inviter.
+upstream('e2e-shop-3', "s100000m{$c2['id']}d$shopB2", 3, '10.00', '2026-12-04 12:00:00');
+ok($confirm('jtk', 'e2e-shop-3', '9.00'), 'confirm e2e-shop-3');
+verify(array_slice(ledger($b2['id'], 'cps_promotion'), -1) == ['0.50'] && ledger($b2['id'], 'cps_shop') == ['0.88'],
+    'owner = direct inviter: B gets 5% 0.50 and the shop reward (9.00 − 4.00 − 0.50 − 0.10) × 20% = 0.88');
+upstream('e2e-shop-4', "s100000m{$c2['id']}d$shopA2", 3, '10.00', '2026-12-04 12:00:00');
+ok($confirm('jtk', 'e2e-shop-4', '9.00'), 'confirm e2e-shop-4');
+verify(array_slice($level2($a2['id']), -1) == ['0.10'] && ledger($a2['id'], 'cps_shop') == ['0.88'], 'owner = second-level inviter: A gets 1% 0.10 and the shop reward 0.88');
+
+// No buyer and no inviters: the whole net is the remainder. No shop and no upline: nothing extra.
+upstream('e2e-shop-5', "s100000gd$shopS", 3, '5.00', '2026-12-04 12:00:00');
+ok($confirm('jtk', 'e2e-shop-5', '4.00'), 'confirm e2e-shop-5');
+verify(ledger($s['id'], 'cps_shop') == ['1.36', '1.36', '0.80'], 'guest order through S: 4.00 × 20% = 0.80');
+upstream('e2e-shop-6', "s100000m{$a2['id']}", 3, '10.00', '2026-12-04 12:00:00');
+$row = $order('e2e-shop-6');
+verify((int)$row['shop_id'] === 0 && (int)$row['shop_owner_id'] === 0 && (int)$row['shop_hold'] === 0 && (int)$row['promoter_id'] === 0,
+    'no shop and no upline: only the buyer rebate');
+
+// Zero and negative remainder pay nothing.
+meituan('e2e-shop-7', $sidCS, 6, '10.00', '2026-12-04 12:00:00');
+$res = ok($confirm('meituan', 'e2e-shop-7', '5.60'), 'confirm zero');
+verify($res['shop_commission'] === '0.00' && (int)$res['shop_credited'] === 1 && count(ledger($s['id'], 'cps_shop')) === 3,
+    'net 5.60 − rebate 5.00 − 0.50 − 0.10 = 0: no shop reward, no ledger entry');
+$res = ok($confirm('meituan', 'e2e-shop-7', '4.00'), 'confirm negative');
+verify($res['shop_commission'] === '0.00' && count(ledger($s['id'], 'cps_shop')) === 3 && ledger($s['id'], 'cps_shop_refund') == ['-0.84', '-0.52'], 'a negative remainder pays nothing');
+
+// The owner's own purchase keeps the normal rebate; its shop reward waits for a decision.
+upstream('e2e-shop-8', "s100000m{$s['id']}d$shopS", 3, '10.00', '2026-12-04 12:00:00');
+ok($confirm('jtk', 'e2e-shop-8', '9.00'), 'confirm self purchase');
+$row = $order('e2e-shop-8');
+verify(ledger($s['id'], 'cps_rebate') == ['4.00'] && (int)$row['shop_hold'] === CpsOrderService::HOLD_SELF && (float)$row['shop_commission'] === 1.0
+    && (int)$row['shop_credited'] === 0 && count(ledger($s['id'], 'cps_shop')) === 3, 'self purchase: rebate 4.00 paid, shop reward 1.00 held (自购待确认)');
+
+// An order attributed before release keeps its old terms: no second level, no shop reward.
+upstream('e2e-shop-old', $sidCS, 1, '10.00', '2026-12-04 12:00:00');
+Db::name('baijia_cps_order')->where('order_sn', 'e2e-shop-old')->update(['promoter2_rate' => 0, 'shop_owner_id' => 0, 'shop_rate' => 0, 'shop_hold' => 0]); // as post-deploy leaves existing rows
+$a2Before = count($level2($a2['id']));
+upstream('e2e-shop-old', $sidCS, 3, '10.00', '2026-12-04 13:00:00');
+ok($confirm('jtk', 'e2e-shop-old', '9.00'), 'confirm old order');
+$row = $order('e2e-shop-old');
+verify(count($level2($a2['id'])) === $a2Before && (float)$row['promoter2_commission'] === 0.0 && (float)$row['shop_commission'] === 0.0
+    && count(ledger($s['id'], 'cps_shop')) === 3, 'an order attributed before release is never back-paid a second level or a shop reward');
+
+// Cross-shop views and ledger consistency with withdrawal.
+$sOrders = ok(api('GET', 'baijia_tools/partner/orders', [], $s['token']), 'S orders');
+$titles = array_column($sOrders['list'], 'title');
+verify($sOrders['total'] === 6 && !in_array('E2E e2e-shop-3', $titles, true) && !in_array('E2E e2e-shop-4', $titles, true),
+    'S lists only orders entered through S (not B\'s or A\'s shop)');
+$byTitle = array_combine($titles, array_column($sOrders['list'], 'reward'));
+verify($byTitle['E2E e2e-shop-1']['state'] === 'credited' && $byTitle['E2E e2e-shop-1']['amount'] === '1.36' && $byTitle['E2E e2e-shop-8']['state'] === 'self'
+    && $byTitle['E2E e2e-shop-2']['state'] === 'reversed' && $byTitle['E2E e2e-shop-old']['state'] === 'none', 'each order shows its own shop reward state');
+$bOrders = ok(api('GET', 'baijia_tools/partner/orders', [], $b2['token']), 'B2 shop orders');
+verify($bOrders['total'] === 1 && $bOrders['list'][0]['reward']['amount'] === '0.88', 'B\'s shop shows only its own order and reward');
+$sIncome = ok(api('GET', 'baijia_tools/partner/income', [], $s['token']), 'S income');
+$shopLedger = array_sum(ledger($s['id'], 'cps_shop')) + array_sum(ledger($s['id'], 'cps_shop_refund'));
+verify($sIncome['revenue']['credited'] === '2.16' && abs($shopLedger - 2.16) < 1e-9 && $sIncome['revenue']['self_orders'] === 1 && $sIncome['revenue']['reconcile_orders'] === 0,
+    'S income 2.16 equals the cps_shop ledger (1.36 + 1.36 − 0.84 − 0.52 + 0.80)');
+verify(abs(commission($s['id']) - 6.16) < 1e-9, 'S balance = shop 2.16 + own rebate 4.00');
+$cashS = (int)ok(api('POST', 'member/cash_out/apply', ['apply_money' => 6.16, 'account_type' => 'commission', 'transfer_type' => TransferDict::WECHAT], $s['token']), 'S withdraws 6.16');
+$member = Db::name('member')->where('member_id', $s['id'])->find();
+verify((float)$member['commission'] === 0.0 && (float)$member['commission_cash_outing'] === 6.16, 'S\'s shop reward is withdrawable like other commission');
+verify((int)$confirm('meituan', 'e2e-shop-1', '10.00')['code'] !== 1 && (float)$order('e2e-shop-1')['shop_credited_amount'] === 1.36
+    && (float)$order('e2e-shop-1')['net_income'] === 18.0 && (float)Db::name('member')->where('member_id', $s['id'])->value('commission') === 0.0,
+    'a downward correction after withdrawal is refused and nothing goes negative (manual handling)');
 
 echo "$passed checks passed\n";

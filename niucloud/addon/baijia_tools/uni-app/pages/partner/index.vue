@@ -24,6 +24,7 @@
         <view v-for="order in orders" :key="order.id" class="card entry">
           <view class="line"><text class="name">{{ order.title }}</text><text>{{ order.status_name }}</text></view>
           <text class="note">{{ order.source_name }} · {{ order.pay_time }} · 实付 ¥{{ order.pay_amount }}</text>
+          <text v-if="order.reward && order.reward.state !== 'none'" class="note">店铺奖励：{{ order.reward.text }}{{ ['credited', 'pending'].includes(order.reward.state) ? ' ¥' + order.reward.amount : '' }}</text>
         </view>
         <text v-if="listLoading" class="note">加载中…</text>
         <button v-else-if="listError" @click="loadOrders">加载失败，点击重试</button>
@@ -40,8 +41,11 @@
             <view class="stat"><text class="num">{{ income.invalid.orders }}</text><text class="note">已失效 · ¥{{ income.invalid.turnover }}</text></view>
           </view>
           <view class="card">
-            <view class="line"><text class="name">店铺收益</text><text>¥{{ income.revenue.credited }}</text></view>
-            <text class="note">{{ income.revenue.note }}。金额为顾客实付；退款或失效的订单计入已失效，不参与结算。</text>
+            <view class="line"><text class="name">店铺奖励已入账</text><text>¥{{ income.revenue.credited }}</text></view>
+            <view v-if="Number(income.revenue.pending) > 0" class="line"><text>待结算</text><text>¥{{ income.revenue.pending }}</text></view>
+            <view v-if="income.revenue.reconcile_orders" class="line"><text>待对账订单</text><text>{{ income.revenue.reconcile_orders }} 笔</text></view>
+            <view v-if="income.revenue.self_orders" class="line"><text>自购订单（待平台确认）</text><text>{{ income.revenue.self_orders }} 笔</text></view>
+            <text class="note">{{ income.revenue.note }}。上方笔数和金额为顾客实付，退款或失效的订单计入已失效。已入账奖励可在佣金中提现。</text>
           </view>
         </template>
       </view>

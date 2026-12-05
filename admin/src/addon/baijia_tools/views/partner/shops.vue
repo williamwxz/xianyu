@@ -29,6 +29,36 @@
       </el-table>
       <el-pagination v-if="total > 20" class="mt-[16px]" layout="prev, pager, next" :total="total" :page-size="20" v-model:current-page="page" @current-change="load" />
     </el-card>
+    <el-card v-loading="heldLoading" class="mt-[16px]">
+      <template #header>店铺奖励待对账</template>
+      <p>店主奖励 = （渠道实际可结算净收入 − 买家返利 − 一级 5% − 二级 1%）× 20%，结果不为正时为 0。聚推客和美团都不逐单返回扣费后的净收入，请按结算账单逐单填写净收入与凭据；已结算订单确认后立即入账，同一金额重复确认不会重复入账，更正金额按差额调整。</p>
+      <el-form :inline="true">
+        <el-form-item label="渠道">
+          <el-select v-model="net.source" class="!w-[110px]"><el-option label="聚推客" value="jtk" /><el-option label="美团" value="meituan" /></el-select>
+        </el-form-item>
+        <el-form-item label="订单号"><el-input v-model="net.order_sn" maxlength="64" /></el-form-item>
+        <el-form-item label="净收入（元）"><el-input v-model="net.net_income" class="!w-[120px]" /></el-form-item>
+        <el-form-item label="结算凭据"><el-input v-model="net.evidence" maxlength="255" placeholder="账单号或对账文件" /></el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="confirming" :disabled="!net.order_sn.trim() || net.net_income === '' || !net.evidence.trim()" @click="confirmNet">确认净收入</el-button>
+        </el-form-item>
+      </el-form>
+      <el-table :data="held">
+        <el-table-column label="订单">
+          <template #default="{ row }">{{ row.source === 'meituan' ? '美团' : '聚推客' }} {{ row.order_sn }}<br />{{ row.title }}</template>
+        </el-table-column>
+        <el-table-column prop="shop_name" label="店铺" width="140" />
+        <el-table-column prop="pay_time" label="下单时间" width="150" />
+        <el-table-column prop="commission" label="平台佣金" width="100" />
+        <el-table-column label="已占用（返利/一级/二级）" width="200">
+          <template #default="{ row }">{{ row.member_commission }} / {{ row.promoter_commission }} / {{ row.promoter2_commission }}</template>
+        </el-table-column>
+        <el-table-column label="" width="90">
+          <template #default="{ row }"><el-button link type="primary" @click="pick(row)">填写</el-button></template>
+        </el-table-column>
+      </el-table>
+      <el-pagination v-if="heldTotal > 20" class="mt-[16px]" layout="prev, pager, next" :total="heldTotal" :page-size="20" v-model:current-page="heldPage" @current-change="loadHeld" />
+    </el-card>
   </div>
 </template>
 <script setup lang="ts">
@@ -62,5 +92,31 @@ async function setStatus(row: any, on: boolean) {
   await request.put(`${endpoint}/${row.id}/status`, { status: on ? 1 : 0 }, { showSuccessMessage: true })
   row.status = on ? 1 : 0
 }
-onMounted(load)
+const held = ref<any[]>([])
+const heldTotal = ref(0), heldPage = ref(1)
+const heldLoading = ref(false), confirming = ref(false)
+const net = reactive({ source: 'jtk', order_sn: '', net_income: '', evidence: '' })
+async function loadHeld() {
+  heldLoading.value = true
+  try {
+    const { data } = await request.get('baijia_tools/partner/net', { page: heldPage.value })
+    held.value = data.list
+    heldTotal.value = data.total
+  } finally { heldLoading.value = false }
+}
+function pick(row: any) {
+  net.source = row.source
+  net.order_sn = row.order_sn
+}
+async function confirmNet() {
+  confirming.value = true
+  try {
+    await request.post('baijia_tools/partner/net', { ...net, order_sn: net.order_sn.trim(), evidence: net.evidence.trim() }, { showSuccessMessage: true })
+    net.order_sn = ''
+    net.net_income = ''
+    net.evidence = ''
+    await loadHeld()
+  } finally { confirming.value = false }
+}
+onMounted(() => { load(); loadHeld() })
 </script>

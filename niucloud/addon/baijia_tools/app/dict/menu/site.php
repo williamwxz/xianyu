@@ -20,5 +20,13 @@ return [[
         'menu_name'=>'停用或启用合伙人店铺','menu_key'=>'baijia_partner_shop_status','menu_short_name'=>'店铺状态',
         'menu_type'=>'2','icon'=>'','api_url'=>'baijia_tools/partner/shops/<id>/status','router_path'=>'','view_path'=>'',
         'methods'=>'put','sort'=>0,'status'=>1,'is_show'=>0,
+    ], [
+        'menu_name'=>'查看待对账店铺订单','menu_key'=>'baijia_partner_net_list','menu_short_name'=>'待对账订单',
+        'menu_type'=>'2','icon'=>'','api_url'=>'baijia_tools/partner/net','router_path'=>'','view_path'=>'',
+        'methods'=>'get','sort'=>0,'status'=>1,'is_show'=>0,
+    ], [
+        'menu_name'=>'确认订单结算净收入','menu_key'=>'baijia_partner_net_confirm','menu_short_name'=>'确认净收入',
+        'menu_type'=>'2','icon'=>'','api_url'=>'baijia_tools/partner/net','router_path'=>'','view_path'=>'',
+        'methods'=>'post','sort'=>0,'status'=>1,'is_show'=>0,
     ]],
 ]];
