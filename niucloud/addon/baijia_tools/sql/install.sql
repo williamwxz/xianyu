@@ -21,7 +21,30 @@ CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_cps_order` (
   `promoter_commission` decimal(10,2) NOT NULL DEFAULT 0,
   `promoter_credited` tinyint NOT NULL DEFAULT 0,
   `promoter_credited_amount` decimal(10,2) NOT NULL DEFAULT 0,
+  `shop_id` int NOT NULL DEFAULT 0 COMMENT '下单入口所属合伙人店铺（来自 sid）',
+  `promoter2_id` int NOT NULL DEFAULT 0 COMMENT '二级邀请人（下单时直接邀请人的邀请人）',
+  `promoter2_rate` decimal(6,4) NOT NULL DEFAULT 0 COMMENT '归属时生效的二级比例（0 表示规则生效前归属，不发二级）',
+  `promoter2_commission` decimal(10,2) NOT NULL DEFAULT 0,
+  `promoter2_credited` tinyint NOT NULL DEFAULT 0,
+  `promoter2_credited_amount` decimal(10,2) NOT NULL DEFAULT 0,
+  `shop_owner_id` int NOT NULL DEFAULT 0 COMMENT '店铺归属时的店主',
+  `shop_rate` decimal(6,4) NOT NULL DEFAULT 0 COMMENT '店铺归属时生效的店主比例（0 表示规则生效前归属）',
+  `shop_commission` decimal(10,2) NOT NULL DEFAULT 0 COMMENT '店主奖励（按已确认净收入计算）',
+  `shop_credited` tinyint NOT NULL DEFAULT 0 COMMENT '0未入账 1已入账 2已扣回',
+  `shop_credited_amount` decimal(10,2) NOT NULL DEFAULT 0,
+  `shop_hold` tinyint NOT NULL DEFAULT 0 COMMENT '0 可结算或无店铺奖励 1 待对账（净收入未确认）',
+  `net_income` decimal(10,2) NOT NULL DEFAULT 0 COMMENT '结算凭据确认的渠道实际可结算净收入',
+  `net_confirmed` tinyint NOT NULL DEFAULT 0 COMMENT '1 净收入已按凭据确认',
+  `net_evidence` varchar(255) NOT NULL DEFAULT '' COMMENT '结算凭据（账单号/文件）',
+  `net_confirmed_time` int NOT NULL DEFAULT 0,
+  `reversal_pending` tinyint NOT NULL DEFAULT 0 COMMENT '1 有扣回因余额不足未完成，待重试',
+  `reversal_note` varchar(255) NOT NULL DEFAULT '' COMMENT '未完成的扣回：角色、会员、金额',
+  KEY `idx_reversal` (`reversal_pending`),
+  KEY `idx_shop_owner` (`site_id`, `shop_owner_id`, `status`),
+  KEY `idx_shop_hold` (`shop_hold`, `status`),
   KEY `idx_promoter` (`site_id`, `promoter_id`, `status`),
+  KEY `idx_shop` (`site_id`, `shop_id`, `status`),
+  KEY `idx_promoter2` (`site_id`, `promoter2_id`, `status`),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_source_order` (`source`, `order_sn`),
   KEY `idx_member` (`site_id`, `member_id`, `status`)
@@ -66,3 +89,15 @@ CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_kfc_order` (
   KEY kfc_work (state,next_check),
   KEY kfc_member (site_id,member_id,id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS `{{prefix}}baijia_partner_shop` (
+  id int unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  site_id int unsigned NOT NULL,
+  member_id int unsigned NOT NULL COMMENT '合伙人会员（后台绑定）',
+  shop_name varchar(60) NOT NULL DEFAULT '',
+  status tinyint NOT NULL DEFAULT 1 COMMENT '1 营业 0 停用',
+  bind_uid int unsigned NOT NULL DEFAULT 0 COMMENT '绑定操作的后台账号',
+  create_time int unsigned NOT NULL DEFAULT 0,
+  update_time int unsigned NOT NULL DEFAULT 0,
+  UNIQUE KEY partner_member (site_id, member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='的确省 合伙人店铺';

@@ -2,6 +2,7 @@
 // kept apart from the pure, unit-tested services.mjs).
 import request from '@/utils/request'
 import { getService, isReady, resolveLink, servicePageUrl } from './services.mjs'
+import { withShop } from './shop-entry.mjs'
 
 let actsPromise = null
 // Official activity materials (icon/img) from 聚推客, keyed by jtk key.
@@ -27,7 +28,7 @@ export async function openService(id) {
   opening = true
   uni.showLoading({ title: '' })
   try {
-    const res = await request.get('baijia_tools/jtk/link', { key: service.jtk })
+    const res = await request.get('baijia_tools/jtk/link', withShop({ key: service.jtk }))
     let canOpenMiniProgram = false
     // #ifdef MP-WEIXIN
     canOpenMiniProgram = true
@@ -61,7 +62,7 @@ export async function openMeituanProduct(item) {
   openingProduct = true
   uni.showLoading({ title: '正在打开' })
   try {
-    const res = await request.get('baijia_tools/meituan/link', { id: item.id, platform: item.platform, biz_line: item.biz_line ?? '' })
+    const res = await request.get('baijia_tools/meituan/link', withShop({ id: item.id, platform: item.platform, biz_line: item.biz_line ?? '' }))
     let mini = false
     // #ifdef MP-WEIXIN
     mini = true

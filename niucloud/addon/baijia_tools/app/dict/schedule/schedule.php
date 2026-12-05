@@ -24,4 +24,12 @@ return [
         'class' => 'addon\baijia_tools\app\job\CpsOrderSync',
         'function' => ''
     ],
+    [
+        'key' => 'baijia_transfer_reconcile',
+        'name' => '核对会员微信提现',
+        'desc' => '按商家转账单号查询微信状态；成功完成提现，失败后退回待转账以便重新收款或取消',
+        'time' => ['type' => 'min', 'min' => 5],
+        'class' => 'addon\baijia_tools\app\job\TransferReconcileJob',
+        'function' => ''
+    ],
 ];

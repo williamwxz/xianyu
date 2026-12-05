@@ -89,6 +89,7 @@ if (capsule && capsule.height) { navHeight = capsule.height + (capsule.top - nav
 
 const ORDERS = '/addon/baijia_tools/pages/orders/index'
 const PROMOTION = '/addon/baijia_tools/pages/promotion/index'
+const PARTNER = '/addon/baijia_tools/pages/partner/index'
 const groups = [
   { title: '订单中心', moreText: '全部', more: { url: ORDERS }, items: [
     { name: '我的消费', icon: 'orders', url: ORDERS },
@@ -102,12 +103,12 @@ const groups = [
     { name: '我的粉丝', icon: 'fans', url: PROMOTION },
     { name: '邀请好友', icon: 'invite', share: true }
   ] },
-  { title: '合伙人管理', moreText: '进入', more: { service: 'partner' }, items: [
-    { name: '店铺订单', icon: 'shop', service: 'partner' },
-    { name: '店铺收益', icon: 'shop-income', service: 'partner' },
+  { title: '合伙人管理', moreText: '进入', more: { url: PARTNER }, items: [
+    { name: '店铺订单', icon: 'shop', url: PARTNER + '?tab=orders' },
+    { name: '店铺收益', icon: 'shop-income', url: PARTNER + '?tab=income' },
     { name: '隐私政策', icon: 'help', page: '/app/pages/auth/agreement?key=privacy' },
     { name: '发圈素材', icon: 'material', service: 'partner' },
-    { name: '店铺海报', icon: 'poster', service: 'partner' }
+    { name: '店铺海报', icon: 'poster', url: PARTNER + '?tab=poster' }
   ] }
 ]
 

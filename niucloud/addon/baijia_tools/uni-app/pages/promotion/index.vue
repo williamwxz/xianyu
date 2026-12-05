@@ -7,6 +7,8 @@
     <view class="row" @click="go('/app/pages/member/commission')">我的佣金明细 ›</view>
     <view class="row" @click="go('/addon/baijia_tools/pages/orders/index')">本人消费返利 · 待到账及已到账 ›</view>
     <view v-if="report" class="row">好友消费 {{ report.orders }} 笔 · 已入账 ¥{{ report.promotion_credited }} · 待入账 ¥{{ report.promotion_pending }}</view>
+    <view v-if="report && (Number(report.level2_credited) > 0 || Number(report.level2_pending) > 0)" class="row">二级奖励 · 已入账 ¥{{ report.level2_credited }} · 待入账 ¥{{ report.level2_pending }}</view>
+    <text v-if="report" class="row">好友订单结算后，你得平台佣金的 5%；好友再邀请的人下单，你另得 1%。</text>
     <MemberOrderList :key="refresh" title="好友推广订单" promotion />
     <view class="heading">我邀请的好友 {{ total ?? '' }}</view>
     <text v-for="fan in fans" :key="fan.member_id" class="row">{{ fan.nickname || '的确省用户' }}</text>

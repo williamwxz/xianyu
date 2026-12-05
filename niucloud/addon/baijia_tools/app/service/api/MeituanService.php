@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\PartnerShop;
 use addon\baijia_tools\app\service\core\MeituanClient;
 use core\base\BaseApiService;
 use core\exception\ApiException;
@@ -57,7 +58,7 @@ class MeituanService extends BaseApiService
             || ($platform === 2 && !in_array($biz, [1, 2, 3, 4], true))
             || ($platform === 1 && !in_array($biz, [null, 1, 5], true))) throw new ApiException('商品参数无效');
         // Only server-authenticated member identity can determine order attribution.
-        $sid = 's' . (int)$this->site_id . ($this->member_id ? 'm' . (int)$this->member_id : 'g');
+        $sid = PartnerShop::sid((int)$this->site_id, (int)$this->member_id, PartnerShop::activeId((int)$this->site_id, $input['shop'] ?? ''));
         $params = ['productViewSign' => $id, 'platform' => $platform, 'sid' => $sid, 'linkTypeList' => [1, 4]];
         if ($biz !== null) $params['bizLine'] = $biz;
         return Cache::remember('baijia_mt_link_' . hash('sha256', json_encode($params)), function () use ($params) {

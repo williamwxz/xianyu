@@ -2,7 +2,7 @@
   <view class="group">
     <view class="label">{{ title }}</view>
     <view v-for="order in rows" :key="order.id" class="entry" @click="openTicket(order)">
-      <view class="line"><text class="name">{{ order.title || order.act_name || title }}</text><text>{{ order.status_name || order.status }}</text></view>
+      <view class="line"><text class="name"><text v-if="promotion && Number(order.level) === 2">[二级] </text>{{ order.title || order.act_name || title }}</text><text>{{ order.status_name || order.status }}</text></view>
       <view v-if="promotion" class="detail">
         {{ order.pay_time }} · 实付 ¥{{ order.pay_amount }}
         <text v-if="Number(order.promoter_credited) === 1"> · 已到账 ¥{{ order.promoter_credited_amount }}</text>
