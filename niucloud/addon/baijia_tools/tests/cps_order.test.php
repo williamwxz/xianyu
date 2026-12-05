@@ -1,7 +1,9 @@
 <?php
 // Standalone checks for order normalization and rebate rules; no framework required.
 require __DIR__ . '/../app/service/core/CpsOrderNormalizer.php';
+require __DIR__ . '/../app/service/core/ReferralCommission.php';
 use addon\baijia_tools\app\service\core\CpsOrderNormalizer as N;
+use addon\baijia_tools\app\service\core\ReferralCommission as R;
 function check($value, $message) { if (!$value) throw new RuntimeException($message); }
 
 check(N::parseSid('s100000m12') === [100000, 12, 0], 'member sid');
@@ -36,4 +38,13 @@ check(N::creditAction($inv, 1) === 'reverse', 'invalid after credit → reverse'
 check(N::creditAction($inv, 2) === 'none', 'reverse only once');
 check(N::creditAction(array_merge($m, ['status' => N::PAID]), 0) === 'none', 'paid but unsettled waits');
 check(N::creditAction($guest, 0) === 'none', 'guest never credited');
+
+// referral split: direct 5% kept; second level only with an approved rate
+check(R::split('10.00', true, true, 0.0, false) === [0.5, 0.0], 'second level off by default');
+check(R::split('10.00', false, true, 0.02, false) === [0.0, 0.0], 'no direct inviter, no second level');
+check(R::split('10.00', true, true, 0.02, false) === [0.5, 0.2], 'second level added on top of the 5%');
+check(R::split('10.00', true, true, 0.02, true) === [0.3, 0.2], 'second level carved out of the 5%');
+check(R::split('3.37', true, true, 0.02, true) === [0.10, 0.06], 'both levels round down to a cent');
+check(R::split('10.00', true, false, 0.02, true) === [0.5, 0.0], 'without a second inviter the direct keeps the full 5%');
+check(R::split('0.01', true, true, 0.02, true) === [0.0, 0.0] && R::amount('3.37') === 0.16, 'tiny commission pays nothing');
 echo "CPS order checks passed\n";

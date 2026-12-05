@@ -29,6 +29,9 @@ $base = rtrim((string)getenv('BAIJIA_E2E_BASE'), '/');
 $database = (string)config('database.connections.mysql.database');
 if ($base === '' || !str_ends_with($database, '_e2e')) throw new RuntimeException('Set BAIJIA_E2E_BASE and use a *_e2e database');
 
+// Second level stays off unless a section below turns it on in this process only.
+$app->env->set('DISTRIBUTION.LEVEL2_RATE', 0);
+$app->env->set('DISTRIBUTION.LEVEL2_FROM_DIRECT', 0);
 $passed = 0;
 function verify($condition, string $label): void
 {
@@ -263,5 +266,84 @@ verify((float)$member['commission'] === 1.0 && (float)$member['commission_cash_o
 $cash3 = (int)ok(api('POST', 'member/cash_out/apply', ['apply_money' => 1, 'account_type' => 'commission', 'transfer_type' => TransferDict::WECHAT], $a['token']), 'apply 1.00 again');
 verify(!upstream('e2e-6', $sidPlain, 4, '0', '2026-12-02 17:00:00') && commission($a['id']) === 0.0
     && (int)Db::name('baijia_cps_order')->where('order_sn', 'e2e-6')->value('promoter_credited') === 1, 'reversal of withdrawn commission is held for manual reconciliation');
+
+// ---- Two-level invites: A invites B, B invites C, C invites D ---------------------------------
+$a2 = register("e2el2a$tag");
+$b2 = register("e2el2b$tag", $a2['id']);
+$c2 = register("e2el2c$tag", $b2['id']);
+$d2 = register("e2el2d$tag", $c2['id']);
+$order = fn(string $sn) => Db::name('baijia_cps_order')->where('order_sn', $sn)->find();
+$sidC = "s100000m{$c2['id']}";
+$level2 = fn(int $member) => ledger($member, 'cps_promotion_l2');
+
+upstream('e2e-l2-old', $sidC, 1, '10.00', '2026-12-03 08:00:00');
+$row = $order('e2e-l2-old');
+verify((int)$row['promoter_id'] === $b2['id'] && (int)$row['promoter2_id'] === $a2['id'] && (float)$row['promoter2_rate'] === 0.0,
+    'C\'s order fixes B as direct and A as second-level inviter');
+$app->env->set('DISTRIBUTION.LEVEL2_RATE', '0.02');
+upstream('e2e-l2-old', $sidC, 3, '10.00', '2026-12-03 09:00:00');
+verify($level2($a2['id']) === [] && ledger($b2['id'], 'cps_promotion') == ['0.50'],
+    'an order attributed before the second-level rate never pays A later; B keeps 5%');
+
+// Rate applies to new orders only (provisional 2% for the check, on top of the 5%).
+upstream('e2e-l2-1', "s100000m{$c2['id']}d$shopA", 1, '10.00', '2026-12-03 10:00:00');
+$row = $order('e2e-l2-1');
+verify((int)$row['shop_id'] === $shopA && (int)$row['promoter_id'] === $b2['id'] && (int)$row['promoter2_id'] === $a2['id']
+    && (float)$row['promoter2_commission'] === 0.2, 'inviters are fixed independently of the shop entry (shop A)');
+verify(commission($a2['id']) === 0.0, 'no second-level credit before settlement');
+upstream('e2e-l2-1', $sidC, 3, '10.00', '2026-12-03 11:00:00');
+upstream('e2e-l2-1', $sidC, 3, '10.00', '2026-12-03 11:00:00');
+verify($level2($a2['id']) == ['0.20'] && ledger($b2['id'], 'cps_promotion') == ['0.50', '0.50'] && ledger($c2['id'], 'cps_rebate') == ['4.00', '4.00'],
+    'settlement pays A 0.20 and B 0.50 once despite a repeated notice');
+upstream('e2e-l2-1', $sidC, 4, '0', '2026-12-03 12:00:00');
+upstream('e2e-l2-1', $sidC, 4, '0', '2026-12-03 12:00:00');
+verify(ledger($a2['id'], 'cps_promotion_l2_refund') == ['-0.20'] && ledger($b2['id'], 'cps_promotion_refund') == ['-0.50'] && commission($a2['id']) === 0.0,
+    'invalidation reverses both levels once');
+upstream('e2e-l2-1', $sidC, 3, '10.00', '2026-12-03 13:00:00');
+verify($level2($a2['id']) == ['0.20'], 'a reversed order never pays the second level again');
+
+// Carved out of the 5%: B 0.30 + A 0.20; settings are snapshotted per order.
+$app->env->set('DISTRIBUTION.LEVEL2_FROM_DIRECT', 1);
+upstream('e2e-l2-2', $sidC, 1, '10.00', '2026-12-03 14:00:00');
+$app->env->set('DISTRIBUTION.LEVEL2_RATE', 0);
+$app->env->set('DISTRIBUTION.LEVEL2_FROM_DIRECT', 0);
+upstream('e2e-l2-2', $sidC, 3, '10.00', '2026-12-03 15:00:00');
+verify(array_slice(ledger($b2['id'], 'cps_promotion'), -1) == ['0.30'] && array_slice($level2($a2['id']), -1) == ['0.20'],
+    'carved-out mode pays B 0.30 and A 0.20, priced by the settings at attribution');
+
+// Only two levels: D's order rewards C and B, never A.
+$app->env->set('DISTRIBUTION.LEVEL2_RATE', '0.02');
+upstream('e2e-l2-3', "s100000m{$d2['id']}", 3, '10.00', '2026-12-03 16:00:00');
+$row = $order('e2e-l2-3');
+verify((int)$row['promoter_id'] === $c2['id'] && (int)$row['promoter2_id'] === $b2['id'] && count($level2($a2['id'])) === 2
+    && $level2($b2['id']) == ['0.20'], 'a third level up (A) earns nothing from D\'s order');
+
+// Loops, self-invites, no upline and other-site inviters never pay.
+Db::name('member')->where('member_id', $a2['id'])->update(['pid' => $b2['id']]);
+upstream('e2e-l2-loop', "s100000m{$a2['id']}", 3, '10.00', '2026-12-03 17:00:00');
+$row = $order('e2e-l2-loop');
+verify((int)$row['promoter_id'] === $b2['id'] && (int)$row['promoter2_id'] === 0, 'a loop (A↔B) never pays the buyer as second level');
+Db::name('member')->where('member_id', $a2['id'])->update(['pid' => $a2['id']]);
+upstream('e2e-l2-self', "s100000m{$a2['id']}", 3, '10.00', '2026-12-03 17:00:00');
+verify((int)$order('e2e-l2-self')['promoter_id'] === 0 && (int)$order('e2e-l2-self')['promoter2_id'] === 0, 'a self-invite earns nothing');
+Db::name('member')->where('member_id', $a2['id'])->update(['pid' => 0]);
+upstream('e2e-l2-top', "s100000m{$b2['id']}", 3, '10.00', '2026-12-03 17:00:00');
+verify((int)$order('e2e-l2-top')['promoter_id'] === $a2['id'] && (int)$order('e2e-l2-top')['promoter2_id'] === 0, 'no upline above A means no second level');
+Db::name('member')->where('member_id', $b2['id'])->update(['pid' => $c['id']]); // a member id of site 100001
+upstream('e2e-l2-site', $sidC, 3, '10.00', '2026-12-03 17:00:00');
+verify((int)$order('e2e-l2-site')['promoter2_id'] === 0, 'an inviter on another site is never a second level');
+upstream('e2e-l2-other', "s100001m{$c['id']}", 3, '10.00', '2026-12-03 17:00:00');
+verify((int)$order('e2e-l2-other')['promoter_id'] === 0 && (int)$order('e2e-l2-other')['promoter2_id'] === 0, 'another site earns no referral');
+Db::name('member')->where('member_id', $b2['id'])->update(['pid' => $a2['id']]);
+verify((int)$order('e2e-l2-1')['promoter2_id'] === $a2['id'], 'later pid edits never move inviters on existing orders');
+
+// 推广中心 shows each member's own level and amount; nothing appears while the rate was off.
+$aOrders = ok(api('GET', 'baijia_tools/distribution/orders', [], $a2['token']), 'A2 promotion orders');
+$levels = array_count_values(array_map(fn($r) => (int)$r['level'], $aOrders['list']));
+verify($aOrders['total'] === 3 && ($levels[2] ?? 0) === 2 && ($levels[1] ?? 0) === 1, 'A sees 2 second-level orders with a rate and 1 direct order (the pre-rule order hidden)');
+$l2 = array_values(array_filter($aOrders['list'], fn($r) => $r['title'] === 'E2E e2e-l2-2'))[0];
+verify($l2['promoter_credited_amount'] === '0.20' && !isset($l2['promoter2_commission']), 'A sees only its own second-level amount');
+$sum = ok(api('GET', 'baijia_tools/distribution/summary', [], $a2['token']), 'A2 summary');
+verify($sum['level2_credited'] === '0.20' && $sum['fans'] === 1, 'A\'s summary: one direct fan, 0.20 second level credited (the reversed order excluded)');
 
 echo "$passed checks passed\n";
