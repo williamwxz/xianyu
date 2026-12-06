@@ -4,6 +4,7 @@ namespace addon\baijia_tools\app\api\controller;
 use core\base\BaseApiController;
 use GuzzleHttp\Client;
 use think\facade\Cache;
+use think\facade\Db;
 use think\Response;
 
 /**
@@ -53,10 +54,39 @@ class Weather extends BaseApiController
         return self::$knownCities[$normalized] ?? self::DEFAULT_CITY;
     }
 
+    private function lookupCoords(string $city, Client $http): ?array
+    {
+        try {
+            $area = Db::name('sys_area')
+                ->where(function ($q) use ($city) {
+                    $q->where('shortname', $city)->whereOr('name', $city)->whereOr('name', $city . '市');
+                })
+                ->whereIn('level', [1, 2, 3])
+                ->where('latitude', '<>', '')
+                ->where('longitude', '<>', '')
+                ->order('level', 'asc')
+                ->field('latitude,longitude')
+                ->find();
+            if (is_array($area) && is_numeric($area['latitude'] ?? null) && is_numeric($area['longitude'] ?? null)) {
+                return [(float)$area['latitude'], (float)$area['longitude']];
+            }
+        } catch (\Throwable $e) {
+            // Fall through to remote geocoding if sys_area is unavailable.
+        }
+        $geo = json_decode((string)$http->get('https://geocoding-api.open-meteo.com/v1/search', [
+            'query' => ['name' => $city, 'count' => 1, 'language' => 'zh', 'countryCode' => 'CN', 'format' => 'json']
+        ])->getBody(), true);
+        $loc = $geo['results'][0] ?? null;
+        if ($loc && isset($loc['latitude'], $loc['longitude'])) {
+            return [(float)$loc['latitude'], (float)$loc['longitude']];
+        }
+        return null;
+    }
+
     public function current(): Response
     {
         $city = $this->resolveCity((string)$this->request->param('city', self::DEFAULT_CITY));
-        $cacheKey = 'baijia_weather_v2_' . md5($city);
+        $cacheKey = 'baijia_weather_v3_' . md5($city);
         $cached = Cache::get($cacheKey);
         if (is_array($cached)) {
             if (!empty($cached['ok'])) return success($cached['data']);
@@ -66,15 +96,13 @@ class Weather extends BaseApiController
         $result = null;
         try {
             $http = new Client(['timeout' => 3, 'connect_timeout' => 2]);
-            $geo = json_decode((string)$http->get('https://geocoding-api.open-meteo.com/v1/search', [
-                'query' => ['name' => $city, 'count' => 1, 'language' => 'zh', 'countryCode' => 'CN', 'format' => 'json']
-            ])->getBody(), true);
-            $loc = $geo['results'][0] ?? null;
-            if ($loc && isset($loc['latitude'], $loc['longitude'])) {
+            $coords = $this->lookupCoords($city, $http);
+            if ($coords !== null) {
+                [$lat, $lng] = $coords;
                 $w = json_decode((string)$http->get('https://api.open-meteo.com/v1/forecast', [
                     'query' => [
-                        'latitude' => $loc['latitude'],
-                        'longitude' => $loc['longitude'],
+                        'latitude' => $lat,
+                        'longitude' => $lng,
                         'current' => 'temperature_2m,weather_code',
                         'timezone' => 'Asia/Shanghai',
                     ]
