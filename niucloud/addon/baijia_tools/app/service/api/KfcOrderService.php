@@ -11,7 +11,7 @@ class KfcOrderService extends NativeOrderService
     protected const TABLE = 'baijia_kfc_order';
     protected const GATEWAY = KfcGateway::class;
     protected const TRADE = KfcFulfillment::TRADE;
-    protected const DESCRIPTION = '的确省肯德基到店自取';
+    protected const DESCRIPTION = '的确省在线点餐到店自取';
 
     public function checkout(array $args): array
     {

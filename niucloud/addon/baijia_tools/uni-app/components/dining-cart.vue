@@ -15,22 +15,11 @@
       <scroll-view scroll-y class="sheet">
         <view class="name">{{ draft.item.name }}</view>
 
-        <!-- Starbucks: cup/temperature SKU + optional customizations -->
+        <!-- Starbucks: cup/temperature SKU (omitting addExtra uses Starbucks defaults) -->
         <template v-if="brand === 'starbucks'">
           <picker v-if="draft.skus.length" :range="draft.skus" range-key="label" :value="draft.skuIdx" @change="draft.skuIdx = Number($event.detail.value)">
             <view class="choice">杯型 / 温度 · {{ draft.skus[draft.skuIdx]?.label || '默认' }} ›</view>
           </picker>
-          <view v-for="group in draft.extras" :key="group.code">
-            <view class="choice">{{ group.name }}{{ group.must ? '（必选）' : '（可选）' }}</view>
-            <view class="chips">
-              <text
-                v-for="opt in group.list"
-                :key="opt.code"
-                :class="['chip', draft.selectedExtras[group.code] === opt.code ? 'on' : '']"
-                @click="toggleExtra(group, opt.code)"
-              >{{ opt.name }}</text>
-            </view>
-          </view>
         </template>
 
         <!-- Nayuki: SKU specs + spuAttrs (type 2 / type 4) -->
@@ -170,14 +159,6 @@ function changeRound(rIdx, code, delta) {
   else round.selected[code] = next
 }
 
-function toggleExtra(group, code) {
-  if (draft.value.selectedExtras[group.code] === code && !group.must) {
-    delete draft.value.selectedExtras[group.code]
-  } else {
-    draft.value.selectedExtras[group.code] = code
-  }
-}
-
 async function choose(item) {
   if (!member.token) {
     return useLogin().setLoginBack({
@@ -218,28 +199,14 @@ async function choose(item) {
         skuId: String(v?.sku_id || ''),
         label: (v?.key || k) + (v?.salePrice || v?.price ? ` ¥${v.salePrice || v.price}` : '')
       })).filter(s => s.skuId)
-      const extras = (detail.customization_data?.customizations || [])
-        .filter(g => !g.hide && Array.isArray(g.extra_list) && g.extra_list.length)
-        .map(g => ({
-          code: String(g.code || ''),
-          name: g.name || g.code,
-          must: !!g.must,
-          list: g.extra_list.filter(e => !e.hide && e.code).map(e => ({ code: String(e.code), name: e.name || e.code, isDefault: !!e.is_default }))
-        }))
-        .filter(g => g.list.length && g.must)
-      const selectedExtras = {}
-      for (const g of extras) {
-        const def = g.list.find(e => e.isDefault) || g.list[0]
-        if (def) selectedExtras[g.code] = def.code
-      }
-      if (!skus.length && !extras.length) {
+      if (!skus.length) {
         const skuId = item.sku_id || ''
         if (!skuId) return toast('该饮品暂缺规格信息，请选择其他饮品')
         pushCart({ productId: item.id, skuId, num: 1 }, item.name)
         return
       }
       const defIdx = Math.max(0, skus.findIndex(s => s.skuId === item.sku_id))
-      draft.value = { item, skus, skuIdx: defIdx, extras, selectedExtras }
+      draft.value = { item, skus, skuIdx: defIdx }
       return
     }
 
@@ -331,19 +298,8 @@ function confirmDraft() {
     const skuId = sku?.skuId || d.item.sku_id || ''
     if (!skuId) return toast('请选择杯型规格')
     const goods = { productId: d.item.id, skuId, num: 1 }
-    const addExtra = []
     const labels = [d.item.name]
     if (sku?.label) labels.push(sku.label)
-    for (const g of d.extras) {
-      const code = d.selectedExtras[g.code]
-      if (g.must && !code) return toast('请选择' + g.name)
-      if (code) {
-        addExtra.push({ extra_sku: code, qty: '1' })
-        const opt = g.list.find(e => e.code === code)
-        if (opt) labels.push(opt.name)
-      }
-    }
-    if (addExtra.length) goods.addExtra = addExtra
     if (pushCart(goods, labels.join(' · '))) draft.value = null
     return
   }

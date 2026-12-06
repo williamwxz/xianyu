@@ -5,7 +5,7 @@ class KfcFulfillment extends NativeOrderFulfillment
 {
     public const TRADE = 'baijia_kfc';
     protected const TABLE = 'baijia_kfc_order';
-    protected const REFUND_REASON = '肯德基未完成出餐';
+    protected const REFUND_REASON = '在线点餐未完成出餐';
     protected const GATEWAY = KfcGateway::class;
     protected const CREATE_METHOD = 'orderpay';
     protected const PENDING_LIMIT = 7200;
