@@ -41,7 +41,7 @@ import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 const props = defineProps({ source:String, items:Array, city:String, store:String })
 const member = useMemberStore()
-const busy = ref(false), draft = ref(null), cart = ref([]), phone = ref('')
+const busy = ref(false), draft = ref(null), cart = ref([]), phone = ref(member.info?.mobile || '')
 const toast = title => uni.showToast({title,icon:'none'})
 const children = computed(() => (draft.value?.detail.groupItemList || []).filter(o=>!Number(o.disabledStatus)).map(o=>({...o,label:o.showNameCn || o.nameCn || o.menuCn || o.name || o.linkId})))
 const variant = computed(()=>children.value[draft.value?.child])

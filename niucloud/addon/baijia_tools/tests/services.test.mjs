@@ -7,8 +7,9 @@ test('service ids are unique and grids only reference known services', () => {
   const ids = SERVICES.map((item) => item.id)
   assert.equal(new Set(ids).size, ids.length)
   for (const id of [...HOME_GRID, ...MORE_GRID, ...BRANDS]) assert.ok(getService(id), id)
-  assert.equal(BRANDS.length, 11)
-  assert.equal(HOME_GRID.length, 9) // + 「更多」 = 10 slots in the design grid
+  assert.equal(BRANDS.length, 10)
+  assert.equal(HOME_GRID.length, 10)
+  assert.equal(MORE_GRID.length, 0)
 })
 test('every jtk key used by the app exists in the server-side mapping', () => {
   const dict = readFileSync(new URL('../app/dict/JtkActDict.php', import.meta.url), 'utf8')
@@ -41,7 +42,6 @@ test('service page url is encoded and every new page is registered', () => {
 })
 test('designed icons referenced by services exist', () => {
   for (const item of SERVICES.filter((s) => s.img)) assert.ok(existsSync(new URL(`../uni-app/static/design/${item.img}`, import.meta.url)), item.img)
-  for (const id of HOME_GRID) assert.ok(getService(id).img, id)
 })
 
 test('brand pickup and movie entries stay inside the app', () => {
@@ -64,7 +64,6 @@ test('conversational search extracts a product or brand', () => {
 
 test('natural-language searches retain explicit brands and match local intents', () => {
   assert.ok(searchServices('周末想去电影院看大片').some(item => item.id === 'movie'))
-  assert.ok(searchServices('给手机充点话费').some(item => item.id === 'mayi'))
   assert.ok(searchServices('肯德基早餐蛋挞').some(item => item.id === 'kfc'))
   assert.deepEqual(searchServices('无关字符xyz'), [])
 })

@@ -13,9 +13,9 @@
           <text class="nickname">{{ info ? (info.nickname || '的确省用户') : '点击登录' }}</text>
           <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
         </view>
-        <view class="task" @click="need('/app/pages/member/sign_in')">做任务 ›</view>
+        <view class="task" @click="go('/addon/baijia_tools/pages/mine/tasks')">任务中心 ›</view>
       </view>
-      <view v-if="progress" class="growth" @click="need('/app/pages/member/level')">
+      <view v-if="progress" class="growth" @click="go('/addon/baijia_tools/pages/mine/tasks')">
         <view class="track">
           <view class="track-fill" :style="{ width: `${progress.percent}%` }" />
           <view v-for="n in progress.nodes" :key="n.id" class="node" :class="{ reached: n.reached, current: n.current, first: n.left === 0, last: n.left === 100 }" :style="{ left: `${n.left}%` }">
@@ -146,10 +146,17 @@ const groups = [
   ] }
 ]
 
+const DEFAULT_LEVELS = [
+  { level_id: 1, level_name: '普通会员', growth: 0 },
+  { level_id: 2, level_name: '铜牌', growth: 500 },
+  { level_id: 3, level_name: '银牌', growth: 1500 },
+  { level_id: 4, level_name: '金牌', growth: 5000 }
+]
 const levels = ref([])
 const savedTotal = ref(0)
 let levelsLoad = null
-const progress = computed(() => info.value ? levelProgress(levels.value, info.value.growth, info.value.member_level) : null)
+const activeLevels = computed(() => (levels.value && levels.value.length) ? levels.value : DEFAULT_LEVELS)
+const progress = computed(() => levelProgress(activeLevels.value, info.value?.growth || 0, info.value?.member_level))
 const perks = computed(() => {
   const id = info.value && info.value.member_level
   return levelPerks(levels.value.find((l) => l.level_id == id)).slice(0, 4)

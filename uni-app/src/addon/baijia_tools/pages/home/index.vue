@@ -2,7 +2,16 @@
   <view class="home">
     <image class="hero" src="/addon/baijia_tools/static/design/hero.png" mode="widthFix" />
     <view class="header" :style="{ paddingTop: `${navTop}px` }">
-      <view class="title-row" :style="{ height: `${navHeight}px` }"><text class="app-name">的确省</text><text class="daily-copy">{{ guide }}</text></view>
+      <view class="title-row" :style="{ height: `${navHeight}px` }">
+        <view class="weather-box">
+          <text class="weather-ico">{{ weather.icon }}</text>
+          <view class="weather-meta">
+            <text v-if="weather.temp !== null" class="weather-temp">{{ weather.temp }}°</text>
+            <text class="weather-desc">{{ weather.text || '的确省' }}</text>
+          </view>
+        </view>
+        <text class="daily-copy">{{ guide }}</text>
+      </view>
       <view class="search-row">
         <picker mode="multiSelector" :range="[provinces, pickerNames]" :value="pickerValue" @cancel="resetPicker" @columnchange="changeColumn" @change="changeCity">
           <view class="city">
@@ -21,18 +30,9 @@
     <view class="body">
       <view class="grid card">
         <view v-for="item in grid" :key="item.id" class="grid-item" @click="openService(item.id)">
-          <image class="grid-icon" :src="`/addon/baijia_tools/static/design/${item.img}`" mode="aspectFit" />
+          <image v-if="item.img" class="grid-icon" :src="`/addon/baijia_tools/static/design/${item.img}`" mode="aspectFit" />
+          <view v-else class="brand-badge" :style="{ background: `linear-gradient(135deg, ${item.color}, ${item.colorTo})` }">{{ item.icon }}</view>
           <text class="grid-name">{{ item.name }}</text>
-        </view>
-        <view class="grid-item" @click="showMore = !showMore">
-          <image class="grid-icon" src="/addon/baijia_tools/static/design/grid/more.png" mode="aspectFit" />
-          <text class="grid-name">{{ showMore ? '收起' : '更多' }}</text>
-        </view>
-        <view v-if="showMore" class="more-grid">
-          <view v-for="item in more" :key="item.id" class="grid-item" @click="openService(item.id)">
-            <view class="more-icon">{{ item.icon }}</view>
-            <text class="grid-name">{{ item.name }}</text>
-          </view>
         </view>
       </view>
 
@@ -71,15 +71,15 @@ import { enterShop, parseInviteMid } from '../../lib/shop-entry.mjs'
 import useSystemStore from '@/stores/system'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
-import { HOME_GRID, MORE_GRID, getService } from '../../lib/services.mjs'
+import { HOME_GRID, getService } from '../../lib/services.mjs'
 import { dailyCopy } from '../../lib/daily-copy.mjs'
 import { openService } from '../../lib/launch.js'
+import request from '@/utils/request'
 
 const guide = ref(dailyCopy())
+const weather = ref({ temp: null, text: '', icon: '☀️' })
 onShow(() => { guide.value = dailyCopy() })
 const grid = HOME_GRID.map(getService)
-const more = MORE_GRID.map(getService)
-const showMore = ref(false)
 
 // Custom nav bar: line the title up with the WeChat capsule button.
 const sys = uni.getSystemInfoSync()
@@ -93,6 +93,16 @@ if (capsule && capsule.height) { navHeight = capsule.height + (capsule.top - nav
 const systemStore = useSystemStore()
 const savedCity = uni.getStorageSync('baijia_meituan_city')
 const city = ref(cityData.find(c => c.id === (savedCity || 'WKV2HMXUEK634WP64CUCUQGM64')) || cityData[0])
+function loadWeather(cityName) {
+  request.get('baijia_tools/weather', { city: cityName }, { showErrorMessage: false })
+    .then(({ data }) => {
+      if (data && (data.temp !== null || data.text)) {
+        weather.value = { temp: data.temp ?? null, text: data.text || '', icon: data.icon || '☀️' }
+      }
+    })
+    .catch(() => {})
+}
+watch(() => city.value?.name, (name) => { if (name) loadWeather(name) }, { immediate: true })
 const provinces = [...new Set(cityData.map(c => c.province))]
 const pickerValue = ref([0, 0])
 const pickerCities = computed(() => cityData.filter(c => c.province === provinces[pickerValue.value[0]]))
@@ -150,10 +160,14 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 .home { position: relative; min-height: 100vh; background: #fffaf0; color: #202120; font-size: 28rpx; padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
 .hero { position: absolute; top: 0; left: 0; width: 750rpx; }
 .header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding-left: 32rpx; padding-right: 32rpx; }
-.title-row { display: flex; align-items: center; }
+.title-row { display: flex; align-items: center; max-width: calc(100% - 190rpx); }
+.weather-box { display: flex; align-items: center; flex-shrink: 0; gap: 10rpx; }
+.weather-ico { font-size: 40rpx; line-height: 1; }
+.weather-meta { display: flex; flex-direction: column; line-height: 1.15; }
+.weather-temp { font-size: 26rpx; font-weight: 800; color: #202120; }
+.weather-desc { font-size: 20rpx; color: #666a5c; }
 .daily-copy { margin-left: 16rpx; font-size: 21rpx; color: #53584c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.title-row { max-width: calc(100% - 190rpx); }
-.app-name { flex-shrink: 0; font-size: 34rpx; font-weight: 800; }
+.brand-badge { width: 88rpx; height: 88rpx; margin: 6rpx 0; border-radius: 26rpx; color: #fff; font-size: 38rpx; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .08); }
 .search-row { display: flex; align-items: center; gap: 20rpx; margin-top: 12rpx; }
 .city { display: flex; align-items: center; }
 .city-icon { width: 32rpx; height: 32rpx; }
