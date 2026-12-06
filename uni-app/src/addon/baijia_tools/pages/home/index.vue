@@ -93,9 +93,13 @@ if (capsule && capsule.height) { navHeight = capsule.height + (capsule.top - nav
 const systemStore = useSystemStore()
 const savedCity = uni.getStorageSync('baijia_meituan_city')
 const city = ref(cityData.find(c => c.id === (savedCity || 'WKV2HMXUEK634WP64CUCUQGM64')) || cityData[0])
+let weatherVersion = 0
 function loadWeather(cityName) {
+  const v = ++weatherVersion
+  weather.value = { temp: null, text: '', icon: '☀️' }
   request.get('baijia_tools/weather', { city: cityName }, { showErrorMessage: false })
     .then(({ data }) => {
+      if (v !== weatherVersion) return
       if (data && (data.temp !== null || data.text)) {
         weather.value = { temp: data.temp ?? null, text: data.text || '', icon: data.icon || '☀️' }
       }

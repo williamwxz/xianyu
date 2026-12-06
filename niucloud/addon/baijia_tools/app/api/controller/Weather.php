@@ -7,10 +7,13 @@ use think\facade\Cache;
 use think\Response;
 
 /**
- * Lightweight city weather lookup for Home header (cached 30 min per city).
+ * Lightweight city weather lookup for Home header.
+ * Only whitelisted cities from meituan-cities.json are accepted; both hits (30 min)
+ * and failures (5 min) are cached with non-null markers to prevent repeated blocking calls.
  */
 class Weather extends BaseApiController
 {
+    private const DEFAULT_CITY = '上海';
     private const CODES = [
         0 => ['晴天', '☀️'],
         1 => ['晴间多云', '🌤️'],
@@ -33,19 +36,41 @@ class Weather extends BaseApiController
         95 => ['雷阵雨', '⛈️'],
     ];
 
+    private static ?array $knownCities = null;
+
+    private function resolveCity(string $raw): string
+    {
+        if (self::$knownCities === null) {
+            $rows = json_decode((string)@file_get_contents(dirname(__DIR__, 3) . '/uni-app/lib/meituan-cities.json'), true);
+            $map = [];
+            foreach (is_array($rows) ? $rows : [] as $row) {
+                $name = preg_replace('/市$/u', '', trim((string)($row['name'] ?? '')));
+                if ($name !== '') $map[$name] = $name;
+            }
+            self::$knownCities = $map;
+        }
+        $normalized = preg_replace('/市$/u', '', trim($raw));
+        return self::$knownCities[$normalized] ?? self::DEFAULT_CITY;
+    }
+
     public function current(): Response
     {
-        $city = trim((string)$this->request->param('city', '上海'));
-        $city = preg_replace('/市$/u', '', $city) ?: '上海';
-        $cacheKey = 'baijia_weather_v1_' . md5($city);
-        $data = Cache::remember($cacheKey, function () use ($city) {
-            try {
-                $http = new Client(['timeout' => 5, 'connect_timeout' => 3]);
-                $geo = json_decode((string)$http->get('https://geocoding-api.open-meteo.com/v1/search', [
-                    'query' => ['name' => $city, 'count' => 1, 'language' => 'zh', 'format' => 'json']
-                ])->getBody(), true);
-                $loc = $geo['results'][0] ?? null;
-                if (!$loc) return null;
+        $city = $this->resolveCity((string)$this->request->param('city', self::DEFAULT_CITY));
+        $cacheKey = 'baijia_weather_v2_' . md5($city);
+        $cached = Cache::get($cacheKey);
+        if (is_array($cached)) {
+            if (!empty($cached['ok'])) return success($cached['data']);
+            return success(['city' => $city, 'temp' => null, 'text' => '', 'icon' => '☀️']);
+        }
+
+        $result = null;
+        try {
+            $http = new Client(['timeout' => 3, 'connect_timeout' => 2]);
+            $geo = json_decode((string)$http->get('https://geocoding-api.open-meteo.com/v1/search', [
+                'query' => ['name' => $city, 'count' => 1, 'language' => 'zh', 'countryCode' => 'CN', 'format' => 'json']
+            ])->getBody(), true);
+            $loc = $geo['results'][0] ?? null;
+            if ($loc && isset($loc['latitude'], $loc['longitude'])) {
                 $w = json_decode((string)$http->get('https://api.open-meteo.com/v1/forecast', [
                     'query' => [
                         'latitude' => $loc['latitude'],
@@ -55,20 +80,27 @@ class Weather extends BaseApiController
                     ]
                 ])->getBody(), true);
                 $cur = $w['current'] ?? null;
-                if (!$cur || !isset($cur['temperature_2m'])) return null;
-                $code = (int)($cur['weather_code'] ?? 0);
-                [$text, $icon] = self::CODES[$code] ?? ['多云', '⛅'];
-                return [
-                    'city' => $city,
-                    'temp' => (int)round((float)$cur['temperature_2m']),
-                    'text' => $text,
-                    'icon' => $icon,
-                ];
-            } catch (\Throwable $e) {
-                return null;
+                if ($cur && isset($cur['temperature_2m'])) {
+                    $code = (int)($cur['weather_code'] ?? 0);
+                    [$text, $icon] = self::CODES[$code] ?? ['多云', '⛅'];
+                    $result = [
+                        'city' => $city,
+                        'temp' => (int)round((float)$cur['temperature_2m']),
+                        'text' => $text,
+                        'icon' => $icon,
+                    ];
+                }
             }
-        }, 1800);
+        } catch (\Throwable $e) {
+            $result = null;
+        }
 
-        return success($data ?: ['city' => $city, 'temp' => null, 'text' => '', 'icon' => '☀️']);
+        if ($result !== null) {
+            Cache::set($cacheKey, ['ok' => true, 'data' => $result], 1800);
+            return success($result);
+        }
+
+        Cache::set($cacheKey, ['ok' => false], 300);
+        return success(['city' => $city, 'temp' => null, 'text' => '', 'icon' => '☀️']);
     }
 }

@@ -22,29 +22,21 @@
           <view class="f-tab">{{ city.name }} ▾</view>
         </picker>
         <view class="f-tab active">{{ filmName || '全城影院' }}</view>
-        <view class="f-tab">限量特惠</view>
       </view>
 
-      <!-- 热门电影 3 张快捷卡片 -->
-      <scroll-view v-if="!film" scroll-x class="quick-scroll">
-        <view class="quick-cards">
-          <view class="q-card q-hot" :class="{ active: mode === 'hot' }" @click="mode = 'hot'">
-            <text class="q-title">正在热映</text>
-            <text class="q-sub">热门影片</text>
-            <text class="q-badge">HOT</text>
-          </view>
-          <view class="q-card q-soon" :class="{ active: mode === 'soon' }" @click="mode = 'soon'">
-            <text class="q-title">即将上映</text>
-            <text class="q-sub">新片预告</text>
-            <text class="q-badge">SOON</text>
-          </view>
-          <view class="q-card q-near" @click="pickFirstFilm">
-            <text class="q-title">附近影院</text>
-            <text class="q-sub">查看场次</text>
-            <text class="q-badge">GO</text>
-          </view>
+      <!-- 热门电影快捷卡片 -->
+      <view v-if="!film" class="quick-cards">
+        <view class="q-card q-hot active">
+          <text class="q-title">正在热映</text>
+          <text class="q-sub">{{ list.length ? `共 ${list.length} 部热映` : '热门影片' }}</text>
+          <text class="q-badge">HOT</text>
         </view>
-      </scroll-view>
+        <view class="q-card q-near" @click="pickFirstFilm">
+          <text class="q-title">热映排片</text>
+          <text class="q-sub">直接看首部影院</text>
+          <text class="q-badge">GO</text>
+        </view>
+      </view>
 
       <!-- 场次面包屑 -->
       <view v-if="cinema" class="crumb-bar">
@@ -108,7 +100,7 @@
       <view v-if="loading" class="hint">正在加载…</view>
       <button v-else-if="error" class="retry-btn" @click="load">加载失败，点击重试</button>
       <view v-else-if="!visible.length" class="hint">{{ cinema ? '暂无放映场次' : film ? '暂无可选影院' : '暂无匹配影片' }}</view>
-      <button v-if="more && !loading && !error" class="retry-btn" @click="load">加载更多影院</button>
+      <button v-if="more && !loading && !error" class="retry-btn" @click="load">{{ cinema ? '加载更多场次' : film ? '加载更多影院' : '加载更多影片' }}</button>
     </view>
 
     <!-- 底部黑色胶囊栏（特惠电影页） -->
@@ -142,7 +134,6 @@ const cinema = ref('')
 const filmName = ref('')
 const cinemaName = ref('')
 const keyword = ref('')
-const mode = ref('hot')
 const list = ref([])
 const loading = ref(false)
 const more = ref(false)
@@ -186,6 +177,7 @@ function changeCity({ detail }) {
 
 function pickFirstFilm() {
   if (list.value.length) next(list.value[0])
+  else uni.showToast({ title: '影片加载中，请稍候', icon: 'none' })
 }
 
 function next(row) {
@@ -241,12 +233,10 @@ onLoad(query => {
 .filter-row { display: flex; align-items: center; justify-content: space-around; padding: 12rpx 24rpx 18rpx; font-size: 26rpx; color: #6e706b; }
 .f-tab.active { color: #202120; font-weight: 700; }
 
-.quick-scroll { width: 100%; white-space: nowrap; }
-.quick-cards { display: inline-flex; gap: 18rpx; padding: 8rpx 28rpx 16rpx; }
-.q-card { width: 230rpx; border-radius: 24rpx; padding: 22rpx 24rpx; box-sizing: border-box; position: relative; border: 3rpx solid transparent; }
+.quick-cards { display: flex; gap: 18rpx; padding: 8rpx 28rpx 16rpx; }
+.q-card { flex: 1; border-radius: 24rpx; padding: 22rpx 24rpx; box-sizing: border-box; position: relative; border: 3rpx solid transparent; }
 .q-card.active { border-color: #202120; }
 .q-hot { background: linear-gradient(135deg, #fff1eb 0%, #ffe6dc 100%); }
-.q-soon { background: linear-gradient(135deg, #f0fbd1 0%, #e4f8b0 100%); }
 .q-near { background: linear-gradient(135deg, #e7f6ff 0%, #d8f0ff 100%); }
 .q-title { display: block; font-size: 30rpx; font-weight: 800; }
 .q-sub { display: block; font-size: 22rpx; color: #6e706b; margin-top: 6rpx; }

@@ -141,22 +141,21 @@ const groups = [
     { name: '店铺收益', icon: 'shop-income', url: PARTNER + '?tab=income' },
     { name: '帮助中心', icon: 'help', page: PROMO_FAQ },
     { name: '邀请好友', icon: 'invite', url: PROMO_INVITE },
-    { name: '发圈素材', icon: 'material', service: 'partner' },
+    { name: '发圈素材', icon: 'material', url: PROMO_INVITE },
     { name: '店铺海报', icon: 'poster', url: PARTNER + '?tab=poster' }
   ] }
 ]
 
-const DEFAULT_LEVELS = [
-  { level_id: 1, level_name: '普通会员', growth: 0 },
-  { level_id: 2, level_name: '铜牌', growth: 500 },
-  { level_id: 3, level_name: '银牌', growth: 1500 },
-  { level_id: 4, level_name: '金牌', growth: 5000 }
-]
+const DEFAULT_LEVELS = RABBIT_TIERS.slice(0, 4).map((t) => ({
+  level_id: t.id,
+  level_name: t.title,
+  growth: t.minGrowth
+}))
 const levels = ref([])
 const savedTotal = ref(0)
 let levelsLoad = null
 const activeLevels = computed(() => (levels.value && levels.value.length) ? levels.value : DEFAULT_LEVELS)
-const progress = computed(() => levelProgress(activeLevels.value, info.value?.growth || 0, info.value?.member_level))
+const progress = computed(() => info.value ? levelProgress(activeLevels.value, info.value.growth, info.value.member_level) : null)
 const perks = computed(() => {
   const id = info.value && info.value.member_level
   return levelPerks(levels.value.find((l) => l.level_id == id)).slice(0, 4)

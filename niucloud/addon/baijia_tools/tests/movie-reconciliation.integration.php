@@ -265,4 +265,12 @@ verify($service($site,7)->detail($priceSn)['id']===$priceSn,'owner can open the 
 verify($hidden($service($site,8)) && $service($site,8)->memberOrders(1)['list']===[],'another member cannot see the order');
 verify($hidden($service($site+1,7)),'same member id on another site cannot see the order');
 
+// Wildcard '*' approves all non-empty order SNs; empty value denies all.
+$app->env->set('HAOJINGKE.KFC_APPROVED_ORDER', '');
+verify(!\addon\baijia_tools\app\service\core\KfcGateway::approved('KFany123'), 'empty approval denies');
+$app->env->set('HAOJINGKE.KFC_APPROVED_ORDER', '*');
+verify(\addon\baijia_tools\app\service\core\KfcGateway::approved('KFany123'), 'wildcard approves any non-empty sn');
+verify(!\addon\baijia_tools\app\service\core\KfcGateway::approved(''), 'wildcard still denies empty sn');
+$app->env->set('HAOJINGKE.KFC_APPROVED_ORDER', '');
+
 echo "PASS all reconciliation fixtures\n";
