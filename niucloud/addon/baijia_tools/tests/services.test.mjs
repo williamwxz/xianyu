@@ -42,6 +42,7 @@ test('service page url is encoded and every new page is registered', () => {
 })
 test('designed icons referenced by services exist', () => {
   for (const item of SERVICES.filter((s) => s.img)) assert.ok(existsSync(new URL(`../uni-app/static/design/${item.img}`, import.meta.url)), item.img)
+  for (const id of HOME_GRID) assert.ok(getService(id).img, id)
 })
 
 test('brand pickup and movie entries stay inside the app', () => {
