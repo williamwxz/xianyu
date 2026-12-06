@@ -25,6 +25,27 @@ class NativeCatalog extends BaseApiController
         return success(KfcSupply::catalog($source)->kfcItem($args['store'],$args['item']));
     }
 
+    public function dining(): Response
+    {
+        $args = $this->request->params([['brand', ''], ['city', ''], ['store', ''], ['source', '']]);
+        $brand = (string)$args['brand'];
+        if ($brand === 'kfc') return $this->kfc();
+        $site = $this->request->siteId();
+        if ($args['store'] === '' && KfcSupply::active($site) === KfcSupply::PAUSED)
+            return success(['stores' => [], 'paused' => true]);
+        $source = KfcSupply::forNewOrder($site, (string)$args['source']);
+        return success((new NativeCatalogService())->dining($brand, (string)$args['city'], (string)$args['store']) + ['source' => $source]);
+    }
+
+    public function diningItem(): Response
+    {
+        $args = $this->request->params([['brand', ''], ['store', ''], ['item', ''], ['source', '']]);
+        $brand = (string)$args['brand'];
+        if ($brand === 'kfc') return $this->kfcItem();
+        KfcSupply::forNewOrder($this->request->siteId(), (string)$args['source']);
+        return success((new NativeCatalogService())->diningItem($brand, (string)$args['store'], (string)$args['item']));
+    }
+
     public function movies(): Response
     {
         $args = $this->request->params([['city', ''], ['film', ''], ['cinema', ''], ['page', 1]]);

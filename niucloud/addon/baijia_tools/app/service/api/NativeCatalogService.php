@@ -22,10 +22,13 @@ class NativeCatalogService extends BaseApiService
         } catch (\Throwable $e) {
             throw new ApiException('供应商暂时无法连接，请重试');
         }
-        // Simple KFC products have no options endpoint data; ordercheck still validates the item and price.
-        if ($method === 'diancan/kfcgoodsdetail' && (string)($body['status_code'] ?? '') === '999999'
+        // Simple items without options may return 999999 "单品无详情"; ordercheck still validates item and price.
+        if (in_array($method, ['diancan/kfcgoodsdetail', 'diancan/bskgoodsdetail', 'diancan/mdlgoodsdetail'], true)
+            && (string)($body['status_code'] ?? '') === '999999'
             && trim((string)($body['message'] ?? '')) === '单品无详情') {
-            return ['linkId'=>$params['linkId'],'menuFlag'=>'1','condimentRoundList'=>[]];
+            return $method === 'diancan/kfcgoodsdetail'
+                ? ['linkId'=>$params['linkId'],'menuFlag'=>'1','condimentRoundList'=>[]]
+                : [];
         }
         if ((string)($body['status_code'] ?? '') !== '200') throw new ApiException('供应商暂未提供该数据，请稍后重试');
         if (($body['data'] ?? null) === '' || ($body['data'] ?? null) === null) return [];
@@ -105,6 +108,210 @@ class NativeCatalogService extends BaseApiService
             if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D',$id)) throw new ApiException('门店或餐品编号有误');
         }
         return $this->read('diancan/kfcgoodsdetail',['storeCode'=>$store,'linkId'=>$item]);
+    }
+
+    private function diningStoreRow(string $brand, array $row): ?array
+    {
+        if ($brand === 'mcdonalds') {
+            $id = (string)($row['storeCode'] ?? '');
+            $name = (string)($row['name'] ?? '');
+            $address = (string)($row['address'] ?? '');
+            $open = in_array($row['officialStatus'] ?? false, [true, 1, '1'], true);
+        } elseif ($brand === 'starbucks') {
+            $id = (string)($row['storeId'] ?? '');
+            $name = (string)($row['name'] ?? '');
+            $address = (string)($row['address'] ?? '');
+            $open = in_array($row['openStatus'] ?? false, [true, 1, '1'], true);
+        } elseif ($brand === 'nayuki') {
+            $id = (string)($row['storeId'] ?? '');
+            $name = (string)($row['storeName'] ?? '');
+            $address = (string)($row['storeAddress'] ?? '');
+            $open = in_array($row['officialStatus'] ?? false, [true, 1, '1'], true);
+        } else {
+            $id = (string)($row['storeCode'] ?? '');
+            $name = (string)($row['storeName'] ?? '');
+            $address = (string)($row['storeAddress'] ?? '');
+            $open = in_array($row['openStatus'] ?? $row['officialStatus'] ?? false, [true, 1, '1'], true);
+        }
+        if ($id === '' || $name === '') return null;
+        return ['id' => $id, 'name' => $name, 'address' => $address, 'open' => $open];
+    }
+
+    private function diningStores(string $brand, KfcCity $directory, string $city, int $id): array
+    {
+        $key = 'baijia_dining_stores_v1_' . $this->site_id . '_' . $brand . '_' . $id . '_' . $city;
+        return Cache::remember($key, function () use ($brand, $directory, $city, $id) {
+            $calls = [
+                'mcdonalds' => ['diancan/mdlstorenear', ['cityId' => $id, 'keywords' => '']],
+                'starbucks' => ['diancan/xbkstore', ['cityId' => $id, 'keywords' => '']],
+                'nayuki' => ['diancan/nxstore', ['cityId' => $id, 'keywords' => '', 'receiverLat' => '', 'receiverLng' => '']],
+                'pizzahut' => ['diancan/bskstore', ['cityId' => $id, 'keywords' => '', 'receiverLat' => '', 'receiverLng' => '']],
+            ];
+            [$method, $params] = $calls[$brand];
+            $rows = $this->read($method, $params);
+            $stores = [];
+            foreach ($rows as $row) {
+                if (!is_array($row)) continue;
+                $check = [
+                    'cityId' => $row['cityId'] ?? null,
+                    'city' => $row['city'] ?? $row['cityName'] ?? '',
+                    'address' => $row['address'] ?? $row['storeAddress'] ?? '',
+                ];
+                if (!$directory->matches($check, $city, $id)) continue;
+                $store = $this->diningStoreRow($brand, $row);
+                if ($store) $stores[] = $store;
+            }
+            usort($stores, static fn($a, $b) => $b['open'] <=> $a['open']);
+            return $stores;
+        }, 60);
+    }
+
+    public function dining(string $brand, string $city, string $store): array
+    {
+        if ($brand === 'kfc') return $this->kfc($city, $store);
+        if (!in_array($brand, ['mcdonalds', 'starbucks', 'nayuki', 'pizzahut'], true)) {
+            throw new ApiException('暂不支持该品牌在线点餐');
+        }
+        $directory = new KfcCity();
+        $city = $directory->name($city);
+        $id = $city === '' ? null : $this->cityId($city, false);
+        $stores = $id ? $this->diningStores($brand, $directory, $city, $id) : [];
+        if ($store === '') return ['stores' => $stores];
+        if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $store)) throw new ApiException('门店编号有误');
+        if ($city !== '' && !in_array($store, array_column($stores, 'id'), true)) {
+            throw new ApiException('该门店不在当前城市，请重新选择门店');
+        }
+
+        $items = [];
+        if ($brand === 'mcdonalds') {
+            $row = $this->read('diancan/mdlgoods', ['storeCode' => $store, 'receiverLat' => '', 'receiverLng' => '']);
+            $info = $this->diningStoreRow($brand, $row);
+            if (!$info || $info['id'] !== $store) throw new ApiException('该门店菜单暂不可用');
+            $groups = $row['menu'] ?? [];
+            while ($groups) {
+                $group = array_shift($groups);
+                if (!is_array($group)) continue;
+                foreach ($group['categories'] ?? [] as $child) $groups[] = $child;
+                foreach ($group['productList'] ?? [] as $item) {
+                    if (!is_array($item)) continue;
+                    $pid = (string)($item['productCode'] ?? '');
+                    $pi = is_array($item['priceInfo'] ?? null) ? $item['priceInfo'] : [];
+                    $price = $pi['amount'] ?? $pi['eatInPrice'] ?? $pi['separatePrice'] ?? null;
+                    if ($pid === '' || empty($item['productName']) || !is_numeric($price) || (float)$price <= 0) continue;
+                    $sale = $item['saleStatus'] ?? 1;
+                    $items[$pid] = [
+                        'id' => $pid,
+                        'name' => (string)$item['productName'],
+                        'spec' => (string)($group['categoryName'] ?? ''),
+                        'price_fen' => (int)round((float)$price * 100),
+                        'stock' => null,
+                        'available' => !in_array($sale, [0, '0', false], true),
+                        'has_options' => !empty($item['isChoices']) || !empty($item['supportChoice']) || !empty($item['mulSpec']) || !empty($item['groupList']),
+                        'image' => str_starts_with((string)($item['productImage'] ?? ''), 'http') ? (string)$item['productImage'] : '',
+                    ];
+                }
+            }
+        } elseif ($brand === 'starbucks') {
+            $row = $this->read('diancan/xbkgoods', ['storeId' => $store]);
+            $info = $this->diningStoreRow($brand, $row);
+            if (!$info || $info['id'] !== $store) throw new ApiException('该门店菜单暂不可用');
+            $groups = $row['categories'] ?? [];
+            while ($groups) {
+                $group = array_shift($groups);
+                if (!is_array($group)) continue;
+                foreach ($group['sub_categories'] ?? [] as $child) $groups[] = $child;
+                foreach ($group['products'] ?? [] as $item) {
+                    if (!is_array($item)) continue;
+                    $pid = (string)($item['id'] ?? '');
+                    $price = $item['salePrice'] ?? $item['price'] ?? null;
+                    if ($pid === '' || empty($item['name']) || !is_numeric($price) || (float)$price <= 0) continue;
+                    $ps = is_array($item['product_status'] ?? null) ? $item['product_status'] : [];
+                    $sku = (string)($item['default_sku_id'] ?? $item['sku'] ?? '');
+                    $items[$pid] = [
+                        'id' => $pid,
+                        'name' => (string)$item['name'],
+                        'spec' => (string)($group['name'] ?? ''),
+                        'price_fen' => (int)round((float)$price * 100),
+                        'stock' => null,
+                        'available' => empty($ps['out_of_shelf']) && empty($ps['unavailable']),
+                        'sku_id' => $sku,
+                        'has_options' => !empty($item['has_customization']) || !empty($item['is_combo']) || $sku === '',
+                        'image' => str_starts_with((string)($item['default_image'] ?? ''), 'http') ? (string)$item['default_image'] : '',
+                    ];
+                }
+            }
+        } elseif ($brand === 'nayuki') {
+            $row = $this->read('diancan/nxgoods', ['storeId' => $store, 'receiverLat' => '', 'receiverLng' => '', 'delivery' => 'false']);
+            $info = $this->diningStoreRow($brand, $row);
+            if (!$info || $info['id'] !== $store) throw new ApiException('该门店菜单暂不可用');
+            foreach ($row['menu'] ?? [] as $group) {
+                if (!is_array($group)) continue;
+                foreach ($group['itemList'] ?? [] as $item) {
+                    if (!is_array($item)) continue;
+                    $pid = (string)($item['itemId'] ?? '');
+                    $price = $item['discountPrice'] ?? $item['amount'] ?? null;
+                    if ($pid === '' || empty($item['itemName']) || !is_numeric($price) || (float)$price <= 0) continue;
+                    $sku = (string)($item['skuCode'] ?? '');
+                    $img = (string)($item['itemImage'] ?? $item['itemCoverImg'] ?? '');
+                    $items[$pid] = [
+                        'id' => $pid,
+                        'name' => (string)$item['itemName'],
+                        'spec' => (string)($group['name'] ?? ''),
+                        'price_fen' => (int)round((float)$price * 100),
+                        'stock' => null,
+                        'available' => !in_array($item['itemStatus'] ?? 1, [0, '0', false], true),
+                        'sku_code' => $sku,
+                        'has_options' => !empty($item['multiSpecification']) || !empty($item['newMultiSpecification']) || $sku === '',
+                        'image' => str_starts_with($img, 'http') ? $img : '',
+                    ];
+                }
+            }
+        } else {
+            $row = $this->read('diancan/bskgoods', ['storeCode' => $store, 'orderCode' => '', 'orderType' => 1, 'receiverLat' => '', 'receiverLng' => '']);
+            $info = $this->diningStoreRow($brand, $row);
+            if (!$info || $info['id'] !== $store) throw new ApiException('该门店菜单暂不可用');
+            $groups = $row['menu'] ?? [];
+            while ($groups) {
+                $group = array_shift($groups);
+                if (!is_array($group)) continue;
+                foreach ($group['childClassList'] ?? [] as $child) $groups[] = $child;
+                foreach ($group['menuList'] ?? [] as $item) {
+                    if (!is_array($item)) continue;
+                    $pid = (string)($item['linkId'] ?? '');
+                    $price = $item['price'] ?? $item['amount'] ?? null;
+                    $name = (string)($item['nameCn'] ?? $item['showNameCn'] ?? '');
+                    if ($pid === '' || $name === '' || !is_numeric($price) || (float)$price <= 0) continue;
+                    $items[$pid] = [
+                        'id' => $pid,
+                        'name' => $name,
+                        'spec' => (string)($group['topName'] ?? $group['nameCn'] ?? ''),
+                        'price_fen' => (int)round((float)$price * 100),
+                        'stock' => null,
+                        'available' => empty($item['disabledStatus']),
+                        'has_options' => empty($item['singleFlag']) || (string)($item['menuFlag'] ?? '') === '2',
+                        'image' => str_starts_with((string)($item['imageUrl'] ?? ''), 'http') ? (string)$item['imageUrl'] : '',
+                    ];
+                }
+            }
+        }
+        return ['brand' => $brand, 'store' => $info, 'items' => array_values($items)];
+    }
+
+    public function diningItem(string $brand, string $store, string $item): array
+    {
+        if ($brand === 'kfc') return $this->kfcItem($store, $item);
+        foreach ([$store, $item] as $id) {
+            if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $id)) throw new ApiException('门店或餐品编号有误');
+        }
+        $calls = [
+            'mcdonalds' => ['diancan/mdlgoodsdetail', ['storeCode' => $store, 'productId' => $item]],
+            'starbucks' => ['diancan/xbkgoodsdetail', ['storeId' => $store, 'productId' => $item]],
+            'nayuki' => ['diancan/nxgoodsdetail', ['storeId' => $store, 'itemId' => $item]],
+            'pizzahut' => ['diancan/bskgoodsdetail', ['storeCode' => $store, 'parLinkId' => $item, 'orderType' => 1]],
+        ];
+        if (!isset($calls[$brand])) throw new ApiException('暂不支持该品牌在线点餐');
+        [$method, $params] = $calls[$brand];
+        return $this->read($method, $params);
     }
 
     public function movies(string $city, string $film, string $cinema, int $page): array

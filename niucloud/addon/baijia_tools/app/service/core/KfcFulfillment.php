@@ -20,7 +20,10 @@ class KfcFulfillment extends NativeOrderFulfillment
     protected function priceStillValid(NativeTradeGateway $gateway, array $row, array $params): bool
     {
         $goods = json_decode($params['goods'],true,512,JSON_THROW_ON_ERROR);
-        $quote = $gateway->quote($params['storeId'],$goods);
+        $pf = (string)($params['pf'] ?? 'kfc');
+        $quote = $gateway instanceof KfcGateway && $pf !== 'kfc'
+            ? $gateway->quoteBrand($pf, $params['storeId'], $goods)
+            : $gateway->quote($params['storeId'], $goods);
         return $quote['fen'] === (int)$row['amount_fen'];
     }
 

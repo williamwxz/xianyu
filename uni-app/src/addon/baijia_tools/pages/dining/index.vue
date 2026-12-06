@@ -25,7 +25,7 @@
         <text>门店加载失败</text>
         <button class="retry" @click="load">重新加载</button>
       </view>
-      <view v-else-if="paused" class="white-card feedback">肯德基暂时停止接单</view>
+      <view v-else-if="paused" class="white-card feedback">{{ brand.name }}暂时停止接单</view>
       <view v-else-if="!filtered.length" class="white-card feedback">
         {{ keyword.trim() ? '没有匹配的门店' : '当前城市暂无可点餐门店' }}
       </view>
@@ -62,6 +62,7 @@ const stores = ref([])
 const loading = ref(true)
 const error = ref(false)
 const filtered = computed(() => stores.value.filter(s => (s.name + s.address).includes(keyword.value.trim())))
+const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 let version = 0
 async function load() {
   const current = ++version
@@ -70,12 +71,16 @@ async function load() {
   limit.value = 30
   stores.value = []
   try {
-    const kfc = brand.value.id === 'kfc'
+    const id = brand.value.id
+    const isNative = NATIVE_BRANDS.has(id)
     const city = cities[cityIndex.value]
-    const res = await request.get(kfc ? 'baijia_tools/native/kfc' : 'baijia_tools/dining/catalog',
-      { brand: brand.value.id, city: kfc ? city.name : city.id }, { showErrorMessage: false })
+    const endpoint = id === 'kfc'
+      ? 'baijia_tools/native/kfc'
+      : (isNative ? 'baijia_tools/native/dining' : 'baijia_tools/dining/catalog')
+    const res = await request.get(endpoint,
+      { brand: id, city: isNative ? city.name : city.id }, { showErrorMessage: false })
     if (version === current) {
-      stores.value = res.data.stores
+      stores.value = res.data.stores || []
       source.value = res.data.source || ''
       paused.value = res.data.paused === true
     }

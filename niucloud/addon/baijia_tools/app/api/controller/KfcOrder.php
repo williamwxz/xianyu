@@ -10,7 +10,7 @@ class KfcOrder extends BaseApiController
     public function checkout(): Response
     {
         return success((new KfcOrderService())->checkout($this->request->params([
-            ['source',''],['city',''],['store',''],['phone',''],['goods',[]],['request_key','']
+            ['brand','kfc'],['source',''],['city',''],['store',''],['phone',''],['goods',[]],['request_key','']
         ])));
     }
 
