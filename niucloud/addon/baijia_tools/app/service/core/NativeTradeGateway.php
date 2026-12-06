@@ -46,7 +46,9 @@ abstract class NativeTradeGateway
 
     public static function approved(string $sn): bool
     {
-        return $sn !== '' && hash_equals((string)env(static::APPROVAL, ''), $sn);
+        $rule = trim((string)env(static::APPROVAL, ''));
+        if ($sn === '' || $rule === '') return false;
+        return $rule === '*' || hash_equals($rule, $sn);
     }
 
 }

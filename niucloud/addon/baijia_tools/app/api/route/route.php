@@ -15,6 +15,7 @@ Route::group('baijia_tools', function () {
     Route::get('meituan/link', 'addon\baijia_tools\app\api\controller\Meituan@link');
     Route::get('jtk/acts', 'addon\baijia_tools\app\api\controller\Jtk@acts');
     Route::get('jtk/link', 'addon\baijia_tools\app\api\controller\Jtk@link');
+    Route::get('weather', 'addon\baijia_tools\app\api\controller\Weather@current');
 })->middleware(ApiChannel::class)
     ->middleware(ApiCheckToken::class, false)
     ->middleware(ApiLog::class);

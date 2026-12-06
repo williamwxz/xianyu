@@ -26,6 +26,13 @@ return ['pages' => <<<'PAGES'
             }
         },
         {
+            "path": "pages/mine/tasks",
+            "style": {
+                "navigationStyle": "custom",
+                "navigationBarTitleText": "任务中心"
+            }
+        },
+        {
             "path": "pages/service/index",
             "style": {
                 "navigationBarTitleText": "服务"
@@ -80,7 +87,7 @@ return ['pages' => <<<'PAGES'
         {"path": "pages/dining/order", "style": {"navigationBarTitleText": "肯德基订单"}},
         {
             "path": "pages/movie/index",
-            "style": { "navigationBarTitleText": "热门电影" }
+            "style": { "navigationStyle": "custom", "navigationBarTitleText": "特惠电影" }
         },
         {
             "path": "pages/dining/index",
