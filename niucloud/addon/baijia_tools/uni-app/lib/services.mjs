@@ -18,9 +18,9 @@ export const SERVICES = [
   { id: 'luckin', channel: '品牌点餐', brand: true, img: 'grid/luckin.png', name: '瑞幸咖啡', icon: '瑞', color: '#1a3b8f', colorTo: '#4a6fd0', tag: '低价' },
   { id: 'cotti', channel: '品牌点餐', brand: true, img: 'grid/cotti.png', name: '库迪咖啡', icon: '库', color: '#8a1538', colorTo: '#c0466c' },
   { id: 'nayuki', channel: '品牌点餐', brand: true, img: 'grid/nayuki.png', name: '奈雪的茶', icon: '奈', color: '#5aa83c', colorTo: '#8bd06b' },
-  { id: 'heytea', channel: '品牌点餐', brand: true, name: '喜茶', icon: '喜', color: '#333333', colorTo: '#666666' },
-  { id: 'burgerking', channel: '品牌点餐', brand: true, name: '汉堡王', icon: '汉', color: '#d2691e', colorTo: '#f29b4b' },
-  { id: 'pagoda', channel: '品牌点餐', brand: true, name: '百果园', icon: '果', color: '#4caf50', colorTo: '#81d97f' }
+  { id: 'heytea', channel: '品牌点餐', brand: true, img: 'grid/heytea.png', name: '喜茶', icon: '喜', color: '#333333', colorTo: '#666666' },
+  { id: 'burgerking', channel: '品牌点餐', brand: true, img: 'grid/burgerking.png', name: '汉堡王', icon: '汉', color: '#d2691e', colorTo: '#f29b4b' },
+  { id: 'pagoda', channel: '品牌点餐', brand: true, img: 'grid/pagoda.png', name: '百果园', icon: '果', color: '#4caf50', colorTo: '#81d97f' }
 ]
 
 for (const service of SERVICES.filter(item => item.brand && !item.jtk)) {
