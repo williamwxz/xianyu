@@ -5,7 +5,7 @@ class KfcFulfillment extends NativeOrderFulfillment
 {
     public const TRADE = 'baijia_kfc';
     protected const TABLE = 'baijia_kfc_order';
-    protected const REFUND_REASON = '肯德基未完成出餐';
+    protected const REFUND_REASON = '在线点餐未完成出餐';
     protected const GATEWAY = KfcGateway::class;
     protected const CREATE_METHOD = 'orderpay';
     protected const PENDING_LIMIT = 7200;
@@ -20,7 +20,10 @@ class KfcFulfillment extends NativeOrderFulfillment
     protected function priceStillValid(NativeTradeGateway $gateway, array $row, array $params): bool
     {
         $goods = json_decode($params['goods'],true,512,JSON_THROW_ON_ERROR);
-        $quote = $gateway->quote($params['storeId'],$goods);
+        $pf = (string)($params['pf'] ?? 'kfc');
+        $quote = $gateway instanceof KfcGateway && $pf !== 'kfc'
+            ? $gateway->quoteBrand($pf, $params['storeId'], $goods)
+            : $gateway->quote($params['storeId'], $goods);
         return $quote['fen'] === (int)$row['amount_fen'];
     }
 

@@ -29,9 +29,12 @@
 
     <view class="body">
       <view class="grid card">
-        <view v-for="item in grid" :key="item.id" class="grid-item" @click="openService(item.id)">
-          <image v-if="item.img" class="grid-icon" :src="`/addon/baijia_tools/static/design/${item.img}`" mode="aspectFit" />
-          <view v-else class="brand-badge" :style="{ background: `linear-gradient(135deg, ${item.color}, ${item.colorTo})` }">{{ item.icon }}</view>
+        <view v-for="item in grid" :key="item.id" :class="['grid-item', item.comingSoon ? 'is-soon' : '']" @click="openService(item.id)">
+          <view class="grid-icon-wrap">
+            <image v-if="item.img" class="grid-icon" :src="`/addon/baijia_tools/static/design/${item.img}`" mode="aspectFit" />
+            <view v-else class="brand-badge" :style="{ background: `linear-gradient(135deg, ${item.color}, ${item.colorTo})` }">{{ item.icon }}</view>
+            <text v-if="item.comingSoon" class="soon-badge">Coming Soon</text>
+          </view>
           <text class="grid-name">{{ item.name }}</text>
         </view>
       </view>
@@ -186,8 +189,12 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 .card { background: #fff; border-radius: 32rpx; box-shadow: 0 8rpx 28rpx rgba(113, 105, 72, .11); }
 .grid { display: flex; flex-wrap: wrap; padding: 24rpx 8rpx 8rpx; }
 .grid-item { width: 20%; display: flex; flex-direction: column; align-items: center; padding-bottom: 20rpx; }
+.grid-icon-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
 .grid-icon { width: 100rpx; height: 100rpx; }
+.is-soon .grid-icon { opacity: .62; }
+.soon-badge { position: absolute; bottom: -2rpx; left: 50%; transform: translateX(-50%); padding: 2rpx 8rpx; border-radius: 12rpx; background: rgba(32, 33, 32, .82); color: #fff; font-size: 15rpx; line-height: 1.3; white-space: nowrap; }
 .grid-name { font-size: 24rpx; color: #202120; margin-top: 8rpx; white-space: nowrap; }
+.is-soon .grid-name { color: #8a8c88; }
 .more-grid { width: 100%; display: flex; flex-wrap: wrap; border-top: 1rpx solid #f3eee8; padding-top: 20rpx; }
 .more-icon { width: 84rpx; height: 84rpx; margin: 8rpx 0; border-radius: 26rpx; background: #f4fbd2; color: #202120; font-size: 36rpx; font-weight: 800; text-align: center; line-height: 84rpx; }
 .entries { display: flex; gap: 20rpx; margin-top: 24rpx; }

@@ -10,7 +10,7 @@
     <view class="tabs sources">
       <button v-for="item in sources" :key="item.id" class="tab" :class="{ active: source === item.id }" @click="source = item.id">{{ item.name }}</button>
     </view>
-    <MemberOrderList v-if="source === 'all' || source === 'dining'" :key="refresh+'kfc'" title="肯德基自取订单" kind="native-kfc" />
+    <MemberOrderList v-if="source === 'all' || source === 'dining'" :key="refresh+'kfc'" title="到店自取订单" kind="native-kfc" />
     <MemberOrderList v-if="source === 'all' || source === 'movie'" :key="refresh+'native'" title="自选座影票" kind="native-movie" />
     <MemberOrderList v-for="item in visibleMayi" :key="refresh + item.id" :title="item.name + '订单'" :kind="item.id" />
     <template v-if="source === 'all' || source === 'cps'">

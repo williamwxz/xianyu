@@ -37,7 +37,7 @@ class KfcSupply
     public static function forNewOrder(int $site, string $expected = ''): string
     {
         $source = self::active($site);
-        if ($source === self::PAUSED) throw new ApiException('本站肯德基暂停接单');
+        if ($source === self::PAUSED) throw new ApiException('本站在线点餐暂停接单');
         if (!isset(self::SOURCES[$source]) || ($expected !== '' && $expected !== $source))
             throw new ApiException('点餐货源已变更，请返回重新选择门店');
         return $source;

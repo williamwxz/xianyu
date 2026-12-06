@@ -9,6 +9,7 @@
       <view v-if="!store.open" class="note">门店休息中</view>
       <view v-else-if="!items.length" class="note">暂无可选餐品</view>
       <KfcCart v-if="params.brand === 'kfc' && store.open" :items="items" :source="source" :city="params.city" :store="store.id" />
+      <DiningCart v-else-if="isNativeBrand && store.open" :brand="params.brand" :items="items" :source="source" :city="params.city" :store="store.id" />
       <template v-else>
       <view v-for="item in displayed" :key="item.id" class="card">
         <view class="name">{{ item.name }}</view>
@@ -34,10 +35,12 @@
 </template>
 <script setup>
 import KfcCart from '../../components/kfc-cart.vue'
+import DiningCart from '../../components/dining-cart.vue'
 import { ref, computed } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { getService } from '../../lib/services.mjs'
+const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 const store = ref(null)
 const source = ref('')
 const items = ref([])
@@ -46,6 +49,7 @@ const reviewing = ref(false)
 const loading = ref(true)
 const error = ref(false)
 const brandName = ref('')
+const isNativeBrand = ref(false)
 let params
 const yuan = fen => (fen / 100).toFixed(2)
 const available = item => item.stock == null ? item.available === true : item.stock > 0
@@ -61,7 +65,10 @@ async function load() {
   error.value = false
   try {
     if (!params.store) throw new Error('缺少门店编号')
-    const { data } = await request.get(params.brand === 'kfc' ? 'baijia_tools/native/kfc' : 'baijia_tools/dining/catalog', params, { showErrorMessage: false })
+    const endpoint = params.brand === 'kfc'
+      ? 'baijia_tools/native/kfc'
+      : (NATIVE_BRANDS.has(params.brand) ? 'baijia_tools/native/dining' : 'baijia_tools/dining/catalog')
+    const { data } = await request.get(endpoint, params, { showErrorMessage: false })
     if (!data.store || !Array.isArray(data.items)) throw new Error('门店菜单无效')
     source.value = data.source || ''
     store.value = data.store
@@ -76,6 +83,7 @@ onLoad(query => {
   try { params.store = decodeURIComponent(params.store || '') }
   catch { params.store = '' }
   // #endif
+  isNativeBrand.value = NATIVE_BRANDS.has(params.brand)
   brandName.value = getService(params.brand)?.name || ''
   load()
 })

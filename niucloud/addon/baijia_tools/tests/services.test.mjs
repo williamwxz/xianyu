@@ -46,9 +46,14 @@ test('designed icons referenced by services exist', () => {
 })
 
 test('brand pickup and movie entries stay inside the app', () => {
-  for (const id of BRANDS.filter(id => id !== 'eleme')) {
+  for (const id of ['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut']) {
     assert.ok(!getService(id).jtk, id)
     assert.deepEqual(getService(id).launch, { type: 'page', url: '/addon/baijia_tools/pages/dining/index?brand=' + id })
+  }
+  for (const id of ['luckin', 'cotti', 'heytea', 'burgerking', 'pagoda']) {
+    assert.ok(!getService(id).jtk, id)
+    assert.ok(!getService(id).launch, id)
+    assert.equal(getService(id).comingSoon, true, id)
   }
   assert.ok(!getService('movie').jtk)
   const pages = readFileSync(new URL('../package/uni-app-pages.php', import.meta.url), 'utf8')

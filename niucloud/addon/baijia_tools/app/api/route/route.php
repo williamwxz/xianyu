@@ -9,6 +9,8 @@ Route::group('baijia_tools', function () {
     Route::get('movie/seats', 'addon\baijia_tools\app\api\controller\MovieOrder@seats');
     Route::get('native/kfc-item', 'addon\baijia_tools\app\api\controller\NativeCatalog@kfcItem');
     Route::get('native/kfc', 'addon\baijia_tools\app\api\controller\NativeCatalog@kfc');
+    Route::get('native/dining-item', 'addon\baijia_tools\app\api\controller\NativeCatalog@diningItem');
+    Route::get('native/dining', 'addon\baijia_tools\app\api\controller\NativeCatalog@dining');
     Route::get('native/movies', 'addon\baijia_tools\app\api\controller\NativeCatalog@movies');
     Route::get('dining/catalog', 'addon\baijia_tools\app\api\controller\Dining@catalog');
     Route::get('meituan/products', 'addon\baijia_tools\app\api\controller\Meituan@products');

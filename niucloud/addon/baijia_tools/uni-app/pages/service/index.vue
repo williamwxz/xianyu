@@ -7,10 +7,10 @@
       <text class="hero-sub">{{ service.slogan }}</text>
     </view>
     <view v-if="service" class="card white-card">
-      <view class="status"><view class="dot" /><text>即将上线</text></view>
-      <text class="lead">{{ service.name }}正在接入合作渠道，开通后可以在这里直接使用。</text>
-      <view class="row"><text class="row-label">接入渠道</text><text class="row-value">{{ service.channel }}</text></view>
-      <view class="row"><text class="row-label">当前状态</text><text class="row-value">待开通</text></view>
+      <view class="status"><view class="dot" /><text>{{ service.comingSoon ? 'Coming Soon · 即将上线' : '即将上线' }}</text></view>
+      <text class="lead">{{ service.comingSoon ? `${service.name}正在接入自营点餐通道，上线后即可在小程序内直接点餐，无需跳转。` : `${service.name}正在接入合作渠道，开通后可以在这里直接使用。` }}</text>
+      <view v-if="!service.comingSoon" class="row"><text class="row-label">接入渠道</text><text class="row-value">{{ service.channel }}</text></view>
+      <view class="row"><text class="row-label">当前状态</text><text class="row-value">{{ service.comingSoon ? 'Coming Soon' : '待开通' }}</text></view>
     </view>
     <view v-if="!service" class="card white-card"><text class="lead">没有找到这个服务。</text></view>
     <view class="actions">
