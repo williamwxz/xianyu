@@ -47,7 +47,40 @@ class MemberCashOutService extends BaseAdminService
             ->withSearch(['member_id','status', 'join_create_time' => 'create_time', 'audit_time', 'transfer_time', 'transfer_type', 'cash_out_no'],$where)->with(['transfer'])
             ->withJoin(["member" => ['member_id', 'member_no', 'username', 'mobile', 'nickname', 'headimg']])->where($member_where)->field($field)
             ->order('create_time desc')->append(['status_name', 'transfer_status_name', 'transfer_type_name', 'account_type_name']);
-        return $this->pageQuery($search_model);
+        $result = $this->pageQuery($search_model);
+        if (!empty($result['data']) && is_array($result['data'])) {
+            $result['data'] = $this->attachMemberCounts($result['data']);
+        }
+        return $result;
+    }
+
+    /**
+     * 为提现记录附加每位会员的累计提现次数（总次数与成功次数）
+     * @param array $rows
+     * @return array
+     */
+    private function attachMemberCounts(array $rows): array
+    {
+        $memberIds = array_values(array_unique(array_filter(array_map(static fn($r) => (int)($r['member_id'] ?? 0), $rows))));
+        if (!$memberIds) return $rows;
+        $totals = (new MemberCashOut())->where([['site_id', '=', $this->site_id]])
+            ->whereIn('member_id', $memberIds)
+            ->group('member_id')
+            ->column('COUNT(*)', 'member_id');
+        $succeeded = (new MemberCashOut())->where([
+                ['site_id', '=', $this->site_id],
+                ['status', '=', MemberCashOutDict::TRANSFERED],
+            ])
+            ->whereIn('member_id', $memberIds)
+            ->group('member_id')
+            ->column('COUNT(*)', 'member_id');
+        foreach ($rows as &$row) {
+            $mid = (int)($row['member_id'] ?? 0);
+            $row['member_cash_out_count'] = (int)($totals[$mid] ?? 0);
+            $row['member_cash_out_success_count'] = (int)($succeeded[$mid] ?? 0);
+        }
+        unset($row);
+        return $rows;
     }
 
     /**
@@ -58,7 +91,11 @@ class MemberCashOutService extends BaseAdminService
     public function getInfo(int $id)
     {
         $field = 'id,site_id,cash_out_no,member_id,account_type,transfer_type,transfer_realname,transfer_mobile,transfer_bank,transfer_account,transfer_fail_reason,transfer_status,transfer_time,apply_money,rate,service_money,money,audit_time,status,remark,create_time,refuse_reason,transfer_no, transfer_payment_code';
-        return $this->model->where([['id', '=', $id], ['site_id', '=', $this->site_id]])->with(['memberInfo', 'transfer'])->field($field)->append(['status_name', 'transfer_status_name', 'transfer_type_name', 'account_type_name'])->findOrEmpty()->toArray();
+        $info = $this->model->where([['id', '=', $id], ['site_id', '=', $this->site_id]])->with(['memberInfo', 'transfer'])->field($field)->append(['status_name', 'transfer_status_name', 'transfer_type_name', 'account_type_name'])->findOrEmpty()->toArray();
+        if (!empty($info['member_id'])) {
+            $info = $this->attachMemberCounts([$info])[0];
+        }
+        return $info;
     }
 
     /**
