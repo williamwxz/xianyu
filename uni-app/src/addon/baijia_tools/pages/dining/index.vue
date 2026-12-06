@@ -98,7 +98,7 @@ function select(store) {
 }
 onLoad(query => {
   const service = getService(query?.brand)
-  if (!service?.brand || service.jtk) return
+  if (!service?.brand || service.jtk || service.comingSoon) return
   brand.value = service
   uni.setNavigationBarTitle({ title: brand.value.name + ' · 选门店' })
   const saved = uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'

@@ -51,7 +51,9 @@ test('brand pickup and movie entries stay inside the app', () => {
     assert.deepEqual(getService(id).launch, { type: 'page', url: '/addon/baijia_tools/pages/dining/index?brand=' + id })
   }
   for (const id of ['luckin', 'cotti', 'heytea', 'burgerking', 'pagoda']) {
-    assert.equal(getService(id).jtk, id)
+    assert.ok(!getService(id).jtk, id)
+    assert.ok(!getService(id).launch, id)
+    assert.equal(getService(id).comingSoon, true, id)
   }
   assert.ok(!getService('movie').jtk)
   const pages = readFileSync(new URL('../package/uni-app-pages.php', import.meta.url), 'utf8')
