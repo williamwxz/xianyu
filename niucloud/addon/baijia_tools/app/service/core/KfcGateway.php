@@ -104,24 +104,18 @@ class KfcGateway extends NativeTradeGateway
                     throw new ApiException('餐品或数量无效');
                 $item = ['code' => $line['code'], 'quantity' => $line['quantity']];
                 if (!empty($line['comboItems'])) {
-                    if (!is_array($line['comboItems']) || count($line['comboItems']) > 20) throw new ApiException('套餐配餐无效');
+                    if (!is_array($line['comboItems']) || count($line['comboItems']) > 40) throw new ApiException('套餐配餐无效');
                     $combos = [];
                     foreach ($line['comboItems'] as $combo) {
-                        if (!is_array($combo) || !is_string($combo['choicesCode'] ?? null) || !preg_match('/^[A-Za-z0-9_-]{0,64}$/D', $combo['choicesCode']))
-                            throw new ApiException('套餐分组无效');
-                        if (!is_array($combo['comboProducts'] ?? null) || !$combo['comboProducts'] || count($combo['comboProducts']) > 20)
-                            throw new ApiException('套餐子项无效');
-                        $products = [];
-                        foreach ($combo['comboProducts'] as $cp) {
-                            if (!is_array($cp) || !self::validId($cp['code'] ?? null)) throw new ApiException('套餐子项无效');
-                            $p = ['code' => $cp['code']];
-                            if (isset($cp['quantity'])) {
-                                if (!self::quantity($cp['quantity'])) throw new ApiException('套餐子项数量无效');
-                                $p['quantity'] = $cp['quantity'];
-                            }
-                            $products[] = $p;
+                        if (!is_array($combo) || !self::validId($combo['code'] ?? null)) throw new ApiException('套餐子项无效');
+                        $choicesCode = (string)($combo['choicesCode'] ?? '');
+                        if (!preg_match('/^[A-Za-z0-9_-]{0,64}$/D', $choicesCode)) throw new ApiException('套餐分组无效');
+                        $c = ['choicesCode' => $choicesCode, 'code' => $combo['code']];
+                        if (isset($combo['quantity'])) {
+                            if (!self::quantity($combo['quantity'])) throw new ApiException('套餐子项数量无效');
+                            $c['quantity'] = $combo['quantity'];
                         }
-                        $combos[] = ['choicesCode' => $combo['choicesCode'], 'comboProducts' => $products];
+                        $combos[] = $c;
                     }
                     $item['comboItems'] = $combos;
                 }
@@ -180,8 +174,10 @@ class KfcGateway extends NativeTradeGateway
                     if (!is_array($line['mealRoundList']) || count($line['mealRoundList']) > 20) throw new ApiException('套餐分组无效');
                     $rounds = [];
                     foreach ($line['mealRoundList'] as $round) {
-                        if (!is_array($round) || !self::validId($round['mealRoundId'] ?? null)) throw new ApiException('套餐分组无效');
-                        $r = ['mealRoundId' => $round['mealRoundId']];
+                        $roundId = $round['mealRoundId'] ?? null;
+                        if (!is_array($round) || !is_string($roundId) || !preg_match('/^[A-Za-z0-9_-]{0,64}$/D', $roundId))
+                            throw new ApiException('套餐分组无效');
+                        $r = ['mealRoundId' => $roundId];
                         if (!empty($round['mealItemList'])) {
                             if (!is_array($round['mealItemList']) || count($round['mealItemList']) > 20) throw new ApiException('套餐子项无效');
                             $subs = [];

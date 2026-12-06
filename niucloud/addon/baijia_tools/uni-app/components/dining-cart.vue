@@ -57,7 +57,7 @@
 
         <!-- Pizza Hut: roundList -->
         <template v-else-if="brand === 'pizzahut'">
-          <view v-for="(round, rIdx) in draft.rounds" :key="round.id">
+          <view v-for="(round, rIdx) in draft.rounds" :key="round.id || rIdx">
             <view class="choice">{{ round.name }}（选 {{ round.min }} 至 {{ round.max }} 份）</view>
             <view v-for="opt in round.options" :key="opt.id" class="line">
               <text>{{ opt.name }}</text>
@@ -256,8 +256,8 @@ async function choose(item) {
           const first = options.find(o => !o.disabled)
           if (first) selected[first.id] = min
         }
-        return { id: String(r.id || ''), name: r.name || '套餐搭配', min, max, options, selected }
-      }).filter(r => r.id && r.options.length > 0)
+        return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, options, selected }
+      }).filter(r => r.options.length > 0)
       if (!rounds.length) {
         pushCart({ linkId: item.id, count: 1 }, item.name)
         return
@@ -278,14 +278,14 @@ function confirmDraft() {
     for (const r of d.rounds) {
       const total = Object.values(r.selected).reduce((s, n) => s + n, 0)
       if (total < r.min || total > r.max) return toast('请核对' + r.name)
-      const comboProducts = []
       for (const [code, qty] of Object.entries(r.selected)) {
         if (!qty) continue
-        comboProducts.push(qty > 1 ? { code, quantity: qty } : { code })
+        const entry = { choicesCode: r.choicesCode, code }
+        if (qty > 1) entry.quantity = qty
+        comboItems.push(entry)
         const opt = r.options.find(o => o.code === code)
         labels.push((opt?.name || code) + (qty > 1 ? '×' + qty : ''))
       }
-      if (comboProducts.length) comboItems.push({ choicesCode: r.choicesCode, comboProducts })
     }
     const goods = { code: d.item.id, quantity: 1 }
     if (comboItems.length) goods.comboItems = comboItems

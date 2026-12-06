@@ -241,7 +241,7 @@ class NativeCatalogService extends BaseApiService
                 }
             }
         } elseif ($brand === 'nayuki') {
-            $row = $this->read('diancan/nxgoods', ['storeId' => $store, 'receiverLat' => '', 'receiverLng' => '', 'delivery' => 'false']);
+            $row = $this->read('diancan/nxgoods', ['storeId' => $store, 'receiverLat' => '', 'receiverLng' => '', 'delivery' => '0']);
             $info = $this->diningStoreRow($brand, $row);
             if (!$info || $info['id'] !== $store) throw new ApiException('该门店菜单暂不可用');
             foreach ($row['menu'] ?? [] as $group) {
