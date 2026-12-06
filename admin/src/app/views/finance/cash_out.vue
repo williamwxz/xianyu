@@ -106,6 +106,7 @@
                                                 <div class="flex flex-col items-baseline" style="width: calc(100% - 60px);">
                                                     <span class="w-[100%] truncate text-left">{{ row.member.nickname || row.member.username || '' }}</span>
                                                     <span class="w-[100%] truncate">{{ row.member.mobile || '' }}</span>
+                                                    <span class="w-[100%] truncate text-[12px] text-[#909399]">累计提现：成功 {{ row.member_cash_out_success_count ?? 0 }} 次 / 共 {{ row.member_cash_out_count ?? 0 }} 次</span>
                                                 </div>
                                             </div>
                                         </template>
@@ -142,6 +143,7 @@
                                                 <div class="flex flex-col items-baseline" style="width: calc(100% - 60px);">
                                                     <span class="w-[100%] truncate text-left">{{ row.member.nickname || row.member.username || '' }}</span>
                                                     <span class="w-[100%] truncate">{{ row.member.mobile || '' }}</span>
+                                                    <span class="w-[100%] truncate text-[12px] text-[#909399]">累计提现：成功 {{ row.member_cash_out_success_count ?? 0 }} 次 / 共 {{ row.member_cash_out_count ?? 0 }} 次</span>
                                                 </div>
                                             </div>
                                         </template>
