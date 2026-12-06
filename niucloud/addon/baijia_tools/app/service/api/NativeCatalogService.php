@@ -94,8 +94,13 @@ class NativeCatalogService extends BaseApiService
                 $id = (string)($item['linkId'] ?? '');
                 $price = $item['price'] ?? null;
                 if (!$id || empty($item['nameCn']) || !is_numeric($price) || $price <= 0) continue;
-                $items[$id] = ['id' => $id, 'name' => $item['nameCn'], 'spec' => $group['topName'] ?? '',
-                    'price_fen' => (int)round($price * 100), 'stock' => null,
+                $orig = $item['orgPrice'] ?? null;
+                $priceFen = (int)round($price * 100);
+                $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
+                $img = (string)($item['imageUrl'] ?? $item['imageCnUrl'] ?? '');
+                $items[$id] = ['id' => $id, 'name' => $item['nameCn'], 'spec' => $group['topName'] ?? $group['nameCn'] ?? '',
+                    'price_fen' => $priceFen, 'original_price_fen' => $origFen, 'stock' => null,
+                    'image' => str_starts_with($img, 'http') ? $img : '',
                     'available' => empty($item['disabledStatus']) && empty($item['invalidFlag'])];
             }
         }
@@ -198,12 +203,16 @@ class NativeCatalogService extends BaseApiService
                     $pi = is_array($item['priceInfo'] ?? null) ? $item['priceInfo'] : [];
                     $price = $pi['amount'] ?? $pi['eatInPrice'] ?? $pi['separatePrice'] ?? null;
                     if ($pid === '' || empty($item['productName']) || !is_numeric($price) || (float)$price <= 0) continue;
+                    $orig = $pi['eatInPrice'] ?? $pi['separatePrice'] ?? null;
+                    $priceFen = (int)round((float)$price * 100);
+                    $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
                     $sale = $item['saleStatus'] ?? 1;
                     $items[$pid] = [
                         'id' => $pid,
                         'name' => (string)$item['productName'],
                         'spec' => (string)($group['categoryName'] ?? ''),
-                        'price_fen' => (int)round((float)$price * 100),
+                        'price_fen' => $priceFen,
+                        'original_price_fen' => $origFen,
                         'stock' => null,
                         'available' => !in_array($sale, [0, '0', false], true),
                         'has_options' => !empty($item['isChoices']) || !empty($item['supportChoice']) || !empty($item['mulSpec']) || !empty($item['groupList']),
@@ -225,13 +234,17 @@ class NativeCatalogService extends BaseApiService
                     $pid = (string)($item['id'] ?? '');
                     $price = $item['salePrice'] ?? $item['price'] ?? null;
                     if ($pid === '' || empty($item['name']) || !is_numeric($price) || (float)$price <= 0) continue;
+                    $orig = $item['price'] ?? null;
+                    $priceFen = (int)round((float)$price * 100);
+                    $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
                     $ps = is_array($item['product_status'] ?? null) ? $item['product_status'] : [];
                     $sku = (string)($item['default_sku_id'] ?? $item['sku'] ?? '');
                     $items[$pid] = [
                         'id' => $pid,
                         'name' => (string)$item['name'],
                         'spec' => (string)($group['name'] ?? ''),
-                        'price_fen' => (int)round((float)$price * 100),
+                        'price_fen' => $priceFen,
+                        'original_price_fen' => $origFen,
                         'stock' => null,
                         'available' => empty($ps['out_of_shelf']) && empty($ps['unavailable']),
                         'sku_id' => $sku,
@@ -251,13 +264,17 @@ class NativeCatalogService extends BaseApiService
                     $pid = (string)($item['itemId'] ?? '');
                     $price = $item['discountPrice'] ?? $item['amount'] ?? null;
                     if ($pid === '' || empty($item['itemName']) || !is_numeric($price) || (float)$price <= 0) continue;
+                    $orig = $item['amount'] ?? null;
+                    $priceFen = (int)round((float)$price * 100);
+                    $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
                     $sku = (string)($item['skuCode'] ?? '');
                     $img = (string)($item['itemImage'] ?? $item['itemCoverImg'] ?? '');
                     $items[$pid] = [
                         'id' => $pid,
                         'name' => (string)$item['itemName'],
                         'spec' => (string)($group['name'] ?? ''),
-                        'price_fen' => (int)round((float)$price * 100),
+                        'price_fen' => $priceFen,
+                        'original_price_fen' => $origFen,
                         'stock' => null,
                         'available' => !in_array($item['itemStatus'] ?? 1, [0, '0', false], true),
                         'sku_code' => $sku,
@@ -281,11 +298,15 @@ class NativeCatalogService extends BaseApiService
                     $price = $item['price'] ?? $item['amount'] ?? null;
                     $name = (string)($item['nameCn'] ?? $item['showNameCn'] ?? '');
                     if ($pid === '' || $name === '' || !is_numeric($price) || (float)$price <= 0) continue;
+                    $orig = $item['orgPrice'] ?? null;
+                    $priceFen = (int)round((float)$price * 100);
+                    $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
                     $items[$pid] = [
                         'id' => $pid,
                         'name' => $name,
                         'spec' => (string)($group['topName'] ?? $group['nameCn'] ?? ''),
-                        'price_fen' => (int)round((float)$price * 100),
+                        'price_fen' => $priceFen,
+                        'original_price_fen' => $origFen,
                         'stock' => null,
                         'available' => empty($item['disabledStatus']),
                         'has_options' => empty($item['singleFlag']) || (string)($item['menuFlag'] ?? '') === '2',
