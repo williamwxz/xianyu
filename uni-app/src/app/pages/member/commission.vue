@@ -1,112 +1,108 @@
 <template>
-    <view class="bg-[var(--page-bg-color)] min-h-[100vh] w-full" :style="themeColor()" v-if="memberStore.info">
-        <view class="fixed w-full z-2 !bg-[var(--page-bg-color)]">
-            <view class="pb-[272rpx]" :style="headerStyle">
+    <view class="comm-page" :style="themeColor()" v-if="memberStore.info">
+        <view class="fixed w-full z-2 container">
+            <view class="comm-hero">
                 <!-- #ifdef MP-WEIXIN || APP-PLUS -->
                 <top-tabbar :data="param" class="top-header" />
                 <!-- #endif -->
-            </view>
-            <view class="mt-[-232rpx] sidebar-margin rounded-[var(--rounded-big)]"
-                  :style="{ backgroundImage: 'url(' + img('static/resource/images/member/commission/account_bg.png') + ')',backgroundRepeat:'no-repeat',backgroundSize:'100% 100%'}">
-                <view class="pt-[40rpx]">
-                    <view class="flex items-center justify-between px-[30rpx]">
-                        <view>
-                            <view class="text-[26rpx] font-400 text-[#fff] mb-[20rpx]">{{ t('accountCommission') }}</view>
-                            <view class="font-bold text-[56rpx] price-font text-[#fff] flex items-baseline">{{ memberStore.info ? moneyFormat(memberStore.info.commission) : '0.00' }}</view>
-                        </view>
-                        <button @click="applyCashOut" hover-class="none" class="bg-[#fff] rounded-[100rpx] w-[160rpx] h-[70rpx] flex-center text-[#EF000C] m-[0] border-[0] text-[26rpx]">{{ t('transferMoney') }}</button>
-                    </view>
-                    <view class="flex items-center mt-[60rpx] px-[30rpx] pb-[10rpx] border-[0] border-t-[2rpx] border-solid border-[rgba(255,255,255,.1)] h-[126rpx]">
-                        <view class="flex-1">
-                            <view class="font-bold text-[#fff] text-[40rpx] mb-[10rpx] price-font">{{ moneyFormat(memberStore.info?.commission_get) || '0.00' }}</view>
-                            <view class="text-[24rpx] text-[#fff]">{{ t('commission') }}</view>
-                        </view>
-                        <view class="flex-1">
-                            <view class="font-bold text-[#fff] text-[40rpx] mb-[10rpx] price-font">{{ moneyFormat(memberStore.info?.commission_cash_outing) || '0.00' }}</view>
-                            <view class="text-[24rpx] text-[#fff]">{{ t('money') }}</view>
-                        </view>
-                    </view>
+                <view class="hero-center">
+                    <text class="hero-lbl">当前佣金（元）</text>
+                    <text class="hero-amt price-font">{{ memberStore.info ? moneyFormat(memberStore.info.commission) : '0.00' }}</text>
+                    <button @click="applyCashOut" hover-class="none" class="cashout-btn">提现</button>
                 </view>
             </view>
-            <view class="mt-[30rpx] tab-style-1">
-                <view class="tab-left">
-                    <view class="tab-left-item"
-                          :class="{ 'class-select': fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt }"
-                          @click="fromTypeFn(item,index)" v-for="(item, index) in accountTypeList">{{ item.name }}</view>
+
+            <view class="stat-row">
+                <view class="stat-col">
+                    <text class="stat-num price-font">{{ moneyFormat(memberStore.info?.commission_get) || '0.00' }}</text>
+                    <text class="stat-lbl">累计佣金（元）</text>
                 </view>
-                <view class="tab-right" @click="handleSelect">
-                    <view class="tab-right-date">日期</view>
-                    <view class="nc-iconfont nc-icon-a-riliV6xx-36 tab-right-icon"></view>
+                <view class="stat-col">
+                    <text class="stat-num price-font">{{ moneyFormat(memberStore.info?.commission_cash_outing) || '0.00' }}</text>
+                    <text class="stat-lbl">提现中佣金（元）</text>
+                </view>
+            </view>
+
+            <view class="tab-bar">
+                <view
+                    v-for="(item, index) in accountTypeList"
+                    :key="item.name"
+                    class="tab-item"
+                    :class="{ active: fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt }"
+                    @click="fromTypeFn(item, index)"
+                >
+                    <text>{{ item.name }}</text>
+                    <view v-if="fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt" class="tab-line" />
+                </view>
+                <view class="tab-date" @click="handleSelect">
+                    <text>日期</text>
+                    <text class="nc-iconfont nc-icon-a-riliV6xx-36 date-ico"></text>
                 </view>
             </view>
         </view>
+
         <mescroll-body ref="mescrollRef" @init="mescrollInit" :down="{ use: false }" @up="geCommissionListFn" :top="mescrollTop">
-            <view class="px-[var(--sidebar-m)] pt-[10rpx] body-bottom" v-if="list.length">
-                <view v-for="(item,index) in list" :key="item.id" class="card-template" :class="{'mt':index}">
-                    <view class="flex items-center">
-                        <view class="w-[80rpx] h-[80rpx] rounded-[40rpx] text-[40rpx] font-500  text-[#fff] flex items-center justify-center"
-                            :class="{'account-data-bg-red' :item.account_data > 0, 'account-data-bg-blue':item.account_data <= 0 }">{{ item.account_data > 0 ? '收' : '提' }}</view>
-                        <view class="flex flex-col ml-[20rpx]">
-                            <view class="text-[#333] text-[28rpx] leading-[36rpx]">{{ item.from_type_name }}</view>
-                            <view class="text-[var(--text-color-light9)] text-[24rpx] mt-[12rpx]">{{ item.create_time }}</view>
+            <view class="list-wrap" v-if="list.length">
+                <view v-for="(item, index) in list" :key="item.id" class="log-card">
+                    <view class="log-left">
+                        <view class="log-badge" :class="item.account_data > 0 ? 'b-in' : 'b-wd'">
+                            {{ item.account_data > 0 ? '收' : '提' }}
+                        </view>
+                        <view class="log-copy">
+                            <text class="log-name">{{ item.from_type_name }}</text>
+                            <text class="log-time">{{ item.create_time }}</text>
                         </view>
                     </view>
-                    <view class="text-[36rpx] leading-[50rpx] price-font"
-                          :class="{'account-data-text-red' :item.account_data > 0, 'account-data-text-blue':item.account_data <= 0 }">{{ item.account_data > 0 ? '+' + item.account_data : item.account_data }}</view>
+                    <text class="log-val price-font" :class="{ pos: item.account_data > 0 }">
+                        {{ item.account_data > 0 ? '+' + item.account_data : item.account_data }}
+                    </text>
                 </view>
             </view>
-            <mescroll-empty v-if="!list.length && !loading &&!listLoading"></mescroll-empty>
+            <mescroll-empty :option="{ tip: '暂无相关数据' }" v-if="!list.length && !loading && !listLoading"></mescroll-empty>
         </mescroll-body>
         <loading-page :loading="loading"></loading-page>
-        <!-- 时间选择 -->
         <select-date ref="selectDateRef" @confirm="confirmFn" />
     </view>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, reactive } from 'vue'
-import { t } from '@/locale'
-import { moneyFormat, redirect, img } from '@/utils/common';
+import { ref } from 'vue'
+import { moneyFormat, redirect, pxToRpx } from '@/utils/common';
 import useMemberStore from '@/stores/member'
 import { getMemberCommission } from '@/app/api/member';
 import MescrollBody from '@/components/mescroll/mescroll-body/mescroll-body.vue';
 import MescrollEmpty from '@/components/mescroll/mescroll-empty/mescroll-empty.vue';
 import useMescroll from '@/components/mescroll/hooks/useMescroll.js';
-import { onPageScroll, onReachBottom } from '@dcloudio/uni-app';
+import { onShow, onPageScroll, onReachBottom } from '@dcloudio/uni-app';
 import { topTabar } from '@/utils/topTabbar'
 import selectDate from '@/components/select-date/select-date.vue';
-import useSystemStore from "@/stores/system";
 
-const { downCallback, mescrollInit, getMescroll } = useMescroll(onPageScroll, onReachBottom);
+const { mescrollInit, getMescroll } = useMescroll(onPageScroll, onReachBottom);
 const memberStore = useMemberStore();
-const systemStore = useSystemStore()
-const info = computed(() => memberStore.info)
-// 提现
+
 const applyCashOut = () => {
     uni.setStorageSync('cashOutAccountType', 'commission')
     redirect({ url: '/app/pages/member/apply_cash_out' })
 }
 
-/********* 自定义头部 - start ***********/
 const topTabarObj = topTabar()
-let param = topTabarObj.setTopTabbarParam({ title: '我的佣金', topStatusBar: { bgColor: '#fff', textColor: '#333' } })
-/********* 自定义头部 - end ***********/
+let param = topTabarObj.setTopTabbarParam({ title: '我的佣金' })
 
-const headerStyle = computed(() => {
-    return {
-        backgroundImage: 'url(' + img('static/resource/images/member/commission/commission_bg.png') + ') ',
-        backgroundSize: 'cover',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'bottom',
-    }
-})
-//  16为自定头部的padding-bottom
-const mescrollTop = computed(() => {
-    return Object.keys(systemStore.menuButtonInfo).length ? (Number(systemStore.menuButtonInfo.height) * 2 + systemStore.menuButtonInfo.top * 2 + 470 + 16) + 'rpx' : '470rpx'
+const mescrollTop = ref('620rpx');
+const calculateMescrollTop = () => {
+    const query = uni.createSelectorQuery()
+    query.select('.container').boundingClientRect((rect: any) => {
+        if (rect) mescrollTop.value = pxToRpx(rect.height) + 'rpx';
+        else mescrollTop.value = '620rpx';
+    }).exec();
+};
+
+onShow(() => {
+    memberStore.getMemberInfo()
+    setTimeout(() => calculateMescrollTop(), 200);
 })
 
-//来源类型
-const fromType = ref({
+const fromType = ref<any>({
     from_type: '',
     account_data_gt: ''
 })
@@ -121,42 +117,35 @@ const loading = ref<boolean>(true)
 const listLoading = ref<boolean>(true)
 const mescrollRef = ref(null);
 
-const fromTypeFn = (data: any, index: number) => {
+const fromTypeFn = (data: any, _index: number) => {
     fromType.value.from_type = data.from_type
     fromType.value.account_data_gt = data.account_data_gt
     getMescroll().resetUpScroll();
 }
 const geCommissionListFn = (mescroll: any) => {
     listLoading.value = true;
-    let data: Object = {
+    getMemberCommission({
         page: mescroll.num,
         limit: mescroll.size,
         from_type: fromType.value.from_type,
         account_data_gt: fromType.value.account_data_gt,
         create_time: create_time.value
-    }
-    getMemberCommission(data).then((res: any) => {
-        let newArr = res.data.data;
+    }).then((res: any) => {
+        let newArr = res.data.data || [];
         mescroll.endSuccess(newArr.length);
-        //设置列表数据
-        if (mescroll.num == 1) {
-            list.value = []; //如果是第一页需手动制空列表
-        }
+        if (mescroll.num == 1) list.value = [];
         list.value = list.value.concat(newArr);
         listLoading.value = false;
         loading.value = false;
     }).catch(() => {
         listLoading.value = false;
         loading.value = false;
-        mescroll.endErr(); // 请求失败, 结束加载
+        mescroll.endErr();
     })
 }
-//日期筛选
-const selectDateRef = ref()
-const handleSelect = () => {
-    selectDateRef.value.show = true
-}
-// 确定时间筛选
+
+const selectDateRef = ref<any>()
+const handleSelect = () => { selectDateRef.value.show = true }
 const confirmFn = (data: any) => {
     create_time.value = data;
     list.value = []
@@ -165,40 +154,34 @@ const confirmFn = (data: any) => {
 </script>
 
 <style lang="scss" scoped>
-.member-level {
-    background: linear-gradient(360deg, #F23621 11%, #FF7F71 100%), #D9D9D9;
-    border-radius: 0 20rpx 20rpx 0;
-}
+.comm-page { min-height: 100vh; background: #f5f5f5; color: #202120; }
+.container { background: #fff; }
+.comm-hero { background: linear-gradient(180deg, #dffb63 0%, #f3ffd0 75%, #fff 100%); padding-bottom: 36rpx; }
+.hero-center { display: flex; flex-direction: column; align-items: center; padding-top: 24rpx; }
+.hero-lbl { font-size: 25rpx; color: #5b6052; }
+.hero-amt { margin-top: 12rpx; font-size: 64rpx; font-weight: 800; line-height: 1.1; color: #202120; }
+.cashout-btn { margin: 24rpx 0 0; padding: 0; width: 176rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #202120; color: #fff; font-size: 26rpx; font-weight: 600; border: none; }
+.cashout-btn::after { border: none; }
 
-:deep(.uni-scroll-view) {
-    overflow: auto hidden !important;
-}
+.stat-row { display: flex; align-items: center; padding: 28rpx 24rpx; background: #fff; border-top: 1rpx solid #f3f3f0; border-bottom: 1rpx solid #f3f3f0; }
+.stat-col { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.stat-num { font-size: 38rpx; font-weight: 800; color: #202120; }
+.stat-lbl { margin-top: 8rpx; font-size: 23rpx; color: #8c8f88; }
 
-.body-bottom {
-    padding-bottom: calc(20rpx + constant(safe-area-inset-bottom));
-    padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-}
-.card-template {
-    width: 100%;
-    height: 140rpx;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.tab-bar { display: flex; align-items: center; padding: 0 24rpx; background: #fff; border-bottom: 1rpx solid #efefef; }
+.tab-item { flex: 1; position: relative; text-align: center; height: 84rpx; line-height: 84rpx; font-size: 27rpx; color: #8c8f88; &.active { color: #202120; font-weight: 700; } }
+.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 40rpx; height: 6rpx; border-radius: 3rpx; background: #202120; }
+.tab-date { display: flex; align-items: center; gap: 6rpx; padding-left: 20rpx; font-size: 26rpx; color: #202120; flex-shrink: 0; }
+.date-ico { font-size: 28rpx; }
 
-    &.mt {
-        margin-top: var(--top-m);
-    }
-}
-.account-data-bg-red{
-    background-color: #EF000C;
-}
-.account-data-bg-blue {
-    background-color: #1379FF;
-}
-.account-data-text-red{
-    color: #EF000C;
-}
-.account-data-text-blue{
-    color: #1379FF;
-}
+.list-wrap { padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom)); }
+.log-card { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 24rpx; margin-bottom: 16rpx; border-radius: 20rpx; background: #fff; }
+.log-left { display: flex; align-items: center; gap: 18rpx; }
+.log-badge { width: 68rpx; height: 68rpx; line-height: 68rpx; text-align: center; border-radius: 50%; font-size: 28rpx; font-weight: 700; }
+.b-in { background: #eefad0; color: #202120; }
+.b-wd { background: #202120; color: #d4fa20; }
+.log-copy { display: flex; flex-direction: column; }
+.log-name { font-size: 28rpx; font-weight: 600; color: #202120; }
+.log-time { margin-top: 8rpx; font-size: 22rpx; color: #999; }
+.log-val { font-size: 32rpx; font-weight: 800; color: #202120; &.pos { color: #e53935; } }
 </style>
