@@ -128,7 +128,11 @@
             </view>
           </view>
         </scroll-view>
-        <input v-model="phone" class="phone-input" type="number" maxlength="11" placeholder="请输入取餐手机号" />
+        <view v-if="!phone" class="wx-phone-box">
+          <text class="wx-phone-tip">未填写取餐手机号，是否使用微信绑定手机号？</text>
+          <button class="wx-phone-btn" open-type="getPhoneNumber" @getphonenumber="onGetWechatPhone">使用微信手机号</button>
+        </view>
+        <input v-model="phone" class="phone-input" type="number" maxlength="11" placeholder="或手动输入11位取餐手机号" />
         <button class="btn-confirm full" :disabled="busy" @click="checkout">确认餐单，查看应付金额</button>
       </view>
     </view>
@@ -153,6 +157,7 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import request from '@/utils/request'
+import { bindMobile, getMobile } from '@/app/api/member'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -165,7 +170,40 @@ const draft = ref(null)
 const cart = ref([])
 const showCart = ref(false)
 const phone = ref(member.info?.mobile || '')
+watch(() => member.info?.mobile, m => { if (m && !phone.value) phone.value = m })
 const toast = title => uni.showToast({ title, icon: 'none' })
+
+async function onGetWechatPhone(e) {
+  if (e.detail?.errno === 104) return toast('请先同意隐私协议后再获取手机号')
+  if (e.detail?.errMsg === 'getPhoneNumber:fail user deny') return toast('已取消，您也可以手动输入手机号')
+  if (!e.detail?.code) return toast('未能获取微信手机号，请手动输入')
+  uni.showLoading({ title: '获取中' })
+  try {
+    try {
+      await bindMobile({ mobile_code: e.detail.code })
+      await member.getMemberInfo()
+      if (member.info?.mobile) {
+        phone.value = member.info.mobile
+        toast('已自动填入微信手机号')
+        return
+      }
+    } catch {
+      // Fallback to getMobile if already bound to another account.
+    }
+    const res = await getMobile({ mobile_code: e.detail.code })
+    const fetched = res?.data?.mobile || (typeof res?.data === 'string' ? res.data : '')
+    if (fetched) {
+      phone.value = fetched
+      toast('已自动填入微信手机号')
+    } else {
+      toast('未能获取微信手机号，请手动输入')
+    }
+  } catch {
+    toast('获取失败，请手动输入手机号')
+  } finally {
+    uni.hideLoading()
+  }
+}
 
 const categories = computed(() => {
   const seen = new Set()
@@ -545,7 +583,11 @@ async function checkout() {
 .step-btn { margin: 0; padding: 0; width: 48rpx; height: 48rpx; line-height: 46rpx; border-radius: 50%; background: #f3f3f0; color: #202120; font-size: 26rpx; }
 .step-val { min-width: 32rpx; text-align: center; font-size: 26rpx; font-weight: 700; }
 .cart-scroll { max-height: 36vh; }
-.phone-input { margin: 24rpx 0 18rpx; height: 80rpx; padding: 0 24rpx; border-radius: 16rpx; background: #f6f6f4; font-size: 28rpx; }
+.wx-phone-box { margin-top: 20rpx; padding: 18rpx 20rpx; border-radius: 16rpx; background: #f6fde0; display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
+.wx-phone-tip { flex: 1; min-width: 0; font-size: 23rpx; color: #3c4520; line-height: 1.4; }
+.wx-phone-btn { margin: 0; padding: 0 22rpx; height: 56rpx; line-height: 56rpx; border-radius: 28rpx; background: #202120; color: #d4fa20; font-size: 22rpx; font-weight: 700; flex-shrink: 0; }
+.wx-phone-btn::after { border: none; }
+.phone-input { margin: 16rpx 0 18rpx; height: 80rpx; padding: 0 24rpx; border-radius: 16rpx; background: #f6f6f4; font-size: 28rpx; }
 .sheet-actions { display: flex; gap: 16rpx; margin-top: 28rpx; }
 .btn-cancel { flex: 1; height: 84rpx; line-height: 84rpx; border-radius: 42rpx; background: #f3f3f0; color: #555; font-size: 28rpx; font-weight: 600; }
 .btn-confirm { flex: 2; height: 84rpx; line-height: 84rpx; border-radius: 42rpx; background: #d4fa20; color: #202120; font-size: 28rpx; font-weight: 800; }
