@@ -6,11 +6,10 @@
         <view class="weather-box">
           <text class="weather-ico">{{ weather.icon }}</text>
           <view class="weather-meta">
-            <text v-if="weather.temp !== null" class="weather-temp">{{ weather.temp }}°</text>
-            <text class="weather-desc">{{ weather.text || '的确省' }}</text>
+            <text class="weather-temp">{{ weather.temp !== null ? `${weather.temp}°` : '的确省' }}</text>
+            <text class="weather-desc">{{ weather.text ? `${weather.text} ｜ ${guide}` : guide }}</text>
           </view>
         </view>
-        <text class="daily-copy">{{ guide }}</text>
       </view>
       <view class="search-row">
         <picker mode="multiSelector" :range="[provinces, pickerNames]" :value="pickerValue" @cancel="resetPicker" @columnchange="changeColumn" @change="changeCity">
@@ -168,12 +167,11 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 .hero { position: absolute; top: 0; left: 0; width: 750rpx; }
 .header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding-left: 32rpx; padding-right: 32rpx; }
 .title-row { display: flex; align-items: center; max-width: calc(100% - 190rpx); }
-.weather-box { display: flex; align-items: center; flex-shrink: 0; gap: 10rpx; }
-.weather-ico { font-size: 40rpx; line-height: 1; }
-.weather-meta { display: flex; flex-direction: column; line-height: 1.15; }
-.weather-temp { font-size: 26rpx; font-weight: 800; color: #202120; }
-.weather-desc { font-size: 20rpx; color: #666a5c; }
-.daily-copy { margin-left: 16rpx; font-size: 21rpx; color: #53584c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.weather-box { display: flex; align-items: center; min-width: 0; gap: 12rpx; }
+.weather-ico { font-size: 42rpx; line-height: 1; flex-shrink: 0; }
+.weather-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.weather-temp { font-size: 30rpx; font-weight: 800; color: #202120; }
+.weather-desc { font-size: 21rpx; color: #53584c; margin-top: 2rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-badge { width: 88rpx; height: 88rpx; margin: 6rpx 0; border-radius: 26rpx; color: #fff; font-size: 38rpx; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .08); }
 .search-row { display: flex; align-items: center; gap: 20rpx; margin-top: 12rpx; }
 .city { display: flex; align-items: center; }

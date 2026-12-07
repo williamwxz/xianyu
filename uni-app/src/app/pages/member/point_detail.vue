@@ -1,76 +1,74 @@
 <template>
-    <view class="bg-[var(--page-bg-color)] min-h-[100vh]" :style="themeColor()">
+    <view class="pd-page" :style="themeColor()">
         <view class="fixed left-0 right-0 top-0 z-10085 container">
-            <view class="bg-[#f6f6f6] px-[30rpx] h-[88rpx] pt-[10rpx] flex-center relative z-10084">
-                <view class="search-input bg-[#fff]">
-                    <view class="from-type-name" :class="{'selected':from_type}" @click="typePopup = true">{{ from_type_name || '请选择来源用途' }}</view>
-                    <text class="nc-iconfont nc-icon-shangV6xx-1 !text-[26rpx] ml-[18rpx] !text-[var(--text-color-light6)]" v-if="typePopup" @click="typePopup = false"></text>
-                    <text class="nc-iconfont nc-icon-xiaV6xx !text-[26rpx] ml-[18rpx] !text-[var(--text-color-light6)]" v-else @click="typePopup = true"></text>
+            <view class="filter-bar">
+                <view class="source-pill" @click="typePopup = !typePopup">
+                    <text class="source-txt" :class="{ selected: from_type }">{{ from_type_name || '请选择来源用途' }}</text>
+                    <text class="nc-iconfont !text-[24rpx] !text-[#8c8f88]" :class="typePopup ? 'nc-icon-shangV6xx-1' : 'nc-icon-xiaV6xx'"></text>
                 </view>
             </view>
             <view class="type-class">
                 <u-popup :show="typePopup" mode="top" @close="typePopup = false">
-                    <view @touchmove.prevent.stop class="py-[22rpx]">
-                        <view class="type-item-wrap" :class="{'selected' : from_type == ''}" @click="searchTypeFn()">全部</view>
-                        <view class="type-item-wrap" :class="{'selected' : from_type == index}"
-                              v-for="(item,index) in pointType" @click="searchTypeFn(index,item)">{{ item.name }}</view>
+                    <view @touchmove.prevent.stop class="py-[20rpx]">
+                        <view class="type-item-wrap" :class="{ selected: from_type == '' }" @click="searchTypeFn()">全部</view>
+                        <view class="type-item-wrap" :class="{ selected: from_type == index }"
+                              v-for="(item, index) in pointType" :key="index" @click="searchTypeFn(index, item)">{{ item.name }}</view>
                     </view>
                 </u-popup>
             </view>
-            <view class="px-[var(--sidebar-m)] pb-[20rpx] pt-[20rpx] bg-[#f6f6f6] flex items-center justify-between">
-                <view class="flex items-center">
-                    <view class="amount-type-item-wrap" :class="{'selected':amount_type == item.status}"
-                        v-for="(item,index) in typeList" :key="index" @click="loadTypeFn(item.status)">{{ item.name }}</view>
+            <view class="tab-bar">
+                <view
+                    v-for="(item, index) in typeList"
+                    :key="index"
+                    class="tab-item"
+                    :class="{ active: amount_type == item.status }"
+                    @click="loadTypeFn(item.status)"
+                >
+                    <text>{{ item.name }}</text>
+                    <view v-if="amount_type == item.status" class="tab-line" />
                 </view>
-                <view class="flex items-center" @click="handleSelect">
-                    <view class="text-[26rpx] text-[#333] mr-[10rpx]">日期</view>
-                    <view class="nc-iconfont nc-icon-a-riliV6xx-36 !text-[28rpx] leading-[36rpx]"></view>
+            </view>
+            <view class="time-bar">
+                <text :class="['time-chip', timePreset === 'all' ? 'on' : '']" @click="pickPreset('all')">全部时间</text>
+                <text :class="['time-chip', timePreset === '1m' ? 'on' : '']" @click="pickPreset('1m')">近一个月</text>
+                <text :class="['time-chip', timePreset === '3m' ? 'on' : '']" @click="pickPreset('3m')">近三个月</text>
+                <view :class="['time-chip', timePreset === 'custom' ? 'on' : '']" @click="handleSelect">
+                    <text>时间筛选</text>
+                    <text class="nc-iconfont nc-icon-xiaV6xx !text-[20rpx] ml-[4rpx]"></text>
                 </view>
             </view>
         </view>
+
         <mescroll-body ref="mescrollRef" @init="mescrollInit" :down="{ use: false }" @up="getPointListFn" :top="mescrollTop">
-            <view v-for="(item,index) in pointList" :key="index"
-                  class="sidebar-margin card-template  mt-[var(--top-m)]">
-                <view class="flex justify-between items-center">
-                    <view class="text-[#333]">
-                        <text class="text-[26rpx]">{{ item.month_info.year }}年</text>
-                        <text class="text-[36rpx] font-500 ml-[10rpx] mr-[4rpx]">{{ item.month_info.month }}</text>
-                        <text class="text-[26rpx]">月</text>
-                    </view>
-                    <view>
-                        <text class="nc-iconfont nc-icon-xiaV6xx !text-[26rpx] text-[var(--text-color-light6)]" v-if="item.flag" @click="item.flag = false"></text>
-                        <text class="nc-iconfont nc-icon-shangV6xx-1 !text-[26rpx] text-[var(--text-color-light6)]" v-else @click="item.flag = true"></text>
-                    </view>
+            <view v-for="(item, index) in pointList" :key="index" class="month-card">
+                <view class="month-head" @click="item.flag = !item.flag">
+                    <text class="month-title">{{ item.month_info.year }}年{{ item.month_info.month }}月</text>
+                    <text class="nc-iconfont !text-[24rpx] text-[#8c8f88]" :class="item.flag ? 'nc-icon-xiaV6xx' : 'nc-icon-shangV6xx-1'"></text>
                 </view>
                 <view v-show="item.flag">
-                    <template v-for="(subItem,subIndex) in item.month_data" :key="subItem.id">
-                        <view class="flex items-center ">
-                            <view class="w-[60rpx] h-[60rpx]">
-                                <image v-if="subItem.account_data > 0" :src="img('static/resource/images/member/point/detail/point_add.png')" class="w-[60rpx] h-[60rpx]"/>
-                                <image v-else :src="img('static/resource/images/member/point/detail/point_min.png')" class="w-[60rpx] h-[60rpx]"/>
-                            </view>
-                            <view class="from-type-name-wrap" :class="{'border-style' : subIndex}">
-                                <view class="flex-1">
-                                    <view class="text-[26rpx] text-[#333]">{{ subItem.from_type_name }}</view>
-                                    <view class="text-[24rpx] text-[var(--text-color-light9)] mt-[16rpx]">{{ subItem.create_time }}</view>
-                                </view>
-                                <view class="account-data-wrap price-font" :class="{ '!text-primary' : subItem.account_data > 0 }">{{ subItem.account_data > 0 ? '+' + subItem.account_data : subItem.account_data }}</view>
-                            </view>
+                    <view v-for="(subItem, subIndex) in item.month_data" :key="subItem.id" class="log-row" :class="{ 'has-border': subIndex > 0 }">
+                        <view class="log-ico">
+                            <text class="nc-iconfont nc-icon-jifenduihuanV6xx1"></text>
                         </view>
-                    </template>
+                        <view class="log-mid">
+                            <text class="log-name">{{ subItem.from_type_name }}</text>
+                            <text class="log-time">{{ subItem.create_time }}</text>
+                        </view>
+                        <text class="log-val price-font" :class="{ pos: subItem.account_data > 0 }">
+                            {{ subItem.account_data > 0 ? '+' + subItem.account_data : subItem.account_data }}
+                        </text>
+                    </view>
                 </view>
             </view>
-            <mescroll-empty :option="{tip : '暂无积分明细'}" v-if="!pointList.length && loading"></mescroll-empty>
+            <mescroll-empty :option="{ tip: '暂无积分明细' }" v-if="!pointList.length && loading"></mescroll-empty>
         </mescroll-body>
-        <!-- 时间选择 -->
         <select-date ref="selectDateRef" @confirm="confirmFn" />
     </view>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
-import { t } from '@/locale'
-import { redirect, img ,pxToRpx} from '@/utils/common';
+import { ref } from 'vue'
+import { pxToRpx } from '@/utils/common';
 import { getPointList, getPointType } from '@/app/api/member';
 import MescrollBody from '@/components/mescroll/mescroll-body/mescroll-body.vue';
 import MescrollEmpty from '@/components/mescroll/mescroll-empty/mescroll-empty.vue';
@@ -78,12 +76,13 @@ import useMescroll from '@/components/mescroll/hooks/useMescroll.js';
 import { onPageScroll, onReachBottom } from '@dcloudio/uni-app';
 import selectDate from '@/components/select-date/select-date.vue';
 
-const { mescrollInit, downCallback, getMescroll } = useMescroll(onPageScroll, onReachBottom);
+const { mescrollInit, getMescroll } = useMescroll(onPageScroll, onReachBottom);
 
 const from_type = ref('');
 const from_type_name = ref('')
 const amount_type = ref('all');
-const create_time = ref([])
+const create_time = ref<any[]>([])
+const timePreset = ref('all')
 const pointList = ref<Array<any>>([]);
 const mescrollRef = ref(null);
 const loading = ref<boolean>(false);
@@ -93,21 +92,15 @@ const typeList = ref([
     { name: '支出', status: 'disburse' }
 ])
 
-const mescrollTop = ref('0rpx');
-// 仅在页面渲染完成后计算一次高度
+const mescrollTop = ref('240rpx');
 const calculateMescrollTop = () => {
     const query = uni.createSelectorQuery()
-    query.select('.container').boundingClientRect(rect => {
-        if (rect) {
-            // 直接用头部实际高度
-            const topVal =  pxToRpx(rect.height) 
-            mescrollTop.value = topVal + 'rpx';
-        } else {
-            // 兜底用原有固定值
-            mescrollTop.value = '185rpx';
-        }
+    query.select('.container').boundingClientRect((rect: any) => {
+        if (rect) mescrollTop.value = pxToRpx(rect.height) + 'rpx';
+        else mescrollTop.value = '240rpx';
     }).exec();
 };
+
 const getPointListFn = (mescroll: any) => {
     let data = {
         page: mescroll.num,
@@ -118,55 +111,64 @@ const getPointListFn = (mescroll: any) => {
     };
     loading.value = false;
     getPointList(data).then((res: any) => {
-        let newArr = res.data.data;
+        let newArr = res.data.data || [];
         mescroll.endSuccess(newArr.length);
-        //设置列表数据
-        if (mescroll.num == 1) {
-            pointList.value = []; //如果是第一页需手动制空列表
-        }
-        pointList.value = pointList.value.concat(newArr);
-        pointList.value = pointList.value.map(item => {
-            item.flag = true
-            return item
-        })
+        if (mescroll.num == 1) pointList.value = [];
+        pointList.value = pointList.value.concat(newArr).map(item => ({ ...item, flag: true }));
         loading.value = true;
     }).catch(() => {
         loading.value = true;
-        mescroll.endErr(); // 请求失败, 结束加载
+        mescroll.endErr();
     })
 }
 
-const pointType = ref({})
+const pointType = ref<any>({})
 const getPointTypeFn = () => {
     getPointType('point').then((res: any) => {
-        pointType.value = res.data
+        pointType.value = res.data || {}
     })
     setTimeout(() => calculateMescrollTop(), 200);
 }
 getPointTypeFn()
-// 关键词搜索条件搜索
+
 const typePopup = ref(false)
 const searchTypeFn = (index: string = '', item: any = {}) => {
     from_type.value = index
-    from_type_name.value = item.name
+    from_type_name.value = item.name || ''
     typePopup.value = false
     pointList.value = [];
     getMescroll().resetUpScroll();
 }
-// 类型搜索
 const loadTypeFn = (type: string) => {
     amount_type.value = type;
     pointList.value = [];
     getMescroll().resetUpScroll();
 }
 
-//日期筛选
-const selectDateRef = ref()
+function fmtDate(d: Date) {
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+function pickPreset(key: string) {
+    timePreset.value = key
+    if (key === 'all') {
+        create_time.value = []
+    } else {
+        const end = new Date()
+        const start = new Date()
+        start.setMonth(start.getMonth() - (key === '1m' ? 1 : 3))
+        create_time.value = [fmtDate(start) + ' 00:00:00', fmtDate(end) + ' 23:59:59']
+    }
+    pointList.value = []
+    getMescroll().resetUpScroll()
+}
+
+const selectDateRef = ref<any>()
 const handleSelect = () => {
     selectDateRef.value.show = true
 }
-// 确定时间筛选
 const confirmFn = (data: any) => {
+    timePreset.value = 'custom'
     create_time.value = data;
     pointList.value = []
     getMescroll().resetUpScroll();
@@ -174,64 +176,28 @@ const confirmFn = (data: any) => {
 </script>
 
 <style lang="scss" scoped>
-:deep(.type-class .u-popup .u-transition) {
-    top: 86rpx !important;
-}
-.from-type-name {
-    flex: 1;
-    font-size: 24rpx;
-    line-height: 60rpx;
-    color: var(--text-color-light9);
+.pd-page { min-height: 100vh; background: #f5f5f5; color: #202120; }
+.container { background: #fff; }
+.filter-bar { padding: 16rpx 28rpx 8rpx; background: #fff; }
+.source-pill { display: flex; align-items: center; justify-content: space-between; height: 68rpx; padding: 0 24rpx; border-radius: 34rpx; background: #f5f5f5; }
+.source-txt { font-size: 25rpx; color: #999; &.selected { color: #202120; font-weight: 600; } }
 
-    &.selected {
-        color: #333 !important;
-    }
-}
-.type-item-wrap {
-    line-height: 80rpx;
-    font-size: 26rpx;
-    color: #333;
-    padding-left: 50rpx;
-    padding-right: 50rpx;
+.tab-bar { display: flex; align-items: center; border-bottom: 1rpx solid #f1f1f1; background: #fff; }
+.tab-item { flex: 1; position: relative; text-align: center; height: 80rpx; line-height: 80rpx; font-size: 28rpx; color: #8c8f88; &.active { color: #202120; font-weight: 700; } }
+.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 44rpx; height: 6rpx; border-radius: 3rpx; background: #202120; }
 
-    &.selected {
-        background-color: var(--primary-color-light);
-        color: var(--primary-color) !important;
-        font-weight: 500;
-    }
-}
-.amount-type-item-wrap {
-    padding-left: 30rpx;
-    padding-right: 30rpx;
-    background-color: #fff;
-    border-radius: 30rpx;
-    font-size: 24rpx;
-    line-height: 54rpx;
-    margin-right: 20rpx;
-    color: #333;
+.time-bar { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 28rpx; background: #f5f5f5; }
+.time-chip { display: flex; align-items: center; font-size: 24rpx; color: #8c8f88; &.on { color: #202120; font-weight: 700; } }
 
-    &.selected {
-        color: var(--primary-color) !important;
-        font-weight: 500;
-    }
-}
-.from-type-name-wrap {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    margin-left: 20rpx;
-    box-sizing: border-box;
-    padding-top: 30rpx;
-    padding-bottom: 30rpx;
-    border: none;
+.type-item-wrap { line-height: 82rpx; font-size: 26rpx; color: #333; padding: 0 40rpx; &.selected { background: #f4fce0; color: #202120; font-weight: 700; } }
 
-    &.border-style {
-        border: 2px solid #F0F2F8;
-    }
-}
-.account-data-wrap{
-    font-size: 36rpx;
-    font-weight: 500;
-    color: #03B521;
-}
+.month-card { margin: 16rpx 24rpx; padding: 24rpx 28rpx; border-radius: 20rpx; background: #fff; }
+.month-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12rpx; }
+.month-title { font-size: 28rpx; font-weight: 700; color: #202120; }
+.log-row { display: flex; align-items: center; gap: 20rpx; padding: 22rpx 0; &.has-border { border-top: 1rpx solid #f3f3f1; } }
+.log-ico { width: 64rpx; height: 64rpx; border-radius: 50%; background: #f4f5f2; display: flex; align-items: center; justify-content: center; color: #202120; font-size: 30rpx; flex-shrink: 0; }
+.log-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.log-name { font-size: 27rpx; font-weight: 600; color: #202120; }
+.log-time { margin-top: 8rpx; font-size: 22rpx; color: #999; }
+.log-val { font-size: 32rpx; font-weight: 800; color: #202120; flex-shrink: 0; &.pos { color: #202120; } }
 </style>

@@ -3,7 +3,7 @@
     <view class="top" :style="{ paddingTop: `${navTop}px` }">
       <view class="nav-row" :style="{ height: `${navHeight}px` }">
         <view class="gear-btn" @click="go('/addon/baijia_tools/pages/setting/index')">
-          <text class="gear-icon">⚙</text>
+          <text class="nc-iconfont nc-icon-shezhiV6xx1 gear-icon"></text>
         </view>
       </view>
       <view class="profile">
@@ -51,15 +51,19 @@
         </view>
       </view>
 
-      <!-- 等级兔切换卡片 -->
-      <view class="rabbit-card">
-        <view class="rabbit-arrow" :class="{ disabled: tierIdx <= 0 }" @click="stepTier(-1)">◀</view>
-        <view class="rabbit-info" @click="need('/app/pages/member/level')">
-          <text class="rabbit-title">{{ currentTier.title }}</text>
-          <text class="rabbit-sub">{{ tierIdx === myTierIdx ? '当前等级' : (tierIdx < myTierIdx ? '已解锁等级' : `成长值满 ${currentTier.minGrowth} 解锁`) }}</text>
-        </view>
-        <image class="rabbit-img" :src="currentTier.img" mode="aspectFit" @click="need('/app/pages/member/level')" />
-        <view class="rabbit-arrow" :class="{ disabled: tierIdx >= RABBIT_TIERS.length - 1 }" @click="stepTier(1)">▶</view>
+      <!-- 等级兔左右滑动卡片 -->
+      <view class="rabbit-wrap">
+        <view class="rabbit-arrow" :class="{ disabled: tierIdx <= 0 }" @click="stepTier(-1)">‹</view>
+        <swiper class="rabbit-swiper" :current="tierIdx" @change="onTierSwipe" circular="false">
+          <swiper-item v-for="(tier, idx) in RABBIT_TIERS" :key="tier.id" class="rabbit-slide" @click="need('/app/pages/member/level')">
+            <view class="rabbit-info">
+              <text class="rabbit-title">{{ tier.title }}</text>
+              <text class="rabbit-sub">{{ idx === myTierIdx ? '当前等级' : (idx < myTierIdx ? '已解锁等级' : `成长值满 ${tier.minGrowth} 解锁`) }}</text>
+            </view>
+            <image class="rabbit-img" :src="tier.img" mode="aspectFit" />
+          </swiper-item>
+        </swiper>
+        <view class="rabbit-arrow" :class="{ disabled: tierIdx >= RABBIT_TIERS.length - 1 }" @click="stepTier(1)">›</view>
       </view>
 
       <view v-if="perks.length" class="perks">
@@ -170,6 +174,10 @@ function stepTier(delta) {
   const next = tierIdx.value + delta
   if (next >= 0 && next < RABBIT_TIERS.length) tierIdx.value = next
 }
+function onTierSwipe(e) {
+  const idx = Number(e?.detail?.current)
+  if (!Number.isNaN(idx) && idx >= 0 && idx < RABBIT_TIERS.length) tierIdx.value = idx
+}
 
 onShow(() => {
   if (!memberStore.token) {
@@ -249,13 +257,15 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 .milktea-icon { width: 64rpx; height: 74rpx; }
 .milktea-text { margin-top: 8rpx; font-size: 22rpx; font-weight: 600; color: #3c4520; }
 
-.rabbit-card { display: flex; align-items: center; padding: 28rpx 0 24rpx; border-bottom: 1rpx solid #f1f0eb; }
-.rabbit-arrow { width: 48rpx; height: 64rpx; display: flex; align-items: center; justify-content: center; font-size: 24rpx; color: #202120; flex-shrink: 0; }
-.rabbit-arrow.disabled { opacity: 0.25; }
-.rabbit-info { flex: 1; padding: 0 12rpx; }
-.rabbit-title { display: block; font-size: 40rpx; font-weight: 800; color: #202120; }
-.rabbit-sub { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 8rpx; }
-.rabbit-img { width: 132rpx; height: 132rpx; flex-shrink: 0; margin-right: 12rpx; }
+.rabbit-wrap { display: flex; align-items: center; margin-top: 24rpx; padding: 12rpx 0 18rpx; border-bottom: 1rpx solid #f1f0eb; }
+.rabbit-arrow { width: 40rpx; height: 80rpx; display: flex; align-items: center; justify-content: center; font-size: 36rpx; color: #202120; flex-shrink: 0; }
+.rabbit-arrow.disabled { opacity: 0.2; }
+.rabbit-swiper { flex: 1; height: 152rpx; min-width: 0; }
+.rabbit-slide { display: flex; align-items: center; justify-content: space-between; padding: 0 12rpx; box-sizing: border-box; }
+.rabbit-info { flex: 1; min-width: 0; padding-right: 16rpx; }
+.rabbit-title { display: block; font-size: 40rpx; font-weight: 800; color: #202120; line-height: 1.25; }
+.rabbit-sub { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 10rpx; }
+.rabbit-img { width: 136rpx; height: 136rpx; flex-shrink: 0; }
 
 .perks { display: flex; flex-wrap: wrap; gap: 16rpx 32rpx; padding: 20rpx 0 0; }
 .perk { display: flex; align-items: center; font-size: 24rpx; }

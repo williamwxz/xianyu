@@ -1,98 +1,91 @@
 <template>
-    <view class="bg-[var(--page-bg-color)] min-h-[100vh]" :style="themeColor()">
+    <view class="pt-page" :style="themeColor()">
         <template v-if="!loading">
-            <view class="w-full bg-[var(--page-bg-color)]">
-                <view class="pb-[210rpx] relative" :style="headerStyle">
-                    <!-- #ifdef MP-WEIXIN || APP-PLUS -->
-                    <top-tabbar :data="param" :scrollBool="topTabarObj.getScrollBool()" class="top-header" />
-                    <!-- #endif -->
-                    <view class="text-[70rpx] leading-[90rpx] text-[#fff] pl-[60rpx] font-500 pt-[77rpx] price-font">{{ pointInfo.point || 0 }}</view>
-                    <view class="flex items-center pl-[60rpx]">
-                        <image class="h-[36rpx] w-[36rpx] -mb-[4rpx]" :src="img('static/resource/images/member/point/icon.png')" mode="heightFix" />
-                        <view class="text-[26rpx] leading-[36rpx] text-[#fff] ml-[10rpx]">我的积分</view>
-                    </view>
-                    <view class="side-tab" :style="{top: topStyle}" @click="toLink('/app/pages/member/point_detail')">
-                        <text class="nc-iconfont nc-icon-jifenduihuanV6xx1 icon"></text>
-                        <text class="desc">积分明细</text>
-                    </view>
-                </view>
-                <view class="sidebar-margin flex flex-col mt-[-178rpx] relative">
-                    <view class="w-[322rpx] h-[80rpx] text-[30rpx] text-[#333] font-500 box-border pl-[30rpx] pt-[var(--pad-top-m)] rounded-tl-[var(--rounded-big)] overflow-hidden mb-[-2rpx]"
-                        :style="{backgroundImage: 'url(' + img('static/resource/images/member/point/top_bg.png') + ') ',backgroundSize: '100% 100%',backgroundRepeat: 'no-repeat'}">
-                        <text class="leading-[42rpx]">积分详情</text>
-                    </view>
-                    <view class="flex items-center px-[30rpx] rounded-[var(--rounded-big)] !rounded-tl-none bg-[#fff] h-[173rpx] box-border">
-                        <view class="w-[196rpx] flex-shrink-0 text-center">
-                            <view class="text-[#333] text-[42rpx] leading-[54rpx] price-font">{{ pointInfo.point_get || 0 }}</view>
-                            <view class="mt-[8rpx] text-[var(--text-color-light6)] text-[26rpx] leading-[36rpx] font-400">累计积分</view>
-                        </view>
-                        <view class="w-[1rpx] h-[50rpx] flex-shrink-0 bg-[var(--temp-bg)] mx-[10rpx]"></view>
-                        <view class="w-[196rpx] flex-shrink-0 text-center">
-                            <view class="text-[#333] text-[42rpx] leading-[54rpx] price-font">{{ pointInfo.use || 0 }}</view>
-                            <view class="mt-[8rpx] text-[var(--text-color-light6)] text-[26rpx] leading-[36rpx] font-400">累计消费</view>
-                        </view>
-                        <view class="w-[1rpx] h-[50rpx] flex-shrink-0 bg-[var(--temp-bg)] mx-[10rpx]"></view>
-                        <view class="w-[196rpx] min-w-[209.33rpx] flex-shrink-0 text-center">
-                            <view class="text-[#333] text-[42rpx] leading-[54rpx] price-font">{{ pointInfo.point || 0 }}</view>
-                            <view class="mt-[8rpx] text-[var(--text-color-light6)] text-[26rpx] leading-[36rpx] font-400">可用积分</view>
+            <view class="pt-hero">
+                <!-- #ifdef MP-WEIXIN || APP-PLUS -->
+                <top-tabbar :data="param" :scrollBool="topTabarObj.getScrollBool()" class="top-header" />
+                <!-- #endif -->
+                <view class="hero-row">
+                    <view class="hero-left">
+                        <text class="hero-num price-font">{{ pointInfo.point || 0 }}</text>
+                        <view class="hero-sub">
+                            <text class="star-dot">★</text>
+                            <text class="hero-label">我的积分</text>
                         </view>
                     </view>
-                </view>
-            </view>
-            <view class="mt-[var(--top-m)] sidebar-margin card-template">
-                <view class="title">热门活动</view>
-                <view class="mt-[60rpx] flex justify-between">
-                    <view class="w-[200rpx] h-[253rpx] box-border pt-[69rpx] relative text-center"
-                          :style="{backgroundImage: 'url(' + img('static/resource/images/member/point/activity_1.png') + ') ', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat'}">
-                        <image class="h-[78rpx] w-[78rpx] absolute left-[65rpx] top-[-21rpx]" :src="img('static/resource/images/member/point/activity_icon_1.png')" mode="heightFix" />
-                        <view class="text-[28rpx] leading-[39rpx] text-[#333]">每日赚积分</view>
-                        <view class="mt-[10rpx] text-[24rpx] leading-[34rpx] text-[var(--text-color-light6)]">每日签到</view>
-                        <view class="w-full flex justify-center mt-[20rpx]">
-                            <button class="h-[54rpx] !m-0 rounded-[100rpx] text-[24rpx] flex-center !text-[#fff]"
-                                    shape="circle" :style="{background: 'linear-gradient( 94deg, #FB7939 0%, #FE120E 99%), #EF000C'}"
-                                    @click="toLink('/app/pages/member/sign_in')">去签到</button>
-                        </view>
-                    </view>
-                    <view class="w-[200rpx] h-[253rpx] box-border pt-[69rpx] relative text-center"
-                          :style="{backgroundImage: 'url(' + img('static/resource/images/member/point/activity_2.png') + ') ', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat'}">
-                        <image class="h-[78rpx] w-[78rpx] absolute left-[65rpx] top-[-21rpx]" :src="img('static/resource/images/member/point/activity_icon_2.png')" mode="heightFix" />
-                        <view class="text-[28rpx] leading-[39rpx] text-[#333]">积分当钱花</view>
-                        <view class="mt-[10rpx] text-[24rpx] leading-[34rpx] text-[var(--text-color-light6)]">抵扣部分费用</view>
-                        <view class="w-full flex justify-center mt-[20rpx]">
-                            <button class="h-[54rpx] !m-0 rounded-[100rpx] text-[24rpx] flex-center !text-[#fff]" shape="circle"
-                                    :style="{background: 'linear-gradient( 94deg, #FB7939 0%, #FE120E 99%), #EF000C'}"
-                                    @click="toLink('/addon/shop/pages/point/index')">去兑换</button>
-                        </view>
-                    </view>
-                    <view class="w-[200rpx] h-[253rpx] box-border pt-[69rpx] relative text-center"
-                          :style="{backgroundImage: 'url(' + img('static/resource/images/member/point/activity_3.png') + ') ', backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat'}">
-                        <image class="h-[78rpx] w-[78rpx] absolute left-[65rpx] top-[-21rpx]" :src="img('static/resource/images/member/point/icon.png')" mode="heightFix" />
-                        <view class="text-[28rpx] leading-[39rpx] text-[#333]">购物返积分</view>
-                        <view class="mt-[10rpx] text-[24rpx] leading-[34rpx] text-[var(--text-color-light6)]">下单得积分</view>
-                        <view class="w-full flex justify-center mt-[20rpx]">
-                            <button class="h-[54rpx] !m-0 rounded-[100rpx] text-[24rpx] flex-center !text-[#fff]"
-                                    shape="circle" :style="{background: 'linear-gradient( 94deg, #FB7939 0%, #FE120E 99%), #EF000C'}"
-                                    @click="toLink('/addon/shop/pages/goods/list')">去逛逛</button>
-                        </view>
-                    </view>
+                    <image class="hero-rabbit" src="/addon/baijia_tools/static/design/mine/rabbit-1.png" mode="aspectFit" />
                 </view>
             </view>
 
-            <view class="mt-[var(--top-m)] sidebar-margin card-template" v-if="pointList.length">
-                <view class="title">做任务领积分</view>
-                <template v-for="(item,index) in pointList">
-                    <view class="flex items-center justify-between mt-[30rpx]">
-                        <view class="flex items-center flex-1">
-                            <image class="h-[80rpx] w-[80rpx]" :src="img(item.icon||'')" mode="heightFix" />
-                            <view class="flex flex-col ml-[20rpx]">
-                                <text class="text-[28rpx]">{{ item.title }}</text>
-                                <view class="mt-[14rpx] text-[var(--text-color-light6)] text-[24rpx] font-400">{{ item.desc }}</view>
-                            </view>
+            <view class="pt-body">
+                <view class="sec-card">
+                    <view class="sec-head">
+                        <text class="sec-title">积分详情</text>
+                        <view class="sec-more" @click="toLink('/app/pages/member/point_detail')">
+                            <text>积分明细</text>
+                            <text class="sec-arr">›</text>
                         </view>
-                        <button v-if="item.button" class="h-[54rpx] !m-0 rounded-[40rpx] text-[24rpx] flex-center !text-[#fff] primary-btn-bg"
-                                shape="circle" @click="toLink(item.button.wap_redirect)">{{ item.button.text }}</button>
                     </view>
-                </template>
+                    <view class="stat-row">
+                        <view class="stat-col">
+                            <text class="stat-num price-font">{{ pointInfo.point_get || 0 }}</text>
+                            <text class="stat-lbl">累计积分</text>
+                        </view>
+                        <view class="stat-col">
+                            <text class="stat-num price-font">{{ pointInfo.use || 0 }}</text>
+                            <text class="stat-lbl">累计消耗</text>
+                        </view>
+                        <view class="stat-col">
+                            <text class="stat-num price-font">{{ pointInfo.point || 0 }}</text>
+                            <text class="stat-lbl">可用积分</text>
+                        </view>
+                    </view>
+                </view>
+
+                <view class="sec-card">
+                    <view class="sec-head">
+                        <text class="sec-title">热门活动</text>
+                    </view>
+                    <view class="act-grid">
+                        <view class="act-item" @click="toLink('/app/pages/member/sign_in')">
+                            <view class="act-ico"><text class="nc-iconfont nc-icon-a-riliV6xx-36 act-glyph"></text></view>
+                            <text class="act-title">每日赚积分</text>
+                            <text class="act-sub">每日签到</text>
+                            <view class="act-pill">去签到</view>
+                        </view>
+                        <view class="act-item" @click="toLink('/addon/baijia_tools/pages/mine/tasks')">
+                            <view class="act-ico"><text class="nc-iconfont nc-icon-jifenduihuanV6xx1 act-glyph"></text></view>
+                            <text class="act-title">积分当钱花</text>
+                            <text class="act-sub">抵扣部分费用</text>
+                            <view class="act-pill">去兑换</view>
+                        </view>
+                        <view class="act-item" @click="toLink('/addon/baijia_tools/pages/home/index')">
+                            <view class="act-ico"><text class="nc-iconfont nc-icon-shangpinV6xx act-glyph"></text></view>
+                            <text class="act-title">购物返积分</text>
+                            <text class="act-sub">下单得积分</text>
+                            <view class="act-pill">去逛逛</view>
+                        </view>
+                    </view>
+                </view>
+
+                <view class="sec-card" v-if="pointList.length">
+                    <view class="sec-head">
+                        <text class="sec-title">做任务领积分</text>
+                        <view class="sec-more" @click="toLink('/addon/baijia_tools/pages/mine/tasks')">
+                            <text>全部任务</text>
+                            <text class="sec-arr">›</text>
+                        </view>
+                    </view>
+                    <view v-for="(item, index) in pointList" :key="index" class="task-row">
+                        <image v-if="item.icon" class="task-ico" :src="img(item.icon)" mode="aspectFit" />
+                        <view v-else class="task-ico task-ico-fallback"><text class="nc-iconfont nc-icon-jifenduihuanV6xx1"></text></view>
+                        <view class="task-copy">
+                            <text class="task-title">{{ item.title }}</text>
+                            <text class="task-desc">{{ item.desc }}</text>
+                        </view>
+                        <button v-if="item.button" class="task-btn" @click="toLink(item.button.wap_redirect)">{{ item.button.text }}</button>
+                    </view>
+                </view>
             </view>
         </template>
         <loading-page :loading="loading"></loading-page>
@@ -100,47 +93,23 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { t } from '@/locale'
-import { redirect, img, pxToRpx } from '@/utils/common';
+import { redirect, img } from '@/utils/common';
 import { getMemberAccountPointcount, getTaskPoint } from '@/app/api/member';
 import { topTabar } from '@/utils/topTabbar'
-import useSystemStore from "@/stores/system";
 
-/********* 自定义头部 - start ***********/
 const topTabarObj = topTabar()
 let param = topTabarObj.setTopTabbarParam({ title: '我的积分' })
-/********* 自定义头部 - end ***********/
 
-const systemStore = useSystemStore()
-const headerStyle = computed(() => {
-    return {
-        backgroundImage: 'url(' + img('static/resource/images/member/point/point_bg.png') + ') ',
-        backgroundSize: 'cover',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'bottom',
-        // paddingTop:Object.keys(systemStore.menuButtonInfo).length?(Number(systemStore.menuButtonInfo.height) * 2 + systemStore.menuButtonInfo.top * 2 + 77)+'rpx':'77rpx',
-    }
-})
-const topStyle = computed(() => {
-    let style = Object.keys(systemStore.menuButtonInfo).length ? (pxToRpx(Number(systemStore.menuButtonInfo.height)) + pxToRpx(systemStore.menuButtonInfo.top) + 50) + 'rpx' : '50rpx'
-    // #ifdef APP-PLUS
-    style = '120rpx'
-    // #endif
-    return style
-})
-
-//个人积分信息
-const pointInfo = ref({});
-//积分任务
-const pointList = ref([]);
+const pointInfo = ref<any>({});
+const pointList = ref<any[]>([]);
 const loading = ref(true)
-onLoad(async() => {
+onLoad(async () => {
     let pointInfoRes: any = await getMemberAccountPointcount()
     let pointListRes: any = await getTaskPoint()
-    pointInfo.value = pointInfoRes.data
-    pointList.value = pointListRes.data
+    pointInfo.value = pointInfoRes.data || {}
+    pointList.value = pointListRes.data || []
     loading.value = false
 })
 const toLink = (url = '', param = {}) => {
@@ -149,7 +118,44 @@ const toLink = (url = '', param = {}) => {
 </script>
 
 <style lang="scss" scoped>
-.bg-color {
-    background-color: rgba(102, 102, 102, 0.4);
-}
+.pt-page { min-height: 100vh; background: #fff; color: #202120; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); }
+.pt-hero { background: linear-gradient(180deg, #dffb63 0%, #f1ffc0 72%, #fff 100%); padding-bottom: 24rpx; }
+.hero-row { display: flex; align-items: center; justify-content: space-between; padding: 36rpx 40rpx 20rpx; }
+.hero-left { display: flex; flex-direction: column; }
+.hero-num { font-size: 72rpx; font-weight: 800; line-height: 1.1; color: #202120; }
+.hero-sub { display: flex; align-items: center; gap: 8rpx; margin-top: 12rpx; }
+.star-dot { width: 32rpx; height: 32rpx; line-height: 32rpx; text-align: center; border-radius: 50%; background: #ffd43b; color: #fff; font-size: 20rpx; }
+.hero-label { font-size: 25rpx; color: #5b6052; }
+.hero-rabbit { width: 164rpx; height: 164rpx; flex-shrink: 0; }
+
+.pt-body { padding: 0 32rpx; }
+.sec-card { padding: 28rpx 0; border-bottom: 1rpx solid #f3f3f0; }
+.sec-card:last-child { border-bottom: none; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28rpx; }
+.sec-title { font-size: 32rpx; font-weight: 800; color: #202120; }
+.sec-more { display: flex; align-items: center; gap: 4rpx; font-size: 24rpx; color: #8c8f88; }
+.sec-arr { font-size: 28rpx; }
+
+.stat-row { display: flex; align-items: center; padding: 8rpx 0; }
+.stat-col { flex: 1; text-align: center; display: flex; flex-direction: column; }
+.stat-num { font-size: 40rpx; font-weight: 800; color: #202120; }
+.stat-lbl { margin-top: 8rpx; font-size: 23rpx; color: #8c8f88; }
+
+.act-grid { display: flex; gap: 16rpx; }
+.act-item { flex: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 20rpx 10rpx; border-radius: 20rpx; background: #fafbf7; }
+.act-ico { width: 72rpx; height: 72rpx; border-radius: 20rpx; background: #f0f9d4; display: flex; align-items: center; justify-content: center; margin-bottom: 12rpx; }
+.act-glyph { font-size: 36rpx; color: #202120; }
+.act-title { font-size: 26rpx; font-weight: 700; color: #202120; }
+.act-sub { margin-top: 6rpx; font-size: 21rpx; color: #8c8f88; }
+.act-pill { margin-top: 16rpx; padding: 8rpx 26rpx; border-radius: 24rpx; background: #d4fa20; color: #202120; font-size: 22rpx; font-weight: 700; }
+
+.task-row { display: flex; align-items: center; gap: 20rpx; padding: 20rpx 0; border-bottom: 1rpx solid #f5f5f2; }
+.task-row:last-child { border-bottom: none; }
+.task-ico { width: 64rpx; height: 64rpx; border-radius: 50%; background: #f6f7f2; flex-shrink: 0; }
+.task-ico-fallback { display: flex; align-items: center; justify-content: center; color: #202120; font-size: 32rpx; }
+.task-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.task-title { font-size: 28rpx; font-weight: 700; color: #202120; }
+.task-desc { margin-top: 6rpx; font-size: 22rpx; color: #8c8f88; }
+.task-btn { margin: 0; padding: 0 28rpx; height: 56rpx; line-height: 56rpx; border-radius: 28rpx; background: #202120; color: #fff; font-size: 23rpx; font-weight: 600; flex-shrink: 0; }
+.task-btn::after { border: none; }
 </style>
