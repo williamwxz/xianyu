@@ -17,7 +17,7 @@
     <view class="body">
       <text class="sec-h">每日签到</text>
       <view class="task-card" @click="need('/app/pages/member/sign_in')">
-        <view class="t-ico">📅</view>
+        <view class="t-ico"><image class="t-img" src="/addon/baijia_tools/static/design/mine/point.png" mode="aspectFit" /></view>
         <view class="t-copy">
           <text class="t-title">每日签到领积分与成长值</text>
           <text class="t-sub">连续签到解锁更高等级兔与权益</text>
@@ -27,7 +27,7 @@
 
       <text class="sec-h">省钱与成长任务</text>
       <view v-for="task in TASKS" :key="task.title" class="task-card" @click="run(task)">
-        <view class="t-ico">{{ task.icon }}</view>
+        <view class="t-ico"><image class="t-img" :src="task.icon" mode="aspectFit" /></view>
         <view class="t-copy">
           <text class="t-title">{{ task.title }}</text>
           <text class="t-sub">{{ task.sub }}</text>
@@ -49,10 +49,10 @@ const memberStore = useMemberStore()
 const info = computed(() => memberStore.info)
 
 const TASKS = [
-  { icon: '🍔', title: '大牌餐饮在线点单', sub: '肯德基到店自取免排队，消费累积成长值', cta: '去点单', url: '/addon/baijia_tools/pages/dining/index?brand=kfc' },
-  { icon: '🎬', title: '特惠电影在线选座', sub: '热映大片特惠购票，边省边涨成长值', cta: '看排片', url: '/addon/baijia_tools/pages/movie/index' },
-  { icon: '🤝', title: '邀请好友一起省', sub: '好友首单结算享 5% 推广佣金，二级另得 1%', cta: '去邀请', url: '/addon/baijia_tools/pages/promotion/invite', needLogin: true },
-  { icon: '📝', title: '完善个人资料', sub: '补充微信号与生日信息，方便导师联系', cta: '去完善', url: '/addon/baijia_tools/pages/profile/index', needLogin: true }
+  { icon: '/addon/baijia_tools/static/design/grid/kfc.png', title: '大牌餐饮在线点单', sub: '肯德基/麦当劳/星巴克到店自取免排队', cta: '去点单', url: '/addon/baijia_tools/pages/dining/index?brand=kfc' },
+  { icon: '/addon/baijia_tools/static/design/card-movie.png', title: '特惠电影在线选座', sub: '热映大片特惠购票，边省边涨成长值', cta: '看排片', url: '/addon/baijia_tools/pages/movie/index' },
+  { icon: '/addon/baijia_tools/static/design/mine/invite.png', title: '邀请好友一起省', sub: '好友首单结算享 5% 推广佣金，二级另得 1%', cta: '去邀请', url: '/addon/baijia_tools/pages/promotion/invite', needLogin: true },
+  { icon: '/addon/baijia_tools/static/design/mine/help.png', title: '完善个人资料', sub: '补充微信号与生日信息，方便导师联系', cta: '去完善', url: '/addon/baijia_tools/pages/profile/index', needLogin: true }
 ]
 
 const login = () => useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/mine/tasks' })
@@ -76,7 +76,8 @@ onShow(() => {
 .body { padding: 8rpx 28rpx; }
 .sec-h { display: block; font-size: 30rpx; font-weight: 800; margin: 28rpx 0 16rpx 8rpx; }
 .task-card { display: flex; align-items: center; gap: 20rpx; background: #fff; border-radius: 24rpx; padding: 26rpx 24rpx; margin-bottom: 16rpx; }
-.t-ico { width: 76rpx; height: 76rpx; border-radius: 20rpx; background: #f5fce0; font-size: 38rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.t-ico { width: 76rpx; height: 76rpx; border-radius: 20rpx; background: #f5fce0; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.t-img { width: 44rpx; height: 44rpx; }
 .t-copy { flex: 1; min-width: 0; }
 .t-title { display: block; font-size: 28rpx; font-weight: 700; }
 .t-sub { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 6rpx; line-height: 1.4; }

@@ -36,11 +36,14 @@
                 <text class="price-num">{{ (item.price_fen / 100).toFixed(2) }}</text>
                 <text v-if="item.original_price_fen > item.price_fen" class="orig-price">原价{{ (item.original_price_fen / 100).toFixed(0) }}元</text>
               </view>
-              <button
-                :class="['add-btn', !item.available ? 'is-off' : '']"
-                :disabled="busy || !item.available"
-                @click="choose(item)"
-              >{{ item.available ? '+' : '售罄' }}</button>
+              <view class="add-wrap">
+                <text v-if="itemQty(item.id)" class="in-cart-qty">{{ itemQty(item.id) }}</text>
+                <button
+                  :class="['add-btn', !item.available ? 'is-off' : '']"
+                  :disabled="busy || !item.available"
+                  @click="choose(item)"
+                >{{ item.available ? '+' : '售罄' }}</button>
+              </view>
             </view>
           </view>
         </view>
@@ -96,7 +99,7 @@
     <view v-if="cart.length" class="cart-bar">
       <view class="cart-left" @click="showCart = !showCart">
         <view class="bag-badge">
-          <text class="bag-ico">🛍️</text>
+          <text class="nc-iconfont nc-icon-gouwucheV6xx1 bag-ico"></text>
           <text class="bag-num">{{ totalCount }}</text>
         </view>
         <view class="cart-total">
@@ -157,8 +160,13 @@ function saveYuan(item) {
   return ((item.original_price_fen - item.price_fen) / 100).toFixed(2)
 }
 
+const itemQty = id => cart.value.filter(e => e.goods.linkId === id).reduce((s, e) => s + (e.goods.quantity || 1), 0)
 const totalCount = computed(() => cart.value.reduce((s, e) => s + (e.goods.quantity || 1), 0))
 const estTotalFen = computed(() => cart.value.reduce((s, e) => s + (e.goods.quantity || 1) * (e.priceFen || 0), 0))
+
+function vibrate() {
+  try { uni.vibrateShort({ type: 'light' }) } catch {}
+}
 
 const children = computed(() => (draft.value?.detail.groupItemList || []).filter(o => !Number(o.disabledStatus)).map(o => ({ ...o, label: o.showNameCn || o.nameCn || o.menuCn || o.name || o.linkId })))
 const variant = computed(() => children.value[draft.value?.child])
@@ -235,8 +243,8 @@ function add() {
   }
   const key = JSON.stringify(goods)
   const existing = cart.value.find(i => i.key === key)
-  if (existing && existing.goods.quantity < 99) { existing.goods.quantity++; toast('已加入餐单') }
-  else if (!existing && cart.value.length < 20) { cart.value.push({ key, goods, label: labels.join(' · '), priceFen: item.price_fen || 0 }); toast('已加入餐单') }
+  if (existing && existing.goods.quantity < 99) { existing.goods.quantity++; vibrate(); toast('已加入餐单') }
+  else if (!existing && cart.value.length < 20) { cart.value.push({ key, goods, label: labels.join(' · '), priceFen: item.price_fen || 0 }); vibrate(); toast('已加入餐单') }
   else return toast('餐品数量已达上限')
   draft.value = null
 }
@@ -294,6 +302,8 @@ async function checkout() {
 .price-sym { font-size: 22rpx; font-weight: 700; color: #e53935; }
 .price-num { font-size: 32rpx; font-weight: 800; color: #e53935; line-height: 1; }
 .orig-price { margin-left: 6rpx; font-size: 21rpx; color: #9e9e9e; text-decoration: line-through; }
+.add-wrap { display: flex; align-items: center; gap: 10rpx; flex-shrink: 0; }
+.in-cart-qty { font-size: 24rpx; font-weight: 800; color: #202120; min-width: 24rpx; text-align: center; }
 .add-btn { margin: 0; padding: 0; width: 46rpx; height: 46rpx; line-height: 44rpx; text-align: center; border-radius: 50%; background: #202120; color: #fff; font-size: 32rpx; font-weight: 700; flex-shrink: 0; }
 .add-btn.is-off { width: auto; padding: 0 14rpx; border-radius: 22rpx; background: #e8e8e6; color: #999; font-size: 20rpx; }
 .add-btn::after, .more-btn::after, .btn-cancel::after, .btn-confirm::after, .cart-go::after { border: none; }

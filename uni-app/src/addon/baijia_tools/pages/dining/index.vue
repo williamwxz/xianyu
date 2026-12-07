@@ -16,13 +16,13 @@
           </view>
         </view>
         <view class="steps">
-          <view class="step"><text class="step-ico">🏪</text><text class="step-txt">选择餐厅</text></view>
+          <view class="step"><text class="nc-iconfont nc-icon-mendianV6xx step-ico"></text><text class="step-txt">选择餐厅</text></view>
           <text class="step-arr">›</text>
-          <view class="step"><text class="step-ico">🍔</text><text class="step-txt">选择产品</text></view>
+          <view class="step"><text class="nc-iconfont nc-icon-shangpinV6xx step-ico"></text><text class="step-txt">选择产品</text></view>
           <text class="step-arr">›</text>
-          <view class="step"><text class="step-ico">🕒</text><text class="step-txt">等待取餐码</text></view>
+          <view class="step"><text class="nc-iconfont nc-icon-a-riliV6xx-36 step-ico"></text><text class="step-txt">等待取餐码</text></view>
           <text class="step-arr">›</text>
-          <view class="step"><text class="step-ico">🛍️</text><text class="step-txt">到店取餐</text></view>
+          <view class="step"><text class="nc-iconfont nc-icon-gouwucheV6xx1 step-ico"></text><text class="step-txt">到店取餐</text></view>
         </view>
       </view>
 
@@ -73,12 +73,12 @@
 
       <view class="foot-bar">
         <button class="foot-btn" open-type="contact">
-          <text class="foot-ico">🎧</text>
+          <text class="nc-iconfont nc-icon-kefuV6xx1 foot-ico"></text>
           <text>在线客服</text>
         </button>
         <view class="foot-sep" />
         <view class="foot-btn" @click="goOrders">
-          <text class="foot-ico">📋</text>
+          <text class="nc-iconfont nc-icon-dingdanV6xx foot-ico"></text>
           <text>我的订单</text>
         </view>
       </view>

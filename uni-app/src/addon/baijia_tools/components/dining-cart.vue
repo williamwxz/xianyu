@@ -36,11 +36,14 @@
                 <text class="price-num">{{ (item.price_fen / 100).toFixed(2) }}</text>
                 <text v-if="item.original_price_fen > item.price_fen" class="orig-price">原价{{ (item.original_price_fen / 100).toFixed(0) }}元</text>
               </view>
-              <button
-                :class="['add-btn', !item.available ? 'is-off' : '']"
-                :disabled="busy || !item.available"
-                @click="choose(item)"
-              >{{ item.available ? '+' : '售罄' }}</button>
+              <view class="add-wrap">
+                <text v-if="itemQty(item.id)" class="in-cart-qty">{{ itemQty(item.id) }}</text>
+                <button
+                  :class="['add-btn', !item.available ? 'is-off' : '']"
+                  :disabled="busy || !item.available"
+                  @click="choose(item)"
+                >{{ item.available ? '+' : '售罄' }}</button>
+              </view>
             </view>
           </view>
         </view>
@@ -134,7 +137,7 @@
     <view v-if="cart.length" class="cart-bar">
       <view class="cart-left" @click="showCart = !showCart">
         <view class="bag-badge">
-          <text class="bag-ico">🛍️</text>
+          <text class="nc-iconfont nc-icon-gouwucheV6xx1 bag-ico"></text>
           <text class="bag-num">{{ totalCount }}</text>
         </view>
         <view class="cart-total">
@@ -200,9 +203,20 @@ function qtyKey() {
   if (props.brand === 'starbucks') return 'num'
   return 'count'
 }
+function idKey() {
+  if (props.brand === 'mcdonalds') return 'code'
+  if (props.brand === 'starbucks') return 'productId'
+  if (props.brand === 'nayuki') return 'itemId'
+  return 'linkId'
+}
 const entryQty = entry => entry.goods[qtyKey()] || 1
+const itemQty = id => cart.value.filter(e => e.goods[idKey()] === id).reduce((s, e) => s + entryQty(e), 0)
 const totalCount = computed(() => cart.value.reduce((s, e) => s + entryQty(e), 0))
 const estTotalFen = computed(() => cart.value.reduce((s, e) => s + entryQty(e) * (e.priceFen || 0), 0))
+
+function vibrate() {
+  try { uni.vibrateShort({ type: 'light' }) } catch {}
+}
 
 function pushCart(goods, label, priceFen) {
   const k = qtyKey()
@@ -211,11 +225,13 @@ function pushCart(goods, label, priceFen) {
   const existing = cart.value.find(e => e.key === key)
   if (existing && existing.goods[k] < 99) {
     existing.goods[k]++
+    vibrate()
     toast('已加入餐单')
     return true
   }
   if (!existing && cart.value.length < 20) {
     cart.value.push({ key, goods: { ...goods }, label, priceFen: priceFen || 0 })
+    vibrate()
     toast('已加入餐单')
     return true
   }
@@ -262,18 +278,35 @@ async function choose(item) {
 
     if (props.brand === 'mcdonalds') {
       const rounds = (detail.comboItems || []).map(c => {
-        const options = (c.comboProducts || []).map(p => ({ code: String(p.code), name: p.name || String(p.code), isDefault: !!p.isDefault }))
+        const options = (c.comboProducts || []).map(p => ({ code: String(p.code), name: p.name || String(p.code), isDefault: !!Number(p.isDefault) }))
         const max = Math.max(1, Number(c.maxQuantity || c.quantity || 1))
-        const min = Math.max(0, Math.min(max, Number(c.minQuantity ?? c.quantity ?? 1)))
+        const fixed = Number(c.isChoices) === 0 || options.length === 1
+        const min = fixed ? max : Math.max(0, Math.min(max, Number(c.minQuantity ?? c.quantity ?? 1)))
         const selected = {}
         for (const o of options) {
           if (o.isDefault && Object.values(selected).reduce((s, n) => s + n, 0) < max) selected[o.code] = 1
         }
         if (Object.keys(selected).length === 0 && min > 0 && options.length) selected[options[0].code] = min
-        return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, options, selected }
+        return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, fixed, options, selected }
       }).filter(r => r.options.length > 0)
       if (!rounds.length) {
         pushCart({ code: item.id, quantity: 1 }, item.name, item.price_fen)
+        return
+      }
+      // If every combo round is fixed (1 option each, e.g. 板烧两份), add directly in 1 tap.
+      if (rounds.every(r => r.options.length === 1)) {
+        const comboItems = []
+        for (const r of rounds) {
+          for (const [code, qty] of Object.entries(r.selected)) {
+            if (!qty) continue
+            const entry = { choicesCode: r.choicesCode, code }
+            if (qty > 1) entry.quantity = qty
+            comboItems.push(entry)
+          }
+        }
+        const goods = { code: item.id, quantity: 1 }
+        if (comboItems.length) goods.comboItems = comboItems
+        pushCart(goods, item.name, item.price_fen)
         return
       }
       draft.value = { item, rounds }
@@ -490,6 +523,8 @@ async function checkout() {
 .price-sym { font-size: 22rpx; font-weight: 700; color: #e53935; }
 .price-num { font-size: 32rpx; font-weight: 800; color: #e53935; line-height: 1; }
 .orig-price { margin-left: 6rpx; font-size: 21rpx; color: #9e9e9e; text-decoration: line-through; }
+.add-wrap { display: flex; align-items: center; gap: 10rpx; flex-shrink: 0; }
+.in-cart-qty { font-size: 24rpx; font-weight: 800; color: #202120; min-width: 24rpx; text-align: center; }
 .add-btn { margin: 0; padding: 0; width: 46rpx; height: 46rpx; line-height: 44rpx; text-align: center; border-radius: 50%; background: #202120; color: #fff; font-size: 32rpx; font-weight: 700; flex-shrink: 0; }
 .add-btn.is-off { width: auto; padding: 0 14rpx; border-radius: 22rpx; background: #e8e8e6; color: #999; font-size: 20rpx; }
 .add-btn::after, .more-btn::after, .btn-cancel::after, .btn-confirm::after, .cart-go::after { border: none; }

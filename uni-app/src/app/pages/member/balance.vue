@@ -1,84 +1,73 @@
 <template>
-    <view class="min-h-[100vh] !bg-[var(--page-bg-color)]" :style="themeColor()" v-if="memberStore.info">
-        <view class="fixed w-full z-2  !bg-[var(--page-bg-color)] container">
-            <view class="pb-[190rpx] text-[#fff] w-full" :style="headerStyle">
+    <view class="bal-page" :style="themeColor()" v-if="memberStore.info">
+        <view class="fixed w-full z-2 container">
+            <view class="bal-hero">
                 <!-- #ifdef MP-WEIXIN || APP-PLUS -->
                 <top-tabbar :data="param" class="top-header" />
                 <!-- #endif -->
-                <view class="leading-[38rpx] text-[28rpx] pl-[60rpx] pt-[100rpx]">{{ t('accountBalance') }}</view>
-                <view class="flex items-baseline pl-[60rpx]">
-                    <text class="text-[36rpx] leading-[52rpx] mr-[6rpx] price-font">￥</text>
-                    <text class="text-[56rpx] leading-[72rpx] price-font">{{ memberStore.info ? moneyFormat((parseFloat(memberStore.info.balance) + parseFloat(memberStore.info.money)).toString()).split('.')[0] : '0' }}.</text>
-                    <text class="text-[36rpx] leading-[56rpx] price-font">{{ memberStore.info ? moneyFormat((parseFloat(memberStore.info.balance) + parseFloat(memberStore.info.money)).toString()).split('.')[1] : '00' }}</text>
-                </view>
-            </view>
-            <view
-                class="sidebar-margin pt-[50rpx] pb-[40rpx] bg-[#fff] rounded-[var(--rounded-big)] px-[40rpx] box-border mt-[-112rpx]">
-                <view class="flex flex-col items-center w-full"
-                      @click="redirect({ url: '/app/pages/member/detailed_account', param: { type : 'money' } })"
-                      :class="{'pt12': !Object.keys(cashOutConfigObj).length || (Object.keys(cashOutConfigObj).length && !systemStore.siteAddons.includes('recharge') && cashOutConfigObj.is_open != 1)}">
-                    <view class=" text-[var(--text-color-light9)] text-[26rpx] leading-[34rpx] mb-[12rpx]">{{ t('money') }}</view>
-                    <view class="text-[#333] inline-block">
-                        <text class="text-[36rpx] mr-[6rpx] price-font">￥</text>
-                        <text class="text-[56rpx] font-500 price-font">{{ moneyFormat(memberStore.info?.money).split('.')[0] }}.</text>
-                        <text class="text-[36rpx] font-500 price-font">{{ moneyFormat(memberStore.info?.money).split('.')[1] }}</text>
+                <view class="hero-center">
+                    <text class="hero-lbl">{{ t('accountBalance') }}（元）</text>
+                    <view class="hero-amt price-font">
+                        <text class="amt-sym">¥</text>
+                        <text class="amt-num">{{ moneyFormat((parseFloat(memberStore.info.balance || '0') + parseFloat(memberStore.info.money || '0')).toString()) }}</text>
                     </view>
                 </view>
-                <view class="mt-[60rpx] flex justify-around" v-if="Object.keys(cashOutConfigObj).length && (systemStore.siteAddons.includes('recharge') || cashOutConfigObj.is_open == 1 || rechargeConfigObj.is_use == 1)">
-                    <template v-if="systemStore.siteAddons.includes('recharge')">
-                        <button v-if="rechargeConfigObj.is_use == 1"
-                                class="w-[250rpx] h-[70rpx] rounded-[40rpx] text-[26rpx] font-500 !bg-[#fff] !text-[var(--primary-color)] flex-center !m-0 border-[2rpx] border-[var(--primary-color)] border-solid box-border"
-                                hover-class="none" shape="circle"
-                                @click="redirect({url: '/addon/recharge/pages/recharge'})">充值</button>
-                    </template>
-                    <view v-if="cashOutConfigObj.is_open == 1"
-                          :class="{'imp-w340': !systemStore.siteAddons.includes('recharge')}"
-                          class="text-center w-[250rpx] h-[70rpx] rounded-[40rpx] text-[26rpx] !text-[#fff] flex-center font-500 !m-0"
-                          style="background: linear-gradient( 94deg, #FB7939 0%, #FE120E 99%), #EF000C;"
-                          @click="applyCashOut">提现</view>
+            </view>
+
+            <view class="withdrawable-row" @click="cashOutConfigObj.is_open == 1 ? applyCashOut() : redirect({ url: '/app/pages/member/detailed_account', param: { type: 'money' } })">
+                <text class="wd-lbl">可提现余额（元）</text>
+                <view class="wd-right">
+                    <text class="wd-amt price-font">¥{{ moneyFormat(memberStore.info?.money || '0') }}</text>
+                    <text v-if="cashOutConfigObj.is_open == 1" class="wd-pill">提现</text>
                 </view>
             </view>
-            <view class="mt-[30rpx] bg-[var(--page-bg-color)] tab-style-1">
-                <view class="tab-left">
-                    <view class="tab-left-item" :class="{ 'class-select': fromType === item.key}" @click="fromTypeFn(item.key,index)" v-for="(item, index) in accountTypeList">{{ item.name }}</view>
+
+            <view class="tab-bar">
+                <view
+                    v-for="(item, index) in accountTypeList"
+                    :key="item.key"
+                    class="tab-item"
+                    :class="{ active: fromType === item.key }"
+                    @click="fromTypeFn(item.key, index)"
+                >
+                    <text>{{ item.name }}</text>
+                    <view v-if="fromType === item.key" class="tab-line" />
                 </view>
-                <view class="tab-right" @click="handleSelect">
-                    <view class="tab-right-date">日期</view>
-                    <view class="nc-iconfont nc-icon-a-riliV6xx-36 tab-right-icon"></view>
+                <view class="tab-date" @click="handleSelect">
+                    <text>日期</text>
+                    <text class="nc-iconfont nc-icon-a-riliV6xx-36 date-ico"></text>
                 </view>
             </view>
         </view>
+
         <mescroll-body ref="mescrollRef" @init="mescrollInit" :down="{ use: false }" height="auto" @up="getListFn" :top="mescrollTop">
-            <view class="sidebar-margin pt-[10rpx] body-bottom" v-if="list.length">
-                <view v-for="(item,index) in list" :key="item.id" class="card-template" :class="{'mt-var':index>0}">
-                    <view class="flex items-center">
-                        <view class="w-[80rpx] h-[80rpx] text-center rounded-[40rpx] text-[40rpx] font-500 leading-[80rpx] text-[#fff]"
-                            :class="{'bg-money-red' :item.account_data > 0 && item.account_type!='money', 'bg-money-green':item.account_data <= 0&&item.account_type!='money','bg-money-blue':item.account_type=='money'}">{{ item.account_type == 'money' ? '提' : item.account_data > 0 ? '收' : '支' }}</view>
-                        <view class="flex flex-col ml-[20rpx]">
-                            <view class="text-[#333] text-[28rpx] leading-[36rpx]">{{ item.from_type_name }}</view>
-                            <view class="text-[var(--text-color-light9)] text-[24rpx] mt-[12rpx]">{{ item.create_time }}</view>
+            <view class="list-wrap" v-if="list.length">
+                <view v-for="(item, index) in list" :key="item.id" class="log-card">
+                    <view class="log-left">
+                        <view class="log-badge" :class="item.account_type == 'money' ? 'b-wd' : (item.account_data > 0 ? 'b-in' : 'b-out')">
+                            {{ item.account_type == 'money' ? '提' : item.account_data > 0 ? '收' : '支' }}
+                        </view>
+                        <view class="log-copy">
+                            <text class="log-name">{{ item.from_type_name }}</text>
+                            <text class="log-time">{{ item.create_time }}</text>
                         </view>
                     </view>
-                    <view class="text-right">
-                        <view class="text-[36rpx] leading-[40rpx] price-font"
-                              :class="{'text-money-red' :item.account_data > 0 && item.account_type!='money', 'text-money-green':item.account_data <= 0&&item.account_type!='money'}">{{ item.account_data > 0 ? '+' + item.account_data : item.account_data }}</view>
-                    </view>
+                    <text class="log-val price-font" :class="{ pos: item.account_data > 0 }">
+                        {{ item.account_data > 0 ? '+' + item.account_data : item.account_data }}
+                    </text>
                 </view>
             </view>
-            <mescroll-empty v-if="!list.length && !loading &&!listLoading"></mescroll-empty>
-
+            <mescroll-empty :option="{ tip: '暂无相关数据' }" v-if="!list.length && !loading && !listLoading"></mescroll-empty>
         </mescroll-body>
         <loading-page :loading="loading"></loading-page>
-        <!-- <pay ref="payRef" @close="rechargeLoading = false"></pay> -->
-        <!-- 时间选择 -->
         <select-date ref="selectDateRef" @confirm="confirmFn" />
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, watch } from 'vue'
 import { t } from '@/locale'
-import { moneyFormat, redirect, img, pxToRpx } from '@/utils/common';
+import { moneyFormat, redirect, pxToRpx } from '@/utils/common';
 import { cashOutConfig, getBalanceListAll, rechargeConfig } from '@/app/api/member';
 import MescrollBody from '@/components/mescroll/mescroll-body/mescroll-body.vue';
 import MescrollEmpty from '@/components/mescroll/mescroll-empty/mescroll-empty.vue';
@@ -89,94 +78,44 @@ import useSystemStore from '@/stores/system'
 import { topTabar } from '@/utils/topTabbar'
 import selectDate from '@/components/select-date/select-date.vue';
 
-const { downCallback, mescrollInit, getMescroll } = useMescroll(onPageScroll, onReachBottom);
+const { mescrollInit, getMescroll } = useMescroll(onPageScroll, onReachBottom);
 const memberStore = useMemberStore()
 const systemStore = useSystemStore()
 
-/********* 自定义头部 - start ***********/
 const topTabarObj = topTabar()
 let param = topTabarObj.setTopTabbarParam({ title: '我的余额' })
-/********* 自定义头部 - end ***********/
 
 const cashOutConfigObj: any = reactive({})
 const rechargeConfigObj: any = reactive({})
 
-// 监听 siteAddons 变化
 watch(
     () => systemStore.siteAddons,
     (newAddons, oldAddons) => {
-        if (newAddons !== oldAddons) {
-            systemStore.siteAddons = newAddons
-            if (systemStore.siteAddons.includes('recharge')) {
-                rechargeConfig().then((res: any) => {
-                    for (let key in res.data) {
-                        rechargeConfigObj[key] = res.data[key];
-                    }
-                })
-            }
+        if (newAddons !== oldAddons && systemStore.siteAddons.includes('recharge')) {
+            rechargeConfig().then((res: any) => {
+                for (let key in res.data) rechargeConfigObj[key] = res.data[key];
+            })
         }
     }
 );
 
-onShow(() => {
-    cashOutConfig().then((res: any) => {
-        for (let key in res.data) {
-            cashOutConfigObj[key] = res.data[key];
-        }
-        setTimeout(() => calculateMescrollTop(), 200);
-    })
-    if (systemStore.siteAddons.includes('recharge')) {
-        rechargeConfig().then((res: any) => {
-            for (let key in res.data) {
-                rechargeConfigObj[key] = res.data[key];
-            }
-        })
-    }
-})
-
-const headerStyle = computed(() => {
-    return {
-        backgroundImage: 'url(' + img('static/resource/images/member/balance_bg.png') + ') ',
-        backgroundSize: 'cover',
-        backgroundRepeat: 'no-repeat',
-        backgroundPosition: 'bottom',
-    }
-})
-
-// 定义ref指向头部容器
-const mescrollTop = ref('0rpx');
-
-// 仅在页面渲染完成后计算一次高度
+const mescrollTop = ref('500rpx');
 const calculateMescrollTop = () => {
     const query = uni.createSelectorQuery()
-    query.select('.container').boundingClientRect(rect => {
-        if (rect) {
-            // 直接用头部实际高度
-            const topVal =  pxToRpx(rect.height) 
-            mescrollTop.value = topVal + 'rpx';
-        } else {
-            // 兜底用原有固定值
-            if ((cashOutConfigObj.is_open == 1 || rechargeConfigObj.is_use == 1)) {
-                if (Object.keys(systemStore.menuButtonInfo).length) {
-                    mescrollTop.value =  (pxToRpx(Number(systemStore.menuButtonInfo.height)) + pxToRpx(systemStore.menuButtonInfo.top) + pxToRpx(8) + 700) + 'rpx'
-                } else {
-                    mescrollTop.value =  '718rpx'
-                }
-            } else {
-                // #ifdef APP-PLUS
-                mescrollTop.value =  (pxToRpx(Number(systemStore.systemInfo.statusBarHeight)) + pxToRpx(8) + 632) + 'rpx'
-                // #endif
-                if (Object.keys(systemStore.menuButtonInfo).length) {
-                    mescrollTop.value =  (pxToRpx(Number(systemStore.menuButtonInfo.height)) + pxToRpx(systemStore.menuButtonInfo.top) + pxToRpx(8) + 632) + 'rpx'
-                } else {
-                    mescrollTop.value =  '650rpx'
-                }
-            }
-        }
+    query.select('.container').boundingClientRect((rect: any) => {
+        if (rect) mescrollTop.value = pxToRpx(rect.height) + 'rpx';
+        else mescrollTop.value = '500rpx';
     }).exec();
 };
 
-//获取数据来源类型
+onShow(() => {
+    cashOutConfig().then((res: any) => {
+        for (let key in res.data) cashOutConfigObj[key] = res.data[key];
+        setTimeout(() => calculateMescrollTop(), 200);
+    })
+    setTimeout(() => calculateMescrollTop(), 200);
+})
+
 const accountTypeList = ref([
     { name: '全部', key: '' },
     { name: '收入', key: 'income' },
@@ -185,7 +124,6 @@ const accountTypeList = ref([
 ])
 const fromType = ref('')
 const create_time = ref([])
-//来源类型
 const subActive = ref(0)
 const fromTypeFn = (key: any, index: any) => {
     fromType.value = key
@@ -198,50 +136,34 @@ const applyCashOut = () => {
     redirect({ url: '/app/pages/member/apply_cash_out' })
 }
 
-const list = ref<Array<any>>([]),
-    loading = ref<boolean>(true),
-    listLoading = ref<boolean>(true),
-    mescrollRef = ref(null);
+const list = ref<Array<any>>([])
+const loading = ref<boolean>(true)
+const listLoading = ref<boolean>(true)
+const mescrollRef = ref(null)
 
-interface mescrollStructure {
-    num: number,
-    size: number,
-    endSuccess: Function,
-
-    [propName: string]: any
-}
-
-const getListFn = (mescroll: mescrollStructure) => {
+const getListFn = (mescroll: any) => {
     listLoading.value = true;
-    let data: Object = {
+    getBalanceListAll({
         page: mescroll.num,
         limit: mescroll.size,
         trade_type: fromType.value,
         create_time: create_time.value
-    };
-
-    getBalanceListAll(data).then((res: any) => {
-        let newArr = res.data.data;
+    }).then((res: any) => {
+        let newArr = res.data.data || [];
         mescroll.endSuccess(newArr.length);
-        //设置列表数据
-        if (mescroll.num == 1) {
-            list.value = []; //如果是第一页需手动制空列表
-        }
+        if (mescroll.num == 1) list.value = [];
         list.value = list.value.concat(newArr);
         listLoading.value = false;
         loading.value = false;
     }).catch(() => {
         listLoading.value = false;
         loading.value = false;
-        mescroll.endErr(); // 请求失败, 结束加载
+        mescroll.endErr();
     })
 }
-//日期筛选
-const selectDateRef = ref()
-const handleSelect = () => {
-    selectDateRef.value.show = true
-}
-// 确定时间筛选
+
+const selectDateRef = ref<any>()
+const handleSelect = () => { selectDateRef.value.show = true }
 const confirmFn = (data: any) => {
     create_time.value = data;
     list.value = []
@@ -250,49 +172,36 @@ const confirmFn = (data: any) => {
 </script>
 
 <style lang="scss" scoped>
-:deep(.uni-scroll-view) {
-    overflow: auto hidden !important;
-}
+.bal-page { min-height: 100vh; background: #f5f5f5; color: #202120; }
+.container { background: #fff; }
+.bal-hero { background: linear-gradient(180deg, #dffb63 0%, #f3ffd0 75%, #fff 100%); padding-bottom: 44rpx; }
+.hero-center { text-align: center; padding-top: 32rpx; }
+.hero-lbl { display: block; font-size: 25rpx; color: #5b6052; }
+.hero-amt { margin-top: 14rpx; display: flex; align-items: baseline; justify-content: center; color: #202120; }
+.amt-sym { font-size: 38rpx; font-weight: 800; margin-right: 4rpx; }
+.amt-num { font-size: 64rpx; font-weight: 800; line-height: 1.1; }
 
-.body-bottom {
-    padding-bottom: calc(20rpx + constant(safe-area-inset-bottom));
-    padding-bottom: calc(20rpx + env(safe-area-inset-bottom));
-}
+.withdrawable-row { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 32rpx; background: #fff; border-top: 1rpx solid #f3f3f0; border-bottom: 1rpx solid #f3f3f0; }
+.wd-lbl { font-size: 26rpx; color: #666; }
+.wd-right { display: flex; align-items: center; gap: 16rpx; }
+.wd-amt { font-size: 32rpx; font-weight: 800; color: #202120; }
+.wd-pill { padding: 6rpx 22rpx; border-radius: 24rpx; background: #202120; color: #d4fa20; font-size: 22rpx; font-weight: 700; }
 
-.pl-20rpx {
-    padding-left: 20rpx;
-}
-.pt12 {
-    padding-top: 12rpx;
-}
-.imp-w340{
-    width: 340rpx !important;
-}
-.card-template {
-    width: 100%;
-    height: 140rpx;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-sizing: border-box;
+.tab-bar { display: flex; align-items: center; padding: 0 24rpx; background: #fff; border-bottom: 1rpx solid #efefef; }
+.tab-item { flex: 1; position: relative; text-align: center; height: 84rpx; line-height: 84rpx; font-size: 27rpx; color: #8c8f88; &.active { color: #202120; font-weight: 700; } }
+.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 40rpx; height: 6rpx; border-radius: 3rpx; background: #202120; }
+.tab-date { display: flex; align-items: center; gap: 6rpx; padding-left: 16rpx; font-size: 26rpx; color: #202120; flex-shrink: 0; }
+.date-ico { font-size: 28rpx; }
 
-    .mt-var {
-        margin-top: var(--top-m);
-    }
-}
-.bg-money-red {
-    background-color: #EF000C;
-}
-.bg-money-green {
-    background-color: #03B521;
-}
-.bg-money-blue {
-    background-color: #1379FF;
-}
-.text-money-red {
-    color: #EF000C;
-}
-.text-money-green {
-    color: #03B521;
-}
+.list-wrap { padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom)); }
+.log-card { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 24rpx; margin-bottom: 16rpx; border-radius: 20rpx; background: #fff; }
+.log-left { display: flex; align-items: center; gap: 18rpx; }
+.log-badge { width: 68rpx; height: 68rpx; line-height: 68rpx; text-align: center; border-radius: 50%; font-size: 28rpx; font-weight: 700; }
+.b-in { background: #eefad0; color: #202120; }
+.b-out { background: #f4f4f2; color: #666; }
+.b-wd { background: #202120; color: #d4fa20; }
+.log-copy { display: flex; flex-direction: column; }
+.log-name { font-size: 28rpx; font-weight: 600; color: #202120; }
+.log-time { margin-top: 8rpx; font-size: 22rpx; color: #999; }
+.log-val { font-size: 32rpx; font-weight: 800; color: #202120; &.pos { color: #e53935; } }
 </style>
