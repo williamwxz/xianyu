@@ -16,6 +16,7 @@ const main = () => {
                 handleWeappAddonComponents(mode)
                 handleWeappLanguage(mode)
                 handleProjectConfig(mode)
+                verifyWeappBundle(mode)
             } else if (mode == 'dev') {
                 listenWeappRunDev()
             }
@@ -111,6 +112,24 @@ const handleProjectConfig = (mode) => {
     } catch (err) {
         console.log(err)
     }
+}
+
+const verifyWeappBundle = (mode) => {
+    const requestPath = `./dist/${mode}/mp-weixin/utils/request.js`
+    if (!fs.existsSync(requestPath)) {
+        console.error(`[publish] Missing ${requestPath}`)
+        process.exit(1)
+    }
+    const content = fs.readFileSync(requestPath, 'utf8')
+    if (!/https:\/\/[^"']+\/api\//.test(content)) {
+        console.error('[publish] Compiled mp-weixin utils/request.js is missing an https API base URL (VITE_APP_BASE_URL). Aborting to prevent white-screen build.')
+        process.exit(1)
+    }
+    if (!/getSiteId\(["']\d+["']\)/.test(content)) {
+        console.error('[publish] Compiled mp-weixin utils/request.js is missing a numeric site ID (VITE_SITE_ID). Aborting to prevent white-screen build.')
+        process.exit(1)
+    }
+    console.log('[publish] Verified mp-weixin utils/request.js contains production API base URL and site ID.')
 }
 
 const listenWeappRunDev = () => {
