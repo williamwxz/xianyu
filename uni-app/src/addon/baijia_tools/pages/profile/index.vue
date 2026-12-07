@@ -71,7 +71,7 @@ import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import { uploadImage } from '@/app/api/system'
-import { getMobile } from '@/app/api/member'
+import { bindMobile } from '@/app/api/member'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -127,14 +127,30 @@ function onChooseAvatar(e) {
     .catch(() => uni.showToast({ title: '头像上传失败', icon: 'none' }))
 }
 
-function onGetPhone(e) {
-  if (!e.detail?.code) return
-  getMobile({ mobile_code: e.detail.code })
-    .then(() => {
-      memberStore.getMemberInfo()
-      uni.showToast({ title: '绑定成功', icon: 'none' })
-    })
-    .catch(() => {})
+async function onGetPhone(e) {
+  if (e.detail?.errno === 104) {
+    uni.showToast({ title: '请先同意隐私协议后再获取手机号', icon: 'none' })
+    return
+  }
+  if (e.detail?.errMsg === 'getPhoneNumber:fail user deny') {
+    uni.showToast({ title: '已取消获取手机号', icon: 'none' })
+    return
+  }
+  if (!e.detail?.code) {
+    uni.showToast({ title: '未能获取微信手机号，请重试', icon: 'none' })
+    return
+  }
+  uni.showLoading({ title: '绑定中' })
+  try {
+    await bindMobile({ mobile_code: e.detail.code })
+    await memberStore.getMemberInfo()
+    form.mobile = memberStore.info?.mobile || ''
+    uni.showToast({ title: '绑定成功', icon: 'success' })
+  } catch {
+    // Error toast is already shown by request helper.
+  } finally {
+    uni.hideLoading()
+  }
 }
 
 async function save() {

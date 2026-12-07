@@ -11,7 +11,10 @@
         <view v-else class="avatar avatar-empty" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">省</view>
         <view class="profile-copy" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">
           <text class="nickname">{{ info ? (info.nickname || '的确省用户') : '点击登录' }}</text>
-          <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
+          <view class="uid-row">
+            <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
+            <button v-if="info && !info.mobile" class="bind-phone-pill" open-type="getPhoneNumber" @click.stop @getphonenumber="onBindPhone">绑定手机号</button>
+          </view>
         </view>
         <view class="task" @click="go('/addon/baijia_tools/pages/mine/tasks')">任务中心 ›</view>
       </view>
@@ -104,6 +107,7 @@ import { img } from '@/utils/common'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import { openService } from '../../lib/launch.js'
 import { levelProgress, levelPerks, RABBIT_TIERS, rabbitTierIndex, milkTeaCups } from '../../lib/level.mjs'
+import { bindMobile } from '@/app/api/member'
 import request from '@/utils/request'
 
 const memberStore = useMemberStore()
@@ -201,6 +205,18 @@ onShow(() => {
 const go = (url) => uni.navigateTo({ url })
 const login = () => useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/mine/index' })
 const need = (url) => (memberStore.token ? go(url) : login())
+async function onBindPhone(e) {
+  if (e.detail?.errno === 104) { uni.showToast({ title: '请先同意隐私协议后再绑定', icon: 'none' }); return }
+  if (e.detail?.errMsg === 'getPhoneNumber:fail user deny') return
+  if (!e.detail?.code) { uni.showToast({ title: '未能获取微信手机号，请重试', icon: 'none' }); return }
+  uni.showLoading({ title: '绑定中' })
+  try {
+    await bindMobile({ mobile_code: e.detail.code })
+    await memberStore.getMemberInfo()
+    uni.showToast({ title: '手机号绑定成功', icon: 'success' })
+  } catch {}
+  finally { uni.hideLoading() }
+}
 const tap = (item) => {
   if (item.share) {
     if (!memberStore.token) login()
@@ -226,7 +242,10 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 .avatar-empty { background: #202120; color: #d4fa20; font-size: 48rpx; font-weight: 800; text-align: center; line-height: 104rpx; }
 .profile-copy { flex: 1; min-width: 0; padding-left: 24rpx; }
 .nickname { display: block; font-size: 36rpx; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.uid { display: block; font-size: 22rpx; color: #6b6d69; margin-top: 6rpx; }
+.uid-row { display: flex; align-items: center; gap: 12rpx; margin-top: 6rpx; flex-wrap: wrap; }
+.uid { display: block; font-size: 22rpx; color: #6b6d69; }
+.bind-phone-pill { margin: 0; padding: 0 18rpx; height: 38rpx; line-height: 38rpx; border-radius: 20rpx; background: rgba(32, 33, 32, .85); color: #d4fa20; font-size: 20rpx; font-weight: 600; border: none; }
+.bind-phone-pill::after { border: none; }
 .task { flex-shrink: 0; padding: 0 28rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #202120; color: #fff; font-size: 24rpx; font-weight: 600; }
 .growth { margin-top: 56rpx; }
 .track { position: relative; height: 8rpx; margin: 0 12rpx; border-radius: 4rpx; background: rgba(255, 255, 255, .85); }
