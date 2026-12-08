@@ -48,16 +48,16 @@ test('designed icons referenced by services exist', () => {
 test('brand pickup and movie entries stay inside the app', () => {
   for (const id of ['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut']) {
     assert.ok(!getService(id).jtk, id)
-    assert.deepEqual(getService(id).launch, { type: 'page', url: '/addon/baijia_tools/pages/dining/index?brand=' + id })
+    assert.deepEqual(getService(id).launch, { type: 'page', url: '/addon/baijia_tools/pages/dining/brand?brand=' + id })
   }
   for (const id of ['luckin', 'cotti', 'heytea', 'burgerking', 'pagoda']) {
     assert.ok(!getService(id).jtk, id)
-    assert.ok(!getService(id).launch, id)
+    assert.deepEqual(getService(id).launch, { type: 'page', url: '/addon/baijia_tools/pages/dining/brand?brand=' + id })
     assert.equal(getService(id).comingSoon, true, id)
   }
   assert.ok(!getService('movie').jtk)
   const pages = readFileSync(new URL('../package/uni-app-pages.php', import.meta.url), 'utf8')
-  for (const page of ['index', 'menu']) assert.ok(pages.includes('pages/dining/' + page))
+  for (const page of ['brand', 'index', 'menu']) assert.ok(pages.includes('pages/dining/' + page))
 })
 test('conversational search extracts a product or brand', () => {
   assert.equal(productKeyword('附近有没有火锅'), '火锅')
@@ -81,4 +81,10 @@ test('home guide rotates across China midnight with two emergency alternatives',
   const days = Array.from({ length: 7 }, (_, i) => start + i * 86400000)
   assert.equal(new Set(days.map(day => dailyCopy(day))).size, 7)
   assert.equal(new Set(days.map(day => dailyCopy(day, []))).size, 2)
+  // Weekdays (Mon-Fri Beijing time) must never show weekend copy
+  for (const iso of ['2026-12-07T02:00:00Z', '2026-12-08T02:00:00Z', '2026-12-09T02:00:00Z', '2026-12-10T02:00:00Z', '2026-12-11T02:00:00Z']) {
+    assert.ok(!dailyCopy(Date.parse(iso)).includes('周末'), `weekday ${iso} should not say 周末`)
+  }
+  assert.ok(dailyCopy(Date.parse('2026-12-12T02:00:00Z')).includes('周末'))
+  assert.ok(dailyCopy(Date.parse('2026-12-13T02:00:00Z')).includes('周末'))
 })

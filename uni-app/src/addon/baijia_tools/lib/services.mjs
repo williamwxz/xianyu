@@ -23,8 +23,8 @@ export const SERVICES = [
   { id: 'pagoda', comingSoon: true, channel: 'Coming Soon', slogan: 'Coming Soon · 敬请期待', brand: true, img: 'grid/pagoda.png', name: '百果园', icon: '果', color: '#4caf50', colorTo: '#81d97f' }
 ]
 
-for (const service of SERVICES.filter(item => item.brand && !item.jtk && !item.comingSoon)) {
-  service.launch = { type: 'page', url: '/addon/baijia_tools/pages/dining/index?brand=' + service.id }
+for (const service of SERVICES.filter(item => item.brand && !item.jtk)) {
+  service.launch = { type: 'page', url: '/addon/baijia_tools/pages/dining/brand?brand=' + service.id }
 }
 
 // 首页 10 宫格仅保留 10 个核心餐饮品牌

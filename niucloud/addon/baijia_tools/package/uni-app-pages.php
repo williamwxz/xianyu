@@ -90,6 +90,10 @@ return ['pages' => <<<'PAGES'
             "style": { "navigationStyle": "custom", "navigationBarTitleText": "特惠电影" }
         },
         {
+            "path": "pages/dining/brand",
+            "style": { "navigationStyle": "custom", "navigationBarTitleText": "到店点餐" }
+        },
+        {
             "path": "pages/dining/index",
             "style": { "navigationBarTitleText": "选门店" }
         },
