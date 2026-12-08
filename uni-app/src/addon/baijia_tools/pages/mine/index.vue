@@ -16,9 +16,9 @@
             <button v-if="info && !info.mobile" class="bind-phone-pill" open-type="getPhoneNumber" @click.stop @getphonenumber="onBindPhone">绑定手机号</button>
           </view>
         </view>
-        <view class="task" @click="go('/addon/baijia_tools/pages/mine/tasks')">任务中心 ›</view>
+        <view class="task" @click="go('/app/pages/member/level')">做任务 ›</view>
       </view>
-      <view v-if="progress" class="growth" @click="go('/addon/baijia_tools/pages/mine/tasks')">
+      <view v-if="progress" class="growth" @click="go('/app/pages/member/level')">
         <view class="track">
           <view class="track-fill" :style="{ width: `${progress.percent}%` }" />
           <view v-for="n in progress.nodes" :key="n.id" class="node" :class="{ reached: n.reached, current: n.current, first: n.left === 0, last: n.left === 100 }" :style="{ left: `${n.left}%` }">
