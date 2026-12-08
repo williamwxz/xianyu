@@ -86,7 +86,7 @@ const applyCashOut = () => {
 }
 
 const topTabarObj = topTabar()
-let param = topTabarObj.setTopTabbarParam({ title: '我的佣金' })
+let param = topTabarObj.setTopTabbarParam({ title: '我的佣金', topStatusBar: { textColor: '#202120', rollTextColor: '#202120' } })
 
 const mescrollTop = ref('620rpx');
 const calculateMescrollTop = () => {

@@ -13,7 +13,7 @@
                             <text class="hero-label">我的积分</text>
                         </view>
                     </view>
-                    <image class="hero-rabbit" src="/addon/baijia_tools/static/design/mine/rabbit-1.png" mode="aspectFit" />
+                    <image class="hero-rabbit" src="/static/design/rabbits/lv1.png" mode="aspectFit" />
                 </view>
             </view>
 
@@ -60,7 +60,7 @@
                             <view class="act-pill">去兑换</view>
                         </view>
                         <view class="act-item" @click="toLink('/addon/baijia_tools/pages/home/index')">
-                            <view class="act-ico"><text class="nc-iconfont nc-icon-shangpinV6xx act-glyph"></text></view>
+                            <view class="act-ico"><text class="nc-iconfont nc-icon-gouwuV6xx1 act-glyph"></text></view>
                             <text class="act-title">购物返积分</text>
                             <text class="act-sub">下单得积分</text>
                             <view class="act-pill">去逛逛</view>
@@ -100,7 +100,7 @@ import { getMemberAccountPointcount, getTaskPoint } from '@/app/api/member';
 import { topTabar } from '@/utils/topTabbar'
 
 const topTabarObj = topTabar()
-let param = topTabarObj.setTopTabbarParam({ title: '我的积分' })
+let param = topTabarObj.setTopTabbarParam({ title: '我的积分', topStatusBar: { textColor: '#202120', rollTextColor: '#202120' } })
 
 const pointInfo = ref<any>({});
 const pointList = ref<any[]>([]);

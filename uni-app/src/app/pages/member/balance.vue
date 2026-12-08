@@ -6,7 +6,7 @@
                 <top-tabbar :data="param" class="top-header" />
                 <!-- #endif -->
                 <view class="hero-center">
-                    <text class="hero-lbl">{{ t('accountBalance') }}（元）</text>
+                    <text class="hero-lbl">{{ t('accountBalance') }}</text>
                     <view class="hero-amt price-font">
                         <text class="amt-sym">¥</text>
                         <text class="amt-num">{{ moneyFormat((parseFloat(memberStore.info.balance || '0') + parseFloat(memberStore.info.money || '0')).toString()) }}</text>
@@ -83,7 +83,7 @@ const memberStore = useMemberStore()
 const systemStore = useSystemStore()
 
 const topTabarObj = topTabar()
-let param = topTabarObj.setTopTabbarParam({ title: '我的余额' })
+let param = topTabarObj.setTopTabbarParam({ title: '我的余额', topStatusBar: { textColor: '#202120', rollTextColor: '#202120' } })
 
 const cashOutConfigObj: any = reactive({})
 const rechargeConfigObj: any = reactive({})
