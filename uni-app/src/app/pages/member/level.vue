@@ -1,6 +1,6 @@
 <template>
     <view :style="themeColor()" class="level-page">
-        <!-- 顶部渐变主视觉（随当前滑动等级切换主题色） -->
+        <!-- 顶部渐变主视觉（精确匹配 Moonvy 5 档渐变色） -->
         <view class="hero" :style="{ background: activeTier.heroBg, paddingTop: `${navTop}px` }">
             <view class="nav-bar" :style="{ height: `${navHeight}px` }">
                 <view class="nav-back" @click="goBack">
@@ -10,7 +10,7 @@
                 <view class="nav-right-spacer"></view>
             </view>
 
-            <!-- 兔子等级轮播 -->
+            <!-- 兔子 + 漂浮 3D 徽章轮播（透明抠图，零白底） -->
             <view class="stage-wrap">
                 <view class="arrow-btn left" :class="{ disabled: currentIndex <= 0 }" @click="step(-1)">
                     <text class="nc-iconfont nc-icon-zuoV6xx arrow-ico"></text>
@@ -23,15 +23,8 @@
                     :circular="false"
                     :duration="260"
                 >
-                    <swiper-item v-for="(tier, idx) in tiers" :key="tier.key" class="tier-slide">
-                        <view class="rabbit-stage">
-                            <view class="sparkle s1"></view>
-                            <view class="sparkle s2"></view>
-                            <image class="rabbit-img" :src="tier.img" mode="aspectFit" />
-                            <view class="float-badge" :style="{ background: tier.badgeBg, color: tier.badgeColor }">
-                                <text class="nc-iconfont float-badge-ico" :class="tier.badgeIcon"></text>
-                            </view>
-                        </view>
+                    <swiper-item v-for="tier in tiers" :key="tier.key" class="tier-slide">
+                        <image class="stage-img" :src="tier.stageImg" mode="aspectFit" />
                     </swiper-item>
                 </swiper>
 
@@ -40,16 +33,12 @@
                 </view>
             </view>
 
-            <!-- 弧形节点进度条 -->
+            <!-- 弧形节点进度条（三点对称，左右可点切换） -->
             <view class="arc-track">
                 <view class="arc-curve" :style="{ borderColor: activeTier.arcColor }"></view>
                 <view class="arc-nodes">
                     <view class="arc-side" @click="prevTier && selectTier(currentIndex - 1)">
-                        <view
-                            class="arc-dot"
-                            :class="{ hidden: !prevTier }"
-                            :style="{ background: activeTier.dotColor }"
-                        ></view>
+                        <view class="arc-dot" :style="{ background: activeTier.dotColor }"></view>
                         <text class="arc-label">{{ prevTier ? prevTier.name : '' }}</text>
                     </view>
 
@@ -58,22 +47,15 @@
                     </view>
 
                     <view class="arc-side right" @click="nextTier && selectTier(currentIndex + 1)">
-                        <view
-                            class="arc-dot"
-                            :class="{ hidden: !nextTier }"
-                            :style="{ background: activeTier.dotColor }"
-                        ></view>
+                        <view class="arc-dot" :style="{ background: activeTier.dotColor }"></view>
                         <text class="arc-label">{{ nextTier ? nextTier.name : '' }}</text>
                     </view>
                 </view>
             </view>
 
-            <!-- 等级标题与成长值说明 -->
+            <!-- 等级标题与副标题 -->
             <view class="tier-meta">
-                <view class="tier-name-row">
-                    <text class="tier-name">{{ activeTier.name }}</text>
-                    <text v-if="isCurrentMyTier" class="curr-pill">当前等级</text>
-                </view>
+                <text class="tier-name">{{ activeTier.name }}</text>
                 <text class="tier-sub">{{ tierSubText }}</text>
             </view>
         </view>
@@ -98,24 +80,24 @@
                 </view>
             </view>
 
-            <!-- 升级礼包 -->
+            <!-- 升级礼包（票券缺口 + 虚线分割 + Moonvy 原版图标） -->
             <view v-if="activeTier.gifts.length" class="section">
                 <text class="sec-title">升级礼包</text>
                 <view class="gifts-row">
                     <view v-for="(g, idx) in activeTier.gifts" :key="idx" class="gift-ticket">
+                        <view class="ticket-notch left"></view>
                         <view class="gift-left">
                             <text class="gift-label">{{ g.label }}</text>
                             <view class="gift-val-row">
-                                <text class="gift-num">{{ g.amount }}</text>
+                                <text class="gift-num price-font">{{ g.amount }}</text>
                                 <text v-if="g.unit" class="gift-unit">{{ g.unit }}</text>
                             </view>
                         </view>
                         <view class="gift-divider"></view>
                         <view class="gift-right">
-                            <view class="gift-badge" :class="g.kind">
-                                <text class="nc-iconfont gift-badge-ico" :class="g.icon"></text>
-                            </view>
+                            <image class="gift-img" :src="g.iconImg" mode="aspectFit" />
                         </view>
+                        <view class="ticket-notch right"></view>
                     </view>
                 </view>
             </view>
@@ -163,8 +145,7 @@ interface GiftItem {
     label: string
     amount: string
     unit: string
-    kind: 'hongbao' | 'point'
-    icon: string
+    iconImg: string
 }
 
 interface TierSpec {
@@ -174,14 +155,11 @@ interface TierSpec {
     roleLabel: string
     growth: number
     hidden?: boolean
-    img: string
+    stageImg: string
     heroBg: string
     arcColor: string
     dotColor: string
     iconTint: string
-    badgeBg: string
-    badgeColor: string
-    badgeIcon: string
     benefits: BenefitItem[]
     gifts: GiftItem[]
 }
@@ -204,17 +182,14 @@ const DEFAULT_TIERS: TierSpec[] = [
         name: '干饭萌新',
         roleLabel: '普通会员',
         growth: 10,
-        img: '/static/design/rabbits/lv1.png',
-        heroBg: 'linear-gradient(180deg, #F0FF88 0%, #E5FC6A 68%, #DCF858 100%)',
-        arcColor: 'rgba(132, 204, 22, 0.36)',
+        stageImg: '/app/pages/member/static/lv1-stage.png',
+        heroBg: 'linear-gradient(135deg, #F7F68B 0%, #EEF982 55%, #E6FC7B 100%)',
+        arcColor: 'rgba(132, 204, 22, 0.32)',
         dotColor: '#84CC16',
-        iconTint: '#F4FAD8',
-        badgeBg: 'linear-gradient(135deg, #CCF56A 0%, #A9EA46 100%)',
-        badgeColor: '#FFFFFF',
-        badgeIcon: 'nc-icon-youhuiV6xx',
+        iconTint: '#F2F6E1',
         benefits: [
             { title: '单单多返1元', icon: 'nc-icon-qianbaoV6xx' },
-            { title: '快递分销', icon: 'nc-icon-fenxiangV6xx' }
+            { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' }
         ],
         gifts: []
     },
@@ -223,23 +198,20 @@ const DEFAULT_TIERS: TierSpec[] = [
         name: '薅毛学徒',
         roleLabel: '铜牌会员',
         growth: 500,
-        img: '/static/design/rabbits/lv2.png',
-        heroBg: 'linear-gradient(180deg, #FFF1ED 0%, #FFEAE4 68%, #FFE2DA 100%)',
-        arcColor: 'rgba(249, 115, 22, 0.25)',
-        dotColor: '#FB923C',
-        iconTint: '#FFF2EC',
-        badgeBg: 'linear-gradient(135deg, #FFAC93 0%, #F97A5C 100%)',
-        badgeColor: '#FFFFFF',
-        badgeIcon: 'nc-icon-youhuiquanV6xx',
+        stageImg: '/app/pages/member/static/lv2-stage.png',
+        heroBg: 'linear-gradient(135deg, #FDE0E5 0%, #FEE8E7 55%, #FFF0E9 100%)',
+        arcColor: 'rgba(249, 115, 22, 0.24)',
+        dotColor: '#FB9274',
+        iconTint: '#FBF0EC',
         benefits: [
             { title: '可享9.8折', icon: 'nc-icon-biaoqianV6xx' },
             { title: '单单多返1元', icon: 'nc-icon-qianbaoV6xx' },
-            { title: '快递分销', icon: 'nc-icon-fenxiangV6xx' },
-            { title: 'VIP专属机会', icon: 'nc-icon-huiyuandengjiV6xx' }
+            { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' },
+            { title: 'VIP专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
         ],
         gifts: [
-            { label: '红包', amount: '1', unit: '元', kind: 'hongbao', icon: 'nc-icon-liwuV6xx' },
-            { label: '积分', amount: '40', unit: '', kind: 'point', icon: 'nc-icon-jifenV6xx' }
+            { label: '红包', amount: '1', unit: '元', iconImg: '/app/pages/member/static/gift-hongbao.png' },
+            { label: '积分', amount: '40', unit: '', iconImg: '/app/pages/member/static/gift-point.png' }
         ]
     },
     {
@@ -247,23 +219,20 @@ const DEFAULT_TIERS: TierSpec[] = [
         name: '折扣猎人',
         roleLabel: '银牌会员',
         growth: 2000,
-        img: '/static/design/rabbits/lv3.png',
-        heroBg: 'linear-gradient(180deg, #EDF6FF 0%, #E2F1FF 68%, #D7EBFF 100%)',
-        arcColor: 'rgba(59, 130, 246, 0.25)',
+        stageImg: '/app/pages/member/static/lv3-stage.png',
+        heroBg: 'linear-gradient(135deg, #CFEAFF 0%, #DFF0FF 55%, #EDF6FF 100%)',
+        arcColor: 'rgba(59, 130, 246, 0.24)',
         dotColor: '#60A5FA',
-        iconTint: '#ECF5FF',
-        badgeBg: 'linear-gradient(135deg, #8EC5FF 0%, #5CA6FF 100%)',
-        badgeColor: '#FFFFFF',
-        badgeIcon: 'nc-icon-gouwuV6xx1',
+        iconTint: '#EDF4FB',
         benefits: [
             { title: '可享9折', icon: 'nc-icon-biaoqianV6xx' },
             { title: '单单多返0.5元', icon: 'nc-icon-qianbaoV6xx' },
-            { title: '快递分销', icon: 'nc-icon-fenxiangV6xx' },
-            { title: 'VIP专属机会', icon: 'nc-icon-huiyuandengjiV6xx' }
+            { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' },
+            { title: 'VIP专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
         ],
         gifts: [
-            { label: '红包', amount: '1', unit: '元', kind: 'hongbao', icon: 'nc-icon-liwuV6xx' },
-            { label: '积分', amount: '50', unit: '', kind: 'point', icon: 'nc-icon-jifenV6xx' }
+            { label: '红包', amount: '1', unit: '元', iconImg: '/app/pages/member/static/gift-hongbao.png' },
+            { label: '积分', amount: '50', unit: '', iconImg: '/app/pages/member/static/gift-point.png' }
         ]
     },
     {
@@ -271,39 +240,33 @@ const DEFAULT_TIERS: TierSpec[] = [
         name: '省钱卷王',
         roleLabel: '金牌会员',
         growth: 5000,
-        img: '/static/design/rabbits/lv4.png',
-        heroBg: 'linear-gradient(180deg, #FFF9E8 0%, #FFF4D6 68%, #FFEDC2 100%)',
+        stageImg: '/app/pages/member/static/lv4-stage.png',
+        heroBg: 'linear-gradient(135deg, #FFEFBD 0%, #FEF4D2 55%, #FFF9E7 100%)',
         arcColor: 'rgba(245, 158, 11, 0.28)',
-        dotColor: '#FBBF24',
-        iconTint: '#FFF7E0',
-        badgeBg: 'linear-gradient(135deg, #FFD666 0%, #F5B82E 100%)',
-        badgeColor: '#FFFFFF',
-        badgeIcon: 'nc-icon-jifenV6xx',
+        dotColor: '#F5B82E',
+        iconTint: '#FAF3DF',
         benefits: [
             { title: '可享8.5折', icon: 'nc-icon-biaoqianV6xx' },
             { title: '单单多返0.5元', icon: 'nc-icon-qianbaoV6xx' },
-            { title: '快递分销', icon: 'nc-icon-fenxiangV6xx' },
-            { title: 'VIP专属机会', icon: 'nc-icon-huiyuandengjiV6xx' }
+            { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' },
+            { title: 'VIP专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
         ],
         gifts: [
-            { label: '红包', amount: '5', unit: '元', kind: 'hongbao', icon: 'nc-icon-liwuV6xx' },
-            { label: '积分', amount: '100', unit: '', kind: 'point', icon: 'nc-icon-jifenV6xx' }
+            { label: '红包', amount: '5', unit: '元', iconImg: '/app/pages/member/static/gift-hongbao.png' },
+            { label: '积分', amount: '100', unit: '', iconImg: '/app/pages/member/static/gift-point.png' }
         ]
     },
     {
         key: 'hidden',
         name: '钱包守护神',
-        roleLabel: '隐藏彩蛋兔',
+        roleLabel: '隐藏款等级兔',
         growth: 10000,
         hidden: true,
-        img: '/static/design/rabbits/lv5.png',
-        heroBg: 'linear-gradient(180deg, #F5EFFF 0%, #EEE5FF 68%, #E7DBFF 100%)',
+        stageImg: '/app/pages/member/static/lv5-stage.png',
+        heroBg: 'linear-gradient(135deg, #E8D9FB 0%, #EFE4FD 55%, #F6EFFF 100%)',
         arcColor: 'rgba(139, 92, 246, 0.25)',
         dotColor: '#A78BFA',
-        iconTint: '#F3EEFF',
-        badgeBg: 'linear-gradient(135deg, #C4B5FD 0%, #A78BFA 100%)',
-        badgeColor: '#FFFFFF',
-        badgeIcon: 'nc-icon-huiyuandengjiV6xx',
+        iconTint: '#F2ECFB',
         benefits: [],
         gifts: []
     }
@@ -344,15 +307,6 @@ const DEFAULT_TASKS: GrowthTaskItem[] = [
         cta: '去寄件',
         icon: 'nc-icon-cangkushangpinshuliang',
         toast: '快递寄件即将上线，敬请期待'
-    },
-    {
-        key: 'signin',
-        title: '每日签到',
-        desc: '每日签到领 10 积分，连签 7 天额外加赠',
-        cta: '去签到',
-        icon: 'nc-icon-a-meiriqiandaoV6xx-36',
-        url: '/app/pages/member/sign_in',
-        mode: 'navigateTo'
     }
 ]
 
@@ -396,7 +350,6 @@ const myTierIndex = computed(() => {
 const activeTier = computed(() => tiers.value[currentIndex.value] || tiers.value[0])
 const prevTier = computed(() => (currentIndex.value > 0 ? tiers.value[currentIndex.value - 1] : null))
 const nextTier = computed(() => (currentIndex.value < tiers.value.length - 1 ? tiers.value[currentIndex.value + 1] : null))
-const isCurrentMyTier = computed(() => Boolean(memberInfo.value) && currentIndex.value === myTierIndex.value)
 
 const tierSubText = computed(() => {
     const t = activeTier.value
@@ -525,7 +478,7 @@ onShow(() => {
 
 .hero {
     position: relative;
-    padding-bottom: 44rpx;
+    padding-bottom: 42rpx;
     transition: background 0.25s ease;
 }
 
@@ -564,8 +517,8 @@ onShow(() => {
     position: relative;
     display: flex;
     align-items: center;
-    margin-top: 12rpx;
-    height: 290rpx;
+    margin-top: 8rpx;
+    height: 292rpx;
 }
 
 .arrow-btn {
@@ -581,25 +534,26 @@ onShow(() => {
 }
 
 .arrow-btn.left {
-    left: 12rpx;
+    left: 10rpx;
 }
 
 .arrow-btn.right {
-    right: 12rpx;
+    right: 10rpx;
 }
 
 .arrow-btn.disabled {
-    opacity: 0.22;
+    opacity: 0.35;
 }
 
 .arrow-ico {
-    font-size: 32rpx;
+    font-size: 30rpx;
     color: #202120;
+    font-weight: 600;
 }
 
 .tier-swiper {
     width: 100%;
-    height: 290rpx;
+    height: 292rpx;
 }
 
 .tier-slide {
@@ -608,70 +562,23 @@ onShow(() => {
     justify-content: center;
 }
 
-.rabbit-stage {
-    position: relative;
-    width: 440rpx;
-    height: 270rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.rabbit-img {
-    width: 248rpx;
-    height: 248rpx;
-    z-index: 2;
-}
-
-.float-badge {
-    position: absolute;
-    right: 22rpx;
-    top: 66rpx;
-    width: 84rpx;
-    height: 84rpx;
-    border-radius: 22rpx;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transform: rotate(8deg);
-    box-shadow: 0 10rpx 24rpx rgba(0, 0, 0, 0.06);
-}
-
-.float-badge-ico {
-    font-size: 42rpx;
-}
-
-.sparkle {
-    position: absolute;
-    border-radius: 50%;
-    background: rgba(255, 255, 255, 0.85);
-}
-
-.sparkle.s1 {
-    width: 14rpx;
-    height: 14rpx;
-    left: 56rpx;
-    top: 88rpx;
-}
-
-.sparkle.s2 {
-    width: 18rpx;
-    height: 18rpx;
-    right: 112rpx;
-    top: 28rpx;
+.stage-img {
+    width: 565rpx;
+    height: 290rpx;
+    display: block;
 }
 
 /* 弧形节点轨 */
 .arc-track {
     position: relative;
-    padding: 0 40rpx;
-    margin-top: -8rpx;
+    padding: 0 46rpx;
+    margin-top: -12rpx;
 }
 
 .arc-curve {
     position: absolute;
-    left: 72rpx;
-    right: 72rpx;
+    left: 88rpx;
+    right: 88rpx;
     top: -18rpx;
     height: 44rpx;
     border-bottom: 2rpx solid;
@@ -691,6 +598,10 @@ onShow(() => {
     width: 160rpx;
     display: flex;
     flex-direction: column;
+    align-items: center;
+}
+
+.arc-side:first-child {
     align-items: flex-start;
 }
 
@@ -708,60 +619,42 @@ onShow(() => {
     width: 16rpx;
     height: 16rpx;
     border-radius: 50%;
-    border: 4rpx solid #ffffff;
-    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.08);
+    border: 5rpx solid #ffffff;
+    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.06);
 }
 
 .arc-dot.active {
     width: 20rpx;
     height: 20rpx;
     background: #202120;
-    border: 4rpx solid #ffffff;
-}
-
-.arc-dot.hidden {
-    opacity: 0;
+    border: 5rpx solid #ffffff;
 }
 
 .arc-label {
-    margin-top: 10rpx;
+    margin-top: 12rpx;
     font-size: 22rpx;
-    color: #5b5e58;
+    color: #4f524c;
     min-height: 30rpx;
 }
 
 /* 等级标题 */
 .tier-meta {
     text-align: center;
-    margin-top: 8rpx;
-}
-
-.tier-name-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12rpx;
+    margin-top: -12rpx;
 }
 
 .tier-name {
-    font-size: 46rpx;
+    display: block;
+    font-size: 50rpx;
     font-weight: 800;
     color: #202120;
     letter-spacing: 2rpx;
-}
-
-.curr-pill {
-    font-size: 20rpx;
-    font-weight: 600;
-    color: #ffffff;
-    background: #202120;
-    padding: 4rpx 14rpx;
-    border-radius: 999rpx;
+    line-height: 1.25;
 }
 
 .tier-sub {
     display: block;
-    margin-top: 8rpx;
+    margin-top: 10rpx;
     font-size: 24rpx;
     color: #6b6e66;
 }
@@ -769,13 +662,13 @@ onShow(() => {
 /* 白色主体内容区 */
 .content-sheet {
     background: #ffffff;
-    padding: 36rpx 32rpx 0;
+    padding: 40rpx 32rpx 0;
 }
 
 .section {
     padding-bottom: 36rpx;
-    margin-bottom: 32rpx;
-    border-bottom: 1rpx solid #f3f4f2;
+    margin-bottom: 36rpx;
+    border-bottom: 1rpx solid #f1f2ef;
 }
 
 .tasks-section {
@@ -789,28 +682,28 @@ onShow(() => {
     font-size: 32rpx;
     font-weight: 800;
     color: #202120;
-    margin-bottom: 24rpx;
+    margin-bottom: 28rpx;
 }
 
 /* 会员权益 2 列 */
 .benefits-grid {
     display: flex;
     flex-wrap: wrap;
-    row-gap: 24rpx;
+    row-gap: 28rpx;
 }
 
 .benefit-item {
     width: 50%;
     display: flex;
     align-items: center;
-    gap: 16rpx;
+    gap: 18rpx;
     box-sizing: border-box;
     padding-right: 16rpx;
 }
 
 .benefit-ico {
-    width: 56rpx;
-    height: 56rpx;
+    width: 64rpx;
+    height: 64rpx;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -819,22 +712,22 @@ onShow(() => {
 }
 
 .benefit-img {
-    width: 32rpx;
-    height: 32rpx;
+    width: 34rpx;
+    height: 34rpx;
 }
 
 .benefit-font {
-    font-size: 28rpx;
+    font-size: 30rpx;
     color: #202120;
 }
 
 .benefit-text {
-    font-size: 26rpx;
+    font-size: 27rpx;
     color: #202120;
     font-weight: 500;
 }
 
-/* 升级礼包 票券卡 */
+/* 升级礼包 票券卡（带左右半圆缺口 + 边框） */
 .gifts-row {
     display: flex;
     gap: 20rpx;
@@ -845,15 +738,45 @@ onShow(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #f8fde8;
+    background: #f9fde9;
+    border: 2rpx solid #e8f0d0;
     border-radius: 20rpx;
-    padding: 22rpx 24rpx;
+    padding: 24rpx 28rpx;
     position: relative;
+    overflow: visible;
+    box-sizing: border-box;
+}
+
+.ticket-notch {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 22rpx;
+    height: 22rpx;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2rpx solid #e8f0d0;
+    box-sizing: border-box;
+}
+
+.ticket-notch.left {
+    left: -13rpx;
+    border-left-color: #ffffff;
+    border-top-color: #e8f0d0;
+    border-bottom-color: #e8f0d0;
+}
+
+.ticket-notch.right {
+    right: -13rpx;
+    border-right-color: #ffffff;
+    border-top-color: #e8f0d0;
+    border-bottom-color: #e8f0d0;
 }
 
 .gift-left {
     display: flex;
     flex-direction: column;
+    min-width: 96rpx;
 }
 
 .gift-label {
@@ -864,11 +787,11 @@ onShow(() => {
 .gift-val-row {
     display: flex;
     align-items: baseline;
-    margin-top: 8rpx;
+    margin-top: 10rpx;
 }
 
 .gift-num {
-    font-size: 44rpx;
+    font-size: 46rpx;
     font-weight: 800;
     color: #202120;
     line-height: 1;
@@ -882,35 +805,22 @@ onShow(() => {
 
 .gift-divider {
     width: 2rpx;
-    height: 76rpx;
-    border-left: 2rpx dashed rgba(32, 33, 32, 0.12);
-    margin: 0 12rpx;
+    height: 82rpx;
+    border-left: 2rpx dashed rgba(32, 33, 32, 0.14);
+    margin: 0 8rpx;
 }
 
 .gift-right {
     display: flex;
     align-items: center;
     justify-content: center;
+    flex: 1;
 }
 
-.gift-badge {
-    width: 72rpx;
-    height: 72rpx;
-    border-radius: 20rpx;
-    background: #d4fa20;
-    border: 3rpx solid #202120;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.gift-badge.point {
-    border-radius: 50%;
-}
-
-.gift-badge-ico {
-    font-size: 36rpx;
-    color: #202120;
+.gift-img {
+    width: 92rpx;
+    height: 92rpx;
+    display: block;
 }
 
 /* 成长任务列表 */
@@ -923,8 +833,8 @@ onShow(() => {
     display: flex;
     align-items: center;
     gap: 20rpx;
-    padding: 24rpx 0;
-    border-bottom: 1rpx solid #f5f5f3;
+    padding: 26rpx 0;
+    border-bottom: 1rpx solid #f2f3f0;
 }
 
 .task-row:last-child {
@@ -932,10 +842,10 @@ onShow(() => {
 }
 
 .task-ico-box {
-    width: 76rpx;
-    height: 76rpx;
+    width: 78rpx;
+    height: 78rpx;
     border-radius: 20rpx;
-    background: #f6f7f4;
+    background: #f5f6f4;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -959,7 +869,7 @@ onShow(() => {
 
 .task-title {
     display: block;
-    font-size: 28rpx;
+    font-size: 29rpx;
     font-weight: 700;
     color: #202120;
 }
@@ -968,21 +878,21 @@ onShow(() => {
     display: block;
     font-size: 22rpx;
     color: #8a8c88;
-    margin-top: 6rpx;
+    margin-top: 8rpx;
 }
 
 .task-btn {
     flex-shrink: 0;
-    min-width: 124rpx;
-    height: 56rpx;
-    line-height: 56rpx;
+    min-width: 128rpx;
+    height: 58rpx;
+    line-height: 58rpx;
     text-align: center;
     border-radius: 999rpx;
     background: #202120;
     color: #ffffff;
     font-size: 24rpx;
     font-weight: 600;
-    padding: 0 24rpx;
+    padding: 0 26rpx;
     box-sizing: border-box;
 }
 </style>

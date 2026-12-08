@@ -7,7 +7,7 @@
     </view>
     <template v-else-if="store">
       <view class="notice-bar">
-        <text class="notice-ico">🔊</text>
+        <text class="nc-iconfont nc-icon-xiaoxiV6xx notice-ico"></text>
         <text class="notice-txt">提前10分钟下单，凭取餐码到店取餐，本服务为第三方点餐，如有问题请联系客服</text>
       </view>
       <view class="store-head" @click="changeStore">
@@ -96,18 +96,18 @@ onLoad(query => {
   isNativeBrand.value = NATIVE_BRANDS.has(params.brand)
   brandInfo.value = getService(params.brand)
   brandName.value = brandInfo.value?.name || ''
-  uni.setNavigationBarTitle({ title: '自助点餐' + (brandName.value ? ' · ' + brandName.value : '') })
+  uni.setNavigationBarTitle({ title: '自助点餐' })
   load()
 })
 </script>
 
 <style scoped>
 .menu-page { height: 100vh; display: flex; flex-direction: column; background: #fff; color: #202120; overflow: hidden; }
-.notice-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10rpx; padding: 14rpx 24rpx; background: #fff9d6; }
-.notice-ico { font-size: 24rpx; flex-shrink: 0; }
-.notice-txt { flex: 1; min-width: 0; font-size: 22rpx; color: #8c6a00; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.store-head { flex-shrink: 0; display: flex; align-items: center; gap: 18rpx; padding: 20rpx 24rpx; background: #fff; border-bottom: 1rpx solid #f2f2f0; }
-.brand-ico { width: 68rpx; height: 68rpx; flex-shrink: 0; }
+.notice-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10rpx; padding: 14rpx 24rpx; background: #fef8d6; }
+.notice-ico { font-size: 26rpx; color: #a67c2e; flex-shrink: 0; }
+.notice-txt { flex: 1; min-width: 0; font-size: 22rpx; color: #a67c2e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-head { flex-shrink: 0; display: flex; align-items: center; gap: 18rpx; padding: 22rpx 24rpx; background: #fff; border-bottom: 1rpx solid #f2f2f0; }
+.brand-ico { width: 76rpx; height: 76rpx; border-radius: 18rpx; background: #fffbe6; padding: 8rpx; box-sizing: border-box; flex-shrink: 0; }
 .brand-fallback { width: 68rpx; height: 68rpx; line-height: 68rpx; text-align: center; border-radius: 18rpx; background: #f4f5f0; font-size: 30rpx; font-weight: 800; flex-shrink: 0; }
 .store-meta { flex: 1; min-width: 0; }
 .store-title-row { display: flex; align-items: center; gap: 6rpx; }

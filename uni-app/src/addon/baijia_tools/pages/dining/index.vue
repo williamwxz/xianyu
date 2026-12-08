@@ -2,32 +2,35 @@
   <view class="store-page">
     <view v-if="!brand" class="feedback">未找到点餐品牌</view>
     <template v-else>
-      <view class="hero">
+      <view class="hero" :style="{ paddingTop: `${navTop}px` }">
+        <view class="nav-bar" :style="{ height: `${navHeight}px` }">
+          <view class="nav-back" @click="goBack">
+            <text class="nc-iconfont nc-icon-zuoV6xx nav-back-ico"></text>
+          </view>
+          <text class="nav-title">选择餐厅</text>
+          <view class="nav-spacer"></view>
+        </view>
         <view class="hero-top">
           <view class="hero-copy">
             <text class="hero-pill">自助下单</text>
             <view class="hero-title">到店取餐</view>
-            <view class="hero-sub">提前3-10分钟下单，到店凭取餐码取餐</view>
+            <view class="hero-sub">提前3–10分钟下单，到店凭取餐码取餐</view>
           </view>
-          <view class="hero-art">
-            <image v-if="brand.img" class="hero-logo" :src="`/addon/baijia_tools/static/design/${brand.img}`" mode="aspectFit" />
-            <text v-else class="hero-initial" :style="{ color: brand.color }">{{ brand.icon }}</text>
-            <text class="hero-check">✓</text>
-          </view>
+          <image class="hero-bag" src="/static/design/moonvy/store-bag.png" mode="aspectFit" />
         </view>
         <view class="steps">
           <view class="step"><text class="nc-iconfont nc-icon-dianpuV6xx step-ico"></text><text class="step-txt">选择餐厅</text></view>
           <text class="step-arr">›</text>
           <view class="step"><text class="nc-iconfont nc-icon-gouwuV6xx1 step-ico"></text><text class="step-txt">选择产品</text></view>
           <text class="step-arr">›</text>
-          <view class="step"><text class="nc-iconfont nc-icon-a-riliV6xx-36 step-ico"></text><text class="step-txt">等待取餐码</text></view>
+          <view class="step"><text class="nc-iconfont nc-icon-shijianV6xx step-ico"></text><text class="step-txt">等待取餐码</text></view>
           <text class="step-arr">›</text>
           <view class="step"><text class="nc-iconfont nc-icon-gouwucheV6xx1 step-ico"></text><text class="step-txt">到店取餐</text></view>
         </view>
       </view>
 
       <view class="sheet">
-        <view class="filters">
+        <view class="unified-search">
           <picker class="city-picker" :range="cities" range-key="name" :value="cityIndex" @change="changeCity">
             <view class="city">
               <image class="pin" src="/addon/baijia_tools/static/design/icon-location.png" mode="aspectFit" />
@@ -35,6 +38,7 @@
               <image class="arrow" src="/addon/baijia_tools/static/design/icon-arrow-down.png" mode="aspectFit" />
             </view>
           </picker>
+          <view class="filter-sep"></view>
           <view class="search">
             <image class="search-icon" src="/addon/baijia_tools/static/design/icon-search.png" mode="aspectFit" />
             <input v-model="keyword" class="query" placeholder="输入地址寻找周边门店" confirm-type="search" />
@@ -92,6 +96,24 @@ import { onLoad } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import cities from '../../lib/meituan-cities.json'
 import { getService } from '../../lib/services.mjs'
+
+const navTop = ref(44)
+const navHeight = ref(44)
+// #ifdef MP-WEIXIN
+try {
+  const rect = uni.getMenuButtonBoundingClientRect()
+  if (rect && rect.top) {
+    navTop.value = rect.top
+    navHeight.value = rect.height
+  }
+} catch {}
+// #endif
+
+function goBack() {
+  const pages = getCurrentPages()
+  if (pages.length > 1) uni.navigateBack()
+  else uni.switchTab({ url: '/addon/baijia_tools/pages/home/index' })
+}
 
 const brand = ref(null)
 const cityIndex = ref(0)
@@ -164,32 +186,35 @@ onLoad(query => {
 
 <style scoped>
 .store-page { min-height: 100vh; background: #fff; color: #202120; padding-bottom: calc(116rpx + env(safe-area-inset-bottom)); }
-.hero { padding: 28rpx 32rpx 48rpx; background: linear-gradient(180deg, #e5ff6e 0%, #f5ffd6 65%, #f9ffeb 100%); }
+.hero { padding: 0 32rpx 46rpx; background: linear-gradient(180deg, #edfc9b 0%, #f4fdc2 58%, #fbfeea 100%); }
+.nav-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18rpx; }
+.nav-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: flex-start; margin-left: -8rpx; }
+.nav-back-ico { font-size: 38rpx; color: #1d1e1d; font-weight: 600; }
+.nav-title { font-size: 34rpx; font-weight: 700; color: #1d1e1d; }
+.nav-spacer { width: 64rpx; }
 .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .hero-copy { flex: 1; min-width: 0; }
-.hero-pill { display: inline-block; padding: 6rpx 20rpx; border-radius: 24rpx; background: #d4fa20; color: #202120; font-size: 24rpx; font-weight: 700; }
-.hero-title { margin-top: 14rpx; font-size: 48rpx; font-weight: 800; line-height: 1.2; color: #202120; }
-.hero-sub { margin-top: 10rpx; font-size: 24rpx; color: #5b6052; }
-.hero-art { position: relative; width: 132rpx; height: 132rpx; border-radius: 32rpx; background: rgba(255, 255, 255, .92); box-shadow: 0 12rpx 28rpx rgba(130, 170, 20, .18); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.hero-logo { width: 92rpx; height: 92rpx; }
-.hero-initial { font-size: 48rpx; font-weight: 800; }
-.hero-check { position: absolute; right: -8rpx; bottom: -8rpx; width: 42rpx; height: 42rpx; line-height: 42rpx; text-align: center; border-radius: 50%; background: #52c41a; color: #fff; font-size: 24rpx; font-weight: 800; box-shadow: 0 4rpx 10rpx rgba(82, 196, 26, .35); }
-.steps { margin-top: 32rpx; display: flex; align-items: center; justify-content: space-between; padding: 0 6rpx; }
-.step { display: flex; flex-direction: column; align-items: center; gap: 6rpx; }
-.step-ico { font-size: 36rpx; line-height: 1; }
-.step-txt { font-size: 22rpx; color: #202120; font-weight: 500; }
-.step-arr { font-size: 26rpx; color: #8c9182; margin-top: -22rpx; }
+.hero-pill { display: inline-block; padding: 8rpx 22rpx; border-radius: 999rpx; background: #e3fa5a; color: #1d1e1d; font-size: 24rpx; font-weight: 700; }
+.hero-title { margin-top: 16rpx; font-size: 52rpx; font-weight: 800; line-height: 1.18; color: #1d1e1d; }
+.hero-sub { margin-top: 12rpx; font-size: 24rpx; color: #666a5e; }
+.hero-bag { width: 176rpx; height: 172rpx; flex-shrink: 0; display: block; }
+.steps { margin-top: 28rpx; display: flex; align-items: center; justify-content: space-between; padding: 0 6rpx; }
+.step { display: flex; flex-direction: column; align-items: center; gap: 8rpx; }
+.step-ico { font-size: 38rpx; line-height: 1; color: #1d1e1d; }
+.step-txt { font-size: 22rpx; color: #1d1e1d; font-weight: 500; }
+.step-arr { font-size: 24rpx; color: #8c9182; margin-top: -26rpx; }
 
-.sheet { margin-top: -24rpx; border-radius: 32rpx 32rpx 0 0; background: #fff; padding: 28rpx 28rpx 20rpx; }
-.filters { display: flex; align-items: center; gap: 18rpx; margin-bottom: 12rpx; }
+.sheet { margin-top: -16rpx; border-radius: 32rpx 32rpx 0 0; background: #fff; padding: 28rpx 28rpx 20rpx; }
+.unified-search { display: flex; align-items: center; height: 78rpx; padding: 0 24rpx; border-radius: 39rpx; background: #f5f6f5; margin-bottom: 12rpx; }
 .city-picker { max-width: 34%; flex-shrink: 0; }
-.city { display: flex; align-items: center; gap: 6rpx; height: 72rpx; font-size: 28rpx; font-weight: 700; color: #202120; }
+.city { display: flex; align-items: center; gap: 6rpx; height: 78rpx; font-size: 27rpx; font-weight: 700; color: #1d1e1d; }
 .city-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.pin { width: 28rpx; height: 28rpx; flex-shrink: 0; }
-.arrow { width: 18rpx; height: 18rpx; flex-shrink: 0; }
-.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10rpx; height: 72rpx; padding: 0 24rpx; border-radius: 36rpx; background: #f5f5f5; }
-.search-icon { width: 28rpx; height: 28rpx; flex-shrink: 0; opacity: .55; }
-.query { flex: 1; min-width: 0; height: 100%; font-size: 25rpx; color: #202120; }
+.pin { width: 26rpx; height: 26rpx; flex-shrink: 0; }
+.arrow { width: 16rpx; height: 16rpx; flex-shrink: 0; }
+.filter-sep { width: 2rpx; height: 30rpx; background: #e2e3df; margin: 0 20rpx; flex-shrink: 0; }
+.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10rpx; height: 100%; }
+.search-icon { width: 28rpx; height: 28rpx; flex-shrink: 0; opacity: .45; }
+.query { flex: 1; min-width: 0; height: 100%; font-size: 25rpx; color: #1d1e1d; }
 
 .store-list { margin-top: 8rpx; }
 .store-row { padding: 28rpx 4rpx; border-bottom: 1rpx solid #f1f1f1; }
@@ -201,7 +226,7 @@ onLoad(query => {
 .row-bottom { margin-top: 10rpx; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .address { flex: 1; min-width: 0; font-size: 24rpx; color: #8c8f88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .status { flex-shrink: 0; font-size: 23rpx; color: #999; }
-.status.is-open { color: #51691f; font-weight: 600; }
+.status.is-open { color: #8c8f88; font-weight: 400; }
 
 .feedback { padding: 80rpx 24rpx; text-align: center; color: #8c8f88; font-size: 26rpx; }
 .retry { margin: 24rpx auto 0; padding: 0 32rpx; width: fit-content; height: 68rpx; line-height: 68rpx; border-radius: 34rpx; background: #f4f5f0; color: #202120; font-size: 25rpx; font-weight: 600; }

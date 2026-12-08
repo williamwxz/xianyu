@@ -35,7 +35,7 @@
           <text class="ac-desc">复制专属小程序路径</text>
         </view>
       </view>
-      <view class="ac-tip">🎁 推广好友注册并购物后，您将获得相应佣金奖励</view>
+      <view class="ac-tip"><text class="nc-iconfont nc-icon-liwuV6xx"></text> 推广好友注册并购物后，您将获得相应佣金奖励</view>
     </view>
 
     <view class="footer">

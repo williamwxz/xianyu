@@ -4,7 +4,7 @@
       <button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
         <image v-if="form.headimg" class="avatar" :src="img(form.headimg)" mode="aspectFill" />
         <view v-else class="avatar avatar-empty">{{ (form.nickname || '省').slice(0, 1) }}</view>
-        <view class="cam-badge">✎</view>
+        <view class="cam-badge"><text class="nc-iconfont nc-icon-bianjiV6xx"></text></view>
       </button>
     </view>
 

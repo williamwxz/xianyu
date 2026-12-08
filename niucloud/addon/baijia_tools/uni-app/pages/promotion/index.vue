@@ -123,7 +123,7 @@
           <text class="rule-sub">推广规则及行为规范</text>
           <view class="rule-btn">规范指南 ›</view>
         </view>
-        <text class="rule-deco">📋</text>
+        <text class="nc-iconfont nc-icon-dingdanliebiao rule-deco"></text>
       </view>
 
       <button class="cta-btn" @click="go('/addon/baijia_tools/pages/promotion/invite')">生成专属推广</button>

@@ -60,7 +60,10 @@
                     </view>
                 </view>
             </view>
-            <mescroll-empty :option="{ tip: '暂无积分明细' }" v-if="!pointList.length && loading"></mescroll-empty>
+            <view class="empty-canvas" v-if="!pointList.length && loading">
+                <image class="empty-img" src="/static/design/moonvy/empty-box.png" mode="aspectFit" />
+                <text class="empty-tip">暂无相关数据</text>
+            </view>
         </mescroll-body>
         <select-date ref="selectDateRef" @confirm="confirmFn" />
     </view>
@@ -176,18 +179,22 @@ const confirmFn = (data: any) => {
 </script>
 
 <style lang="scss" scoped>
-.pd-page { min-height: 100vh; background: #f5f5f5; color: #202120; }
+.pd-page { min-height: 100vh; background: #f7f8f7; color: #202120; }
 .container { background: #fff; }
-.filter-bar { padding: 16rpx 28rpx 8rpx; background: #fff; }
-.source-pill { display: flex; align-items: center; justify-content: space-between; height: 68rpx; padding: 0 24rpx; border-radius: 34rpx; background: #f5f5f5; }
-.source-txt { font-size: 25rpx; color: #999; &.selected { color: #202120; font-weight: 600; } }
+.filter-bar { padding: 16rpx 28rpx 16rpx; background: #fff; border-bottom: 1rpx solid #f3f4f2; }
+.source-pill { display: flex; align-items: center; justify-content: space-between; height: 72rpx; padding: 0 28rpx; border-radius: 36rpx; background: #f5f6f5; }
+.source-txt { font-size: 26rpx; color: #a0a29e; &.selected { color: #1d1e1d; font-weight: 600; } }
 
-.tab-bar { display: flex; align-items: center; border-bottom: 1rpx solid #f1f1f1; background: #fff; }
-.tab-item { flex: 1; position: relative; text-align: center; height: 80rpx; line-height: 80rpx; font-size: 28rpx; color: #8c8f88; &.active { color: #202120; font-weight: 700; } }
-.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 44rpx; height: 6rpx; border-radius: 3rpx; background: #202120; }
+.tab-bar { display: flex; align-items: center; border-bottom: 1rpx solid #f2f3f0; background: #fff; }
+.tab-item { flex: 1; position: relative; text-align: center; height: 84rpx; line-height: 84rpx; font-size: 28rpx; color: #8c8f88; &.active { color: #1d1e1d; font-weight: 700; } }
+.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 88rpx; height: 5rpx; border-radius: 3rpx; background: #1d1e1d; }
 
-.time-bar { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 28rpx; background: #f5f5f5; }
-.time-chip { display: flex; align-items: center; font-size: 24rpx; color: #8c8f88; &.on { color: #202120; font-weight: 700; } }
+.time-bar { display: flex; align-items: center; justify-content: space-between; padding: 22rpx 32rpx; background: #fff; border-bottom: 1rpx solid #f1f2ef; }
+.time-chip { display: flex; align-items: center; font-size: 24rpx; color: #8c8f88; &.on { color: #1d1e1d; font-weight: 700; } }
+
+.empty-canvas { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 180rpx 0 120rpx; }
+.empty-img { width: 214rpx; height: 188rpx; display: block; }
+.empty-tip { margin-top: 20rpx; font-size: 25rpx; color: #9c9e99; }
 
 .type-item-wrap { line-height: 82rpx; font-size: 26rpx; color: #333; padding: 0 40rpx; &.selected { background: #f4fce0; color: #202120; font-weight: 700; } }
 

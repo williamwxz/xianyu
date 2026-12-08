@@ -56,7 +56,7 @@
 
       <!-- 等级兔左右滑动卡片 -->
       <view class="rabbit-wrap">
-        <view class="rabbit-arrow" :class="{ disabled: tierIdx <= 0 }" @click="stepTier(-1)">‹</view>
+        <view class="rabbit-arrow" :class="{ disabled: tierIdx <= 0 }" @click="stepTier(-1)"><view class="tri left" /></view>
         <swiper class="rabbit-swiper" :current="tierIdx" @change="onTierSwipe" circular="false">
           <swiper-item v-for="(tier, idx) in RABBIT_TIERS" :key="tier.id" class="rabbit-slide" @click="need('/app/pages/member/level')">
             <view class="rabbit-info">
@@ -66,7 +66,7 @@
             <image class="rabbit-img" :src="tier.img" mode="aspectFit" />
           </swiper-item>
         </swiper>
-        <view class="rabbit-arrow" :class="{ disabled: tierIdx >= RABBIT_TIERS.length - 1 }" @click="stepTier(1)">›</view>
+        <view class="rabbit-arrow" :class="{ disabled: tierIdx >= RABBIT_TIERS.length - 1 }" @click="stepTier(1)"><view class="tri right" /></view>
       </view>
 
       <view v-if="perks.length" class="perks">
@@ -277,8 +277,11 @@ onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path:
 .milktea-text { margin-top: 8rpx; font-size: 22rpx; font-weight: 600; color: #3c4520; }
 
 .rabbit-wrap { display: flex; align-items: center; margin-top: 24rpx; padding: 12rpx 0 18rpx; border-bottom: 1rpx solid #f1f0eb; }
-.rabbit-arrow { width: 40rpx; height: 80rpx; display: flex; align-items: center; justify-content: center; font-size: 36rpx; color: #202120; flex-shrink: 0; }
-.rabbit-arrow.disabled { opacity: 0.2; }
+.rabbit-arrow { width: 40rpx; height: 80rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.rabbit-arrow.disabled { opacity: 0.25; }
+.tri { width: 0; height: 0; border-top: 10rpx solid transparent; border-bottom: 10rpx solid transparent; }
+.tri.left { border-right: 14rpx solid #202120; }
+.tri.right { border-left: 14rpx solid #202120; }
 .rabbit-swiper { flex: 1; height: 152rpx; min-width: 0; }
 .rabbit-slide { display: flex; align-items: center; justify-content: space-between; padding: 0 12rpx; box-sizing: border-box; }
 .rabbit-info { flex: 1; min-width: 0; padding-right: 16rpx; }

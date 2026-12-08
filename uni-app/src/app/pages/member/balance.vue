@@ -57,7 +57,10 @@
                     </text>
                 </view>
             </view>
-            <mescroll-empty :option="{ tip: '暂无相关数据' }" v-if="!list.length && !loading && !listLoading"></mescroll-empty>
+            <view class="empty-canvas" v-if="!list.length && !loading && !listLoading">
+                <image class="empty-img" src="/static/design/moonvy/empty-box.png" mode="aspectFit" />
+                <text class="empty-tip">暂无相关数据</text>
+            </view>
         </mescroll-body>
         <loading-page :loading="loading"></loading-page>
         <select-date ref="selectDateRef" @confirm="confirmFn" />
@@ -172,26 +175,30 @@ const confirmFn = (data: any) => {
 </script>
 
 <style lang="scss" scoped>
-.bal-page { min-height: 100vh; background: #f5f5f5; color: #202120; }
+.bal-page { min-height: 100vh; background: #f7f8f7; color: #202120; }
 .container { background: #fff; }
-.bal-hero { background: linear-gradient(180deg, #dffb63 0%, #f3ffd0 75%, #fff 100%); padding-bottom: 44rpx; }
+.bal-hero { background: linear-gradient(180deg, #d8fa67 0%, #e4fa9b 50%, #f2fad8 100%); padding-bottom: 52rpx; }
 .hero-center { text-align: center; padding-top: 32rpx; }
-.hero-lbl { display: block; font-size: 25rpx; color: #5b6052; }
-.hero-amt { margin-top: 14rpx; display: flex; align-items: baseline; justify-content: center; color: #202120; }
-.amt-sym { font-size: 38rpx; font-weight: 800; margin-right: 4rpx; }
-.amt-num { font-size: 64rpx; font-weight: 800; line-height: 1.1; }
+.hero-lbl { display: block; font-size: 25rpx; color: #52574a; }
+.hero-amt { margin-top: 14rpx; display: flex; align-items: baseline; justify-content: center; color: #1d1e1d; }
+.amt-sym { font-size: 40rpx; font-weight: 800; margin-right: 4rpx; }
+.amt-num { font-size: 68rpx; font-weight: 800; line-height: 1.1; }
 
-.withdrawable-row { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 32rpx; background: #fff; border-top: 1rpx solid #f3f3f0; border-bottom: 1rpx solid #f3f3f0; }
-.wd-lbl { font-size: 26rpx; color: #666; }
-.wd-right { display: flex; align-items: center; gap: 16rpx; }
-.wd-amt { font-size: 32rpx; font-weight: 800; color: #202120; }
-.wd-pill { padding: 6rpx 22rpx; border-radius: 24rpx; background: #202120; color: #d4fa20; font-size: 22rpx; font-weight: 700; }
+.withdrawable-row { display: flex; align-items: center; justify-content: space-between; padding: 30rpx 36rpx; background: #fff; border-bottom: 1rpx solid #f2f3f0; }
+.wd-lbl { font-size: 26rpx; color: #6b6e66; }
+.wd-right { display: flex; align-items: center; gap: 14rpx; }
+.wd-amt { font-size: 36rpx; font-weight: 800; color: #1d1e1d; }
+.wd-pill { padding: 6rpx 22rpx; border-radius: 999rpx; background: #202120; color: #fff; font-size: 22rpx; font-weight: 600; }
 
-.tab-bar { display: flex; align-items: center; padding: 0 24rpx; background: #fff; border-bottom: 1rpx solid #efefef; }
-.tab-item { flex: 1; position: relative; text-align: center; height: 84rpx; line-height: 84rpx; font-size: 27rpx; color: #8c8f88; &.active { color: #202120; font-weight: 700; } }
-.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 40rpx; height: 6rpx; border-radius: 3rpx; background: #202120; }
-.tab-date { display: flex; align-items: center; gap: 6rpx; padding-left: 16rpx; font-size: 26rpx; color: #202120; flex-shrink: 0; }
-.date-ico { font-size: 28rpx; }
+.tab-bar { display: flex; align-items: center; padding: 0 28rpx; background: #fff; border-bottom: 1rpx solid #f1f2ef; }
+.tab-item { flex: 1; position: relative; text-align: center; height: 88rpx; line-height: 88rpx; font-size: 28rpx; color: #8c8f88; &.active { color: #1d1e1d; font-weight: 700; } }
+.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 52rpx; height: 6rpx; border-radius: 3rpx; background: #1d1e1d; }
+.tab-date { display: flex; align-items: center; gap: 8rpx; padding-left: 20rpx; font-size: 26rpx; color: #1d1e1d; flex-shrink: 0; }
+.date-ico { font-size: 30rpx; }
+
+.empty-canvas { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 200rpx 0 120rpx; }
+.empty-img { width: 214rpx; height: 188rpx; display: block; }
+.empty-tip { margin-top: 20rpx; font-size: 25rpx; color: #9c9e99; }
 
 .list-wrap { padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom)); }
 .log-card { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 24rpx; margin-bottom: 16rpx; border-radius: 20rpx; background: #fff; }
