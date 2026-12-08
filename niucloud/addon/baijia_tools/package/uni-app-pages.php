@@ -95,11 +95,11 @@ return ['pages' => <<<'PAGES'
         },
         {
             "path": "pages/dining/index",
-            "style": { "navigationBarTitleText": "选门店" }
+            "style": { "navigationStyle": "custom", "navigationBarTitleText": "选择餐厅" }
         },
         {
             "path": "pages/dining/menu",
-            "style": { "navigationBarTitleText": "到店自取" }
+            "style": { "navigationBarTitleText": "自助点餐" }
         },
         {
             "path": "pages/mayi/index",

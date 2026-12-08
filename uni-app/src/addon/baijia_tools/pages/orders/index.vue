@@ -50,16 +50,16 @@
         </view>
 
         <view v-if="loaded && !list.length" class="empty">
-          <image class="empty-art" src="/addon/baijia_tools/static/design/empty-order.png" mode="aspectFit" />
-          <text>暂无相关数据</text>
+          <image class="empty-art" src="/static/design/moonvy/empty-box.png" mode="aspectFit" />
+          <text class="empty-txt">暂无相关数据</text>
         </view>
         <button v-if="cpsError" class="more" @click="load(false)">返利订单加载失败，点击重试</button>
         <button v-else-if="hasMore" class="more" @click="load(false)">加载更多</button>
       </template>
 
       <view class="foot-notes">
-        <text>1、返利订单同步约有 10 分钟延迟，结算时间以合作平台为准</text>
-        <text>2、订单结算后返利自动入账，可在「我的佣金」中提现至微信零钱</text>
+        <text>1、评价类订单请在次日11点前完成评价</text>
+        <text>2、订单完成后才会显示预计佣金/积分</text>
       </view>
     </view>
   </view>
@@ -133,7 +133,7 @@ onHide(() => { version++ })
 </script>
 
 <style scoped>
-.orders-page { min-height: 100vh; background: #f5f5f5; color: #202120; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); }
+.orders-page { min-height: 100vh; background: #f7f8f7; color: #202120; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); }
 .tab-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; background: #fff; border-bottom: 1rpx solid #efefef; padding: 0 12rpx; }
 .tab-item { flex: 1; position: relative; text-align: center; height: 84rpx; line-height: 84rpx; font-size: 27rpx; color: #8c8f88; }
 .tab-item.active { color: #202120; font-weight: 700; }
@@ -163,10 +163,11 @@ onHide(() => { version++ })
 .order-meta { font-size: 22rpx; color: #999; }
 .order-rebate { font-size: 26rpx; color: #e53935; font-weight: 800; }
 
-.empty { display: flex; flex-direction: column; align-items: center; color: #999; font-size: 24rpx; padding: 80rpx 40rpx 40rpx; }
-.empty-art { width: 220rpx; height: 180rpx; margin-bottom: 16rpx; opacity: .85; }
+.empty { display: flex; flex-direction: column; align-items: center; color: #9c9e99; font-size: 25rpx; padding: 140rpx 40rpx 60rpx; }
+.empty-art { width: 214rpx; height: 188rpx; margin-bottom: 20rpx; }
+.empty-txt { color: #9c9e99; font-size: 25rpx; }
 .more { margin: 12rpx 0 24rpx; background: #fff; color: #666; font-size: 25rpx; border-radius: 36rpx; }
 .more::after { border: none; }
 
-.foot-notes { margin-top: 32rpx; padding: 0 12rpx; display: flex; flex-direction: column; gap: 8rpx; font-size: 22rpx; color: #9e9e9e; line-height: 1.6; }
+.foot-notes { margin-top: 64rpx; padding: 0 24rpx; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10rpx; font-size: 22rpx; color: #a4a6a0; line-height: 1.6; }
 </style>

@@ -13,7 +13,7 @@
             </view>
 
             <view class="stat-row">
-                <view class="stat-col">
+                <view class="stat-col border-r">
                     <text class="stat-num price-font">{{ moneyFormat(memberStore.info?.commission_get) || '0.00' }}</text>
                     <text class="stat-lbl">累计佣金（元）</text>
                 </view>
@@ -24,15 +24,17 @@
             </view>
 
             <view class="tab-bar">
-                <view
-                    v-for="(item, index) in accountTypeList"
-                    :key="item.name"
-                    class="tab-item"
-                    :class="{ active: fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt }"
-                    @click="fromTypeFn(item, index)"
-                >
-                    <text>{{ item.name }}</text>
-                    <view v-if="fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt" class="tab-line" />
+                <view class="tabs-left">
+                    <view
+                        v-for="(item, index) in accountTypeList"
+                        :key="item.name"
+                        class="tab-item"
+                        :class="{ active: fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt }"
+                        @click="fromTypeFn(item, index)"
+                    >
+                        <text>{{ item.name }}</text>
+                        <view v-if="fromType.from_type === item.from_type && fromType.account_data_gt === item.account_data_gt" class="tab-line" />
+                    </view>
                 </view>
                 <view class="tab-date" @click="handleSelect">
                     <text>日期</text>
@@ -58,7 +60,10 @@
                     </text>
                 </view>
             </view>
-            <mescroll-empty :option="{ tip: '暂无相关数据' }" v-if="!list.length && !loading && !listLoading"></mescroll-empty>
+            <view class="empty-canvas" v-if="!list.length && !loading && !listLoading">
+                <image class="empty-img" src="/static/design/moonvy/empty-box.png" mode="aspectFit" />
+                <text class="empty-tip">暂无相关数据</text>
+            </view>
         </mescroll-body>
         <loading-page :loading="loading"></loading-page>
         <select-date ref="selectDateRef" @confirm="confirmFn" />
@@ -154,25 +159,31 @@ const confirmFn = (data: any) => {
 </script>
 
 <style lang="scss" scoped>
-.comm-page { min-height: 100vh; background: #f5f5f5; color: #202120; }
+.comm-page { min-height: 100vh; background: #f7f8f7; color: #202120; }
 .container { background: #fff; }
-.comm-hero { background: linear-gradient(180deg, #dffb63 0%, #f3ffd0 75%, #fff 100%); padding-bottom: 36rpx; }
+.comm-hero { background: linear-gradient(180deg, #d8fa66 0%, #e3f99a 50%, #f0fad3 100%); padding-bottom: 44rpx; }
 .hero-center { display: flex; flex-direction: column; align-items: center; padding-top: 24rpx; }
-.hero-lbl { font-size: 25rpx; color: #5b6052; }
-.hero-amt { margin-top: 12rpx; font-size: 64rpx; font-weight: 800; line-height: 1.1; color: #202120; }
-.cashout-btn { margin: 24rpx 0 0; padding: 0; width: 176rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #202120; color: #fff; font-size: 26rpx; font-weight: 600; border: none; }
+.hero-lbl { font-size: 25rpx; color: #52574a; }
+.hero-amt { margin-top: 12rpx; font-size: 68rpx; font-weight: 800; line-height: 1.1; color: #1d1e1d; }
+.cashout-btn { margin: 26rpx 0 0; padding: 0; width: 176rpx; height: 68rpx; line-height: 68rpx; border-radius: 34rpx; background: #202120; color: #fff; font-size: 26rpx; font-weight: 600; border: none; }
 .cashout-btn::after { border: none; }
 
-.stat-row { display: flex; align-items: center; padding: 28rpx 24rpx; background: #fff; border-top: 1rpx solid #f3f3f0; border-bottom: 1rpx solid #f3f3f0; }
+.stat-row { display: flex; align-items: center; padding: 30rpx 24rpx; background: #fff; border-bottom: 1rpx solid #f1f2ef; }
 .stat-col { flex: 1; display: flex; flex-direction: column; align-items: center; }
-.stat-num { font-size: 38rpx; font-weight: 800; color: #202120; }
+.stat-col.border-r { border-right: 1rpx solid #f0f1ed; }
+.stat-num { font-size: 40rpx; font-weight: 800; color: #1d1e1d; }
 .stat-lbl { margin-top: 8rpx; font-size: 23rpx; color: #8c8f88; }
 
-.tab-bar { display: flex; align-items: center; padding: 0 24rpx; background: #fff; border-bottom: 1rpx solid #efefef; }
-.tab-item { flex: 1; position: relative; text-align: center; height: 84rpx; line-height: 84rpx; font-size: 27rpx; color: #8c8f88; &.active { color: #202120; font-weight: 700; } }
-.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 40rpx; height: 6rpx; border-radius: 3rpx; background: #202120; }
-.tab-date { display: flex; align-items: center; gap: 6rpx; padding-left: 20rpx; font-size: 26rpx; color: #202120; flex-shrink: 0; }
-.date-ico { font-size: 28rpx; }
+.tab-bar { display: flex; align-items: center; justify-content: space-between; padding: 0 36rpx; background: #fff; border-bottom: 1rpx solid #f1f2ef; }
+.tabs-left { display: flex; align-items: center; gap: 56rpx; }
+.tab-item { position: relative; text-align: center; height: 88rpx; line-height: 88rpx; font-size: 28rpx; color: #8c8f88; &.active { color: #1d1e1d; font-weight: 700; } }
+.tab-line { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 52rpx; height: 6rpx; border-radius: 3rpx; background: #1d1e1d; }
+.tab-date { display: flex; align-items: center; gap: 8rpx; font-size: 26rpx; color: #1d1e1d; flex-shrink: 0; }
+.date-ico { font-size: 30rpx; }
+
+.empty-canvas { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 180rpx 0 120rpx; }
+.empty-img { width: 214rpx; height: 188rpx; display: block; }
+.empty-tip { margin-top: 20rpx; font-size: 25rpx; color: #9c9e99; }
 
 .list-wrap { padding: 20rpx 24rpx calc(32rpx + env(safe-area-inset-bottom)); }
 .log-card { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 24rpx; margin-bottom: 16rpx; border-radius: 20rpx; background: #fff; }

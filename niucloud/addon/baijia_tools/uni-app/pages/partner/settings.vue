@@ -17,7 +17,7 @@
       <text class="sec-h">基础信息</text>
       <view class="avatar-pick" @click="chooseAvatar">
         <image v-if="form.avatar" class="pick-img" :src="img(form.avatar)" mode="aspectFill" />
-        <view v-else class="pick-img pick-empty">📷</view>
+        <view v-else class="pick-img pick-empty"><text class="nc-iconfont nc-icon-xiangjiV6xx"></text></view>
         <text class="pick-tip">店铺头像</text>
       </view>
 
