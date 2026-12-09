@@ -15,7 +15,9 @@ return ['pages' => <<<'PAGES'
             "path": "pages/map/index",
             "style": {
                 "navigationStyle": "custom",
-                "navigationBarTitleText": "生活街区"
+                "navigationBarTitleText": "生活街区",
+                "disableScroll": true,
+                "backgroundColor": "#fff9f1"
             }
         },
         {

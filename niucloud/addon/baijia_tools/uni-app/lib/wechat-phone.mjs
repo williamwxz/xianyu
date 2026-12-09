@@ -2,7 +2,12 @@
 export function explainPhoneError(detail, privacyPopupRef = null, allowManual = false) {
   const errno = detail?.errno
   const errMsg = String(detail?.errMsg || '')
-  if (errno === 104 || errno === 112 || errMsg.includes('privacy')) {
+  if (errno === 112) {
+    return allowManual
+      ? '小程序后台隐私指引尚未声明「手机号」权限（错误码 112），请在公众平台补充后生效，可先手动输入'
+      : '小程序后台隐私指引尚未声明「手机号」权限（错误码 112），请在公众平台补充后生效'
+  }
+  if (errno === 104 || errMsg.includes('privacy')) {
     if (privacyPopupRef?.value?.openForPhone) {
       privacyPopupRef.value.openForPhone()
     } else if (privacyPopupRef?.value?.proactive) {

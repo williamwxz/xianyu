@@ -83,7 +83,13 @@ import { img, redirect, mobileConceal } from '@/utils/common'
 import { modifyMember } from '@/app/api/member'
 import { fetchBase64Image, uploadImage } from '@/app/api/system'
 import { onLoad, onShow } from '@dcloudio/uni-app'
-import { checkNeedPrivacyPrompt, clearPrivacyAccepted, isPrivacyDeniedDetail } from '@/utils/privacyConsent'
+import {
+    PRIVACY_UNDECLARED_PHONE_MSG,
+    checkNeedPrivacyPrompt,
+    clearPrivacyAccepted,
+    isPrivacyDeniedDetail,
+    isPrivacyUndeclaredDetail,
+} from '@/utils/privacyConsent'
 import { getMemberFormRecord } from '@/app/api/diy'
 import personalFormDetail from '@/app/pages/member/components/personal_form_detail.vue'
 
@@ -96,6 +102,10 @@ const openPhonePrivacy = () => {
     wxPrivacyPopupRef.value?.openForPhone?.()
 }
 const onPersonalBindMobile = (e: any) => {
+    if (isPrivacyUndeclaredDetail(e?.detail)) {
+        uni.showToast({ title: PRIVACY_UNDECLARED_PHONE_MSG, icon: 'none', duration: 3500 })
+        return
+    }
     if (isPrivacyDeniedDetail(e?.detail)) {
         clearPrivacyAccepted()
         privacyReady.value = false

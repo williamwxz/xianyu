@@ -318,7 +318,7 @@ const activeQuery = computed(() => String(props.searchKeyword || '').trim())
 async function onGetWechatPhone(e) {
   const err = explainPhoneError(e.detail, privacyProxy, true)
   if (err) {
-    if (!err.includes('隐私')) toast(err)
+    if (e?.detail?.errno === 112 || !err.includes('请先同意隐私')) toast(err)
     return
   }
   uni.showLoading({ title: '获取中' })

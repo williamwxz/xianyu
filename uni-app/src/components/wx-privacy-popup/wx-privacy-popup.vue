@@ -57,6 +57,7 @@ import {
     clearPrivacyAccepted,
     fetchPrivacyPolicy,
     isPrivacyDeniedDetail,
+    isPrivacyUndeclaredDetail,
     markPrivacyAccepted,
     registerPrivacyHandler,
     resolvePendingPrivacy,
@@ -149,6 +150,12 @@ const handleAgreeForPhone = () => {
 // 绑定手机模式：接收微信原生 getPhoneNumber 结果
 const handlePhoneResult = (e: any) => {
     const detail = e?.detail || {}
+    if (isPrivacyUndeclaredDetail(detail)) {
+        showPop.value = false
+        phoneMode.value = false
+        emits('phone', e)
+        return
+    }
     if (isPrivacyDeniedDetail(detail)) {
         clearPrivacyAccepted()
         emits('disagree')
@@ -160,6 +167,13 @@ const handlePhoneResult = (e: any) => {
     phoneMode.value = false
     emits('agree')
     emits('phone', e)
+}
+
+// 直接弹出完整隐私条款（通用模式：用于复制链接、保存图片等隐私 API）
+const open = () => {
+    phoneMode.value = false
+    ensurePolicyLoaded()
+    showPop.value = true
 }
 
 // 直接弹出完整隐私条款，并在底部提供「拒绝 / 接受（直接拉起微信手机号）」
@@ -196,6 +210,7 @@ const proactive = () => {
 }
 
 defineExpose({
+    open,
     proactive,
     openForPhone,
     close,

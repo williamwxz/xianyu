@@ -231,6 +231,10 @@
         </view>
       </view>
     </view>
+
+    <!-- #ifdef MP-WEIXIN -->
+    <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="onPrivacyAgreed" @disagree="pendingCopyWx = false" />
+    <!-- #endif -->
   </view>
 </template>
 
@@ -238,6 +242,7 @@
 import { computed, reactive, ref } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { buildShareAppPayload } from '@/utils/shareConfig'
+import { copyWithPrivacy } from '@/utils/privacyConsent'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
@@ -256,6 +261,8 @@ const member = useMemberStore()
 const report = ref(null)
 const sheet = ref('')
 const savingProfile = ref(false)
+const wxPrivacyPopupRef = ref(null)
+const pendingCopyWx = ref(false)
 const profileForm = reactive({ wechat_no: '', birthday: '' })
 
 const rateText = computed(() => ((Number(report.value?.promotion_rate ?? 0.05)) * 100).toFixed(2))
@@ -268,10 +275,21 @@ function openProfileSheet() {
   sheet.value = 'profile'
 }
 
-function copyMentorWx() {
+function copyMentorWx(allowRetry = true) {
   const wx = report.value?.mentor?.wechat_no
   if (!wx) return
-  uni.setClipboardData({ data: wx })
+  copyWithPrivacy(wx, {
+    successMsg: '微信号已复制',
+    popupRef: wxPrivacyPopupRef,
+    allowRetry,
+    onNeedPrivacy: () => { pendingCopyWx.value = true }
+  })
+}
+
+function onPrivacyAgreed() {
+  if (!pendingCopyWx.value) return
+  pendingCopyWx.value = false
+  copyMentorWx(false)
 }
 
 async function saveProfile() {

@@ -112,6 +112,10 @@
     <view v-else class="body">
       <button class="btn-refresh" :disabled="busy" @click="load(true)">刷新订单状态</button>
     </view>
+
+    <!-- #ifdef MP-WEIXIN -->
+    <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="onPrivacyAgreed" @disagree="pendingCopy = null" />
+    <!-- #endif -->
   </view>
 </template>
 
@@ -120,6 +124,7 @@ import { computed, getCurrentInstance, nextTick, ref, watch } from 'vue'
 import { onLoad, onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import QRCode from 'qrcode/lib/core/qrcode'
 import request from '@/utils/request'
+import { copyWithPrivacy } from '@/utils/privacyConsent'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -133,6 +138,8 @@ const subscribed = ref(false)
 const justPaid = ref(false)
 const qrReady = ref(false)
 const qrSizePx = 176
+const wxPrivacyPopupRef = ref(null)
+const pendingCopy = ref(null)
 
 let sn = ''
 let timer = null
@@ -340,12 +347,20 @@ async function pay() {
   }
 }
 
-function copyText(text, msg) {
+function copyText(text, msg, allowRetry = true) {
   if (!text) return
-  uni.setClipboardData({
-    data: String(text),
-    success: () => uni.showToast({ title: msg, icon: 'none' })
+  copyWithPrivacy(String(text), {
+    successMsg: msg || '已复制',
+    popupRef: wxPrivacyPopupRef,
+    allowRetry,
+    onNeedPrivacy: () => { pendingCopy.value = { text, msg } }
   })
+}
+
+function onPrivacyAgreed() {
+  const pending = pendingCopy.value
+  pendingCopy.value = null
+  if (pending) copyText(pending.text, pending.msg, false)
 }
 
 function previewQr() {

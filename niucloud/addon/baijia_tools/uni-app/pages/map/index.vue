@@ -18,9 +18,17 @@
     </view>
 
     <!-- 可上下浏览的 375×1148pt 等距街区插画（1pt = 2rpx），首次进入自动定位到门店广场中心 -->
-    <scroll-view class="map-scroll" scroll-y :scroll-top="scrollTop" :scroll-with-animation="false">
+    <scroll-view
+      class="map-scroll"
+      scroll-y
+      enhanced
+      :bounces="false"
+      :show-scrollbar="false"
+      :scroll-top="scrollTop"
+      :scroll-with-animation="false"
+    >
       <view class="canvas">
-        <image class="street-art" src="/addon/baijia_tools/static/design/map/street.jpg" mode="widthFix" />
+        <image class="street-art" src="/addon/baijia_tools/static/design/map/street.jpg" mode="scaleToFill" />
         <image
           v-for="spot in SPOTS"
           :key="spot.key"
@@ -115,7 +123,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/map/inde
 </script>
 
 <style scoped>
-.street { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #fbf8f0; }
+.street { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: #fff9f1; }
 .header { position: fixed; top: 0; left: 0; right: 0; z-index: 4; padding: 0 32rpx 16rpx; pointer-events: none; }
 .title-row { display: flex; align-items: center; pointer-events: auto; }
 .city-picker { max-width: 60%; }
@@ -127,8 +135,8 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/map/inde
 .search-icon { width: 30rpx; height: 30rpx; margin-right: 14rpx; opacity: 0.45; flex-shrink: 0; }
 .search-ph { color: #a4a6a1; font-size: 27rpx; }
 
-.map-scroll { width: 100%; height: 100vh; }
-.canvas { position: relative; width: 750rpx; height: 2296rpx; }
+.map-scroll { width: 100%; height: 100vh; background: #fff9f1; }
+.canvas { position: relative; width: 750rpx; height: 2296rpx; overflow: hidden; }
 .street-art { display: block; width: 750rpx; height: 2296rpx; }
 .spot { position: absolute; z-index: 1; transition: transform .2s ease-out; transform-origin: bottom center; }
 .spot:active { transform: scale(.94); }

@@ -53,10 +53,87 @@ export function clearPrivacyAccepted(): void {
   } catch {}
 }
 
+export const PRIVACY_UNDECLARED_PHONE_MSG =
+  '小程序后台隐私指引尚未声明「手机号」权限（错误码 112），请在公众平台补充后生效'
+
+export function isPrivacyUndeclaredDetail(detail: any): boolean {
+  return detail?.errno === 112
+}
+
 export function isPrivacyDeniedDetail(detail: any): boolean {
   const errno = detail?.errno
+  if (errno === 112) return false
   const errMsg = String(detail?.errMsg || '')
-  return errno === 104 || errno === 112 || errMsg.includes('privacy')
+  return errno === 104 || errMsg.includes('privacy')
+}
+
+export interface CopyWithPrivacyOptions {
+  successMsg?: string
+  popupRef?: any
+  onNeedPrivacy?: () => void
+  onUndeclared?: (text: string) => void
+  allowRetry?: boolean
+}
+
+/**
+ * Copy text to clipboard while handling WeChat __usePrivacyCheck__ errors:
+ * - errno 104: clears stale consent, records pending retry callback, opens privacy sheet
+ * - errno 112: notifies undeclared clipboard scope (with selectable fallback)
+ * - any other failure: surfaces visible toast instead of silent no-op
+ */
+export function copyWithPrivacy(text: string, options: CopyWithPrivacyOptions = {}): void {
+  const value = String(text || '')
+  if (!value) return
+  const {
+    successMsg = '已复制',
+    popupRef = null,
+    onNeedPrivacy,
+    onUndeclared,
+    allowRetry = true,
+  } = options
+
+  // #ifdef MP-WEIXIN
+  if (allowRetry && !isPrivacyAcceptedLocally() && popupRef?.value?.open) {
+    onNeedPrivacy?.()
+    popupRef.value.open()
+    return
+  }
+  // #endif
+
+  uni.setClipboardData({
+    data: value,
+    success: () => {
+      if (successMsg) {
+        uni.showToast({ title: successMsg, icon: 'success' })
+      }
+    },
+    fail: (err: any) => {
+      if (isPrivacyUndeclaredDetail(err)) {
+        if (onUndeclared) {
+          onUndeclared(value)
+        } else {
+          uni.showModal({
+            title: '请手动复制',
+            content: `${value}\n\n（错误码 112：请在微信公众平台隐私保护指引中补充剪切板权限）`,
+            showCancel: false,
+            confirmText: '知道了',
+          })
+        }
+        return
+      }
+      if (isPrivacyDeniedDetail(err)) {
+        clearPrivacyAccepted()
+        if (allowRetry && popupRef?.value?.open) {
+          onNeedPrivacy?.()
+          popupRef.value.open()
+          return
+        }
+        uni.showToast({ title: '请先同意隐私保护指引后再复制', icon: 'none' })
+        return
+      }
+      uni.showToast({ title: '复制失败，请重试', icon: 'none' })
+    },
+  })
 }
 
 export function compareWeappVersion(v1: string, v2: string): number {
