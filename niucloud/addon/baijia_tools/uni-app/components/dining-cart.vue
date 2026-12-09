@@ -92,7 +92,7 @@
               <view
                 v-for="(s, idx) in draft.skus"
                 :key="s.skuId"
-                :class="['chip-pill', draft.skus.length <= 2 || s.label.length > 8 ? 'is-wide' : '', draft.skuIdx === idx ? 'on' : '']"
+                :class="['chip-pill', isWideChipGroup(draft.skus.map(x => x.label)) ? 'is-wide' : '', draft.skuIdx === idx ? 'on' : '']"
                 @click="draft.skuIdx = idx"
               >{{ s.label }}</view>
             </view>
@@ -110,7 +110,7 @@
               <view
                 v-for="(s, idx) in draft.skus"
                 :key="s.skuCode"
-                :class="['chip-pill', s.label.length > 8 ? 'is-wide' : '', draft.skuIdx === idx ? 'on' : '']"
+                :class="['chip-pill', isWideChipGroup(draft.skus.map(x => x.label)) ? 'is-wide' : '', draft.skuIdx === idx ? 'on' : '']"
                 @click="draft.skuIdx = idx"
               >{{ s.label }}</view>
             </view>
@@ -124,7 +124,7 @@
               <view
                 v-for="v in attr.values"
                 :key="v.code"
-                :class="['chip-pill', draft.selectedAttrs[attr.key] === v.code ? 'on' : '']"
+                :class="['chip-pill', isWideChipGroup(attr.values.map(x => x.value)) ? 'is-wide' : '', draft.selectedAttrs[attr.key] === v.code ? 'on' : '']"
                 @click="draft.selectedAttrs[attr.key] = v.code"
               >{{ v.value }}</view>
             </view>
@@ -144,7 +144,7 @@
                   </view>
                   <text class="inc-name">{{ opt.name }}</text>
                 </view>
-                <text class="inc-qty">×{{ roundCount(rIdx, opt.code) || 1 }}</text>
+                <text class="inc-qty">×{{ (roundCount(rIdx, opt.code) || round.min || 1) * draft.qty }}</text>
               </view>
             </view>
           </view>
@@ -152,7 +152,7 @@
             <view v-for="(round, rIdx) in draft.rounds" :key="rIdx" class="spec-group">
               <view class="spec-ghead">
                 <text class="spec-gtitle">{{ round.fixed ? '已包含' : round.name }}</text>
-                <text v-if="!round.fixed" class="spec-gsub">（选 {{ round.min }}–{{ round.max }} 份）</text>
+                <text v-if="!round.fixed" class="spec-gsub">（每份选 {{ round.min }}–{{ round.max }} 份{{ draft.qty > 1 ? `，当前 ×${draft.qty} 份` : '' }}）</text>
               </view>
               <view v-for="opt in round.options" :key="opt.code" class="inc-row">
                 <view class="inc-left">
@@ -162,7 +162,7 @@
                   </view>
                   <text class="inc-name">{{ opt.name }}</text>
                 </view>
-                <text v-if="round.fixed" class="inc-qty">×{{ roundCount(rIdx, opt.code) || 1 }}</text>
+                <text v-if="round.fixed" class="inc-qty">×{{ (roundCount(rIdx, opt.code) || round.min || 1) * draft.qty }}</text>
                 <view v-else class="stepper">
                   <view :class="['step-circ minus', !roundCount(rIdx, opt.code) ? 'is-dis' : '']" @click="changeRound(rIdx, opt.code, -1)">−</view>
                   <text class="step-val">{{ roundCount(rIdx, opt.code) }}</text>
@@ -177,8 +177,8 @@
         <template v-else-if="brand === 'pizzahut' && draft.rounds?.length">
           <view v-for="(round, rIdx) in draft.rounds" :key="round.id || rIdx" class="spec-group">
             <view class="spec-ghead">
-              <text class="spec-gtitle">{{ round.name }}</text>
-              <text class="spec-gsub">（选 {{ round.min }}–{{ round.max }} 份）</text>
+              <text class="spec-gtitle">{{ round.fixed ? '已包含' : round.name }}</text>
+              <text v-if="!round.fixed" class="spec-gsub">（每份选 {{ round.min }}–{{ round.max }} 份{{ draft.qty > 1 ? `，当前 ×${draft.qty} 份` : '' }}）</text>
             </view>
             <view v-for="opt in round.options" :key="opt.id" class="inc-row">
               <view class="inc-left">
@@ -188,7 +188,8 @@
                 </view>
                 <text class="inc-name">{{ opt.name }}</text>
               </view>
-              <view class="stepper">
+              <text v-if="round.fixed" class="inc-qty">×{{ (roundCount(rIdx, opt.id) || round.min || 1) * draft.qty }}</text>
+              <view v-else class="stepper">
                 <view :class="['step-circ minus', !roundCount(rIdx, opt.id) ? 'is-dis' : '']" @click="changeRound(rIdx, opt.id, -1)">−</view>
                 <text class="step-val">{{ roundCount(rIdx, opt.id) }}</text>
                 <view :class="['step-circ plus', opt.disabled ? 'is-dis' : '']" @click="!opt.disabled && changeRound(rIdx, opt.id, 1)">+</view>
@@ -328,7 +329,7 @@
               </view>
             </view>
             <view v-if="entry.parts.length" class="co-parts">
-              <text v-for="(part, pIdx) in entry.parts" :key="pIdx" class="co-part">{{ formatPartLine(part) }}</text>
+              <text v-for="(part, pIdx) in entry.parts" :key="pIdx" class="co-part">{{ formatPartLine(part, entryQty(entry)) }}</text>
             </view>
           </view>
         </view>
@@ -463,12 +464,18 @@ function cardSub(item) {
   return '到店自取 · 现点现做'
 }
 
-function formatPartLine(part) {
+function isWideChipGroup(labels) {
+  if (!Array.isArray(labels) || !labels.length) return false
+  return labels.length <= 2 || labels.some(l => String(l || '').length > 6)
+}
+
+function formatPartLine(part, mult = 1) {
+  const mQty = Math.max(1, Number(mult) || 1)
   if (/×\d+$/.test(part)) {
     const m = part.match(/^(.*?)\s*×(\d+)$/)
-    return m ? `×${m[2]} ${m[1].trim()}` : part
+    return m ? `×${Number(m[2]) * mQty} ${m[1].trim()}` : part
   }
-  return `×1 ${part}`
+  return `×${mQty} ${part}`
 }
 
 function qtyKey() {
@@ -634,10 +641,23 @@ async function choose(item, forceOpen = false) {
         const fixed = Number(c.isChoices) === 0 || options.length === 1
         const min = fixed ? max : Math.max(0, Math.min(max, Number(c.minQuantity ?? c.quantity ?? 1)))
         const selected = {}
+        let total = 0
         for (const o of options) {
-          if (o.isDefault && Object.values(selected).reduce((s, n) => s + n, 0) < max) selected[o.code] = 1
+          if (o.isDefault && total < max) {
+            selected[o.code] = 1
+            total += 1
+          }
         }
-        if (Object.keys(selected).length === 0 && min > 0 && options.length) selected[options[0].code] = min
+        if (total < min && options.length) {
+          for (const o of options) {
+            if (total >= min) break
+            if (selected[o.code]) continue
+            const take = options.length === 1 ? (min - total) : 1
+            selected[o.code] = take
+            total += take
+          }
+          if (total < min) selected[options[0].code] = (selected[options[0].code] || 0) + (min - total)
+        }
         return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, fixed, options, selected }
       }).filter(r => r.options.length > 0)
       if (!forceOpen && !rounds.length) {
@@ -732,15 +752,27 @@ async function choose(item, forceOpen = false) {
         })).filter(o => o.id)
         const max = Math.max(1, Number(r.itemCount || 1))
         const min = Math.max(0, Math.min(max, Number(r.minItemCount ?? r.itemCount ?? 1)))
+        const enabled = options.filter(o => !o.disabled)
+        const fixed = enabled.length === 1 && min > 0 && min === max
         const selected = {}
-        for (const o of options) {
-          if (o.defaultSelected && !o.disabled && Object.values(selected).reduce((s, n) => s + n, 0) < max) selected[o.id] = 1
+        let total = 0
+        for (const o of enabled) {
+          if (o.defaultSelected && total < max) {
+            selected[o.id] = 1
+            total += 1
+          }
         }
-        if (Object.keys(selected).length === 0 && min > 0) {
-          const first = options.find(o => !o.disabled)
-          if (first) selected[first.id] = min
+        if (total < min && enabled.length) {
+          for (const o of enabled) {
+            if (total >= min) break
+            if (selected[o.id]) continue
+            const take = enabled.length === 1 ? (min - total) : 1
+            selected[o.id] = take
+            total += take
+          }
+          if (total < min) selected[enabled[0].id] = (selected[enabled[0].id] || 0) + (min - total)
         }
-        return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, options, selected }
+        return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, fixed, options, selected }
       }).filter(r => r.options.length > 0)
       if (!forceOpen && !rounds.length) {
         pushCart({ linkId: item.id, count: 1 }, item, [])
