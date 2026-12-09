@@ -99,7 +99,7 @@ return ['pages' => <<<'PAGES'
         },
         {
             "path": "pages/dining/menu",
-            "style": { "navigationBarTitleText": "自助点餐" }
+            "style": { "navigationStyle": "custom", "navigationBarTitleText": "自助点餐" }
         },
         {
             "path": "pages/mayi/index",
