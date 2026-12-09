@@ -38,43 +38,49 @@
 
       <view v-if="!store.open" class="state-box">门店休息中，请返回选择其他门店</view>
       <view v-else-if="!items.length" class="state-box">暂无可选餐品</view>
-      <KfcCart
-        v-else-if="params.brand === 'kfc'"
-        ref="kfcCartRef"
-        :items="items"
-        :source="source"
-        :city="params.city"
-        :store="store.id"
-        :store-name="store.name"
-        :store-address="store.address || ''"
-        :brand-name="brandName || '肯德基'"
-        :brand-icon="brandInfo?.img || ''"
-        :search-keyword="searchKeyword"
-        :nav-top="navTop"
-        :nav-height="navHeight"
-        :privacy-ready="privacyReady"
-        @need-privacy="openPrivacy"
-        @clear-search="closeSearch"
-      />
-      <DiningCart
-        v-else-if="isNativeBrand"
-        ref="diningCartRef"
-        :brand="params.brand"
-        :items="items"
-        :source="source"
-        :city="params.city"
-        :store="store.id"
-        :store-name="store.name"
-        :store-address="store.address || ''"
-        :brand-name="brandName"
-        :brand-icon="brandInfo?.img || ''"
-        :search-keyword="searchKeyword"
-        :nav-top="navTop"
-        :nav-height="navHeight"
-        :privacy-ready="privacyReady"
-        @need-privacy="openPrivacy"
-        @clear-search="closeSearch"
-      />
+      <view v-else-if="params.brand === 'kfc'" class="cart-shell">
+        <KfcCart
+          class="cart-host-el"
+          ref="kfcCartRef"
+          :items="items"
+          :source="source"
+          :city="params.city"
+          :store="store.id"
+          :store-name="store.name"
+          :store-address="store.address || ''"
+          :brand-name="brandName || '肯德基'"
+          :brand-icon="brandInfo?.img || ''"
+          :search-keyword="searchKeyword"
+          :nav-top="navTop"
+          :nav-height="navHeight"
+          :pane-height="paneHeight"
+          :privacy-ready="privacyReady"
+          @need-privacy="openPrivacy"
+          @clear-search="closeSearch"
+        />
+      </view>
+      <view v-else-if="isNativeBrand" class="cart-shell">
+        <DiningCart
+          class="cart-host-el"
+          ref="diningCartRef"
+          :brand="params.brand"
+          :items="items"
+          :source="source"
+          :city="params.city"
+          :store="store.id"
+          :store-name="store.name"
+          :store-address="store.address || ''"
+          :brand-name="brandName"
+          :brand-icon="brandInfo?.img || ''"
+          :search-keyword="searchKeyword"
+          :nav-top="navTop"
+          :nav-height="navHeight"
+          :pane-height="paneHeight"
+          :privacy-ready="privacyReady"
+          @need-privacy="openPrivacy"
+          @clear-search="closeSearch"
+        />
+      </view>
     </template>
     <!-- #ifdef MP-WEIXIN -->
     <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onPrivacyPhone" />
@@ -85,7 +91,7 @@
 <script setup>
 import KfcCart from '../../components/kfc-cart.vue'
 import DiningCart from '../../components/dining-cart.vue'
-import { ref } from 'vue'
+import { getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { getService } from '../../lib/services.mjs'
@@ -108,6 +114,7 @@ const diningCartRef = ref(null)
 const privacyReady = ref(false)
 let params = {}
 
+const instance = getCurrentInstance()
 const sys = uni.getSystemInfoSync()
 const navTop = ref(sys.statusBarHeight || 20)
 const navHeight = ref(44)
@@ -122,6 +129,20 @@ try {
   }
 } catch {}
 // #endif
+const paneHeight = ref(Math.max(360, (sys.windowHeight || 667) - (navTop.value + navHeight.value + 72)))
+
+function measurePaneHeight() {
+  nextTick(() => {
+    try {
+      const q = instance?.proxy ? uni.createSelectorQuery().in(instance.proxy) : uni.createSelectorQuery()
+      q.select('.cart-shell').boundingClientRect((rect) => {
+        if (rect && rect.height > 120) {
+          paneHeight.value = Math.floor(rect.height)
+        }
+      }).exec()
+    } catch {}
+  })
+}
 
 function closeSearch() {
   searchKeyword.value = ''
@@ -162,6 +183,7 @@ async function load() {
     source.value = data.source || ''
     store.value = data.store
     items.value = data.items
+    measurePaneHeight()
   } catch { error.value = true }
   finally { loading.value = false }
 }
@@ -211,6 +233,8 @@ onLoad(query => {
 .meal-pill.is-off { background: #eff0ec; color: #8c8f88; }
 
 .state-box { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; color: #8c8f88; font-size: 26rpx; }
+.cart-shell { position: relative; flex: 1; min-height: 0; height: 0; width: 100%; overflow: hidden; display: flex; flex-direction: column; }
+.cart-host-el { display: block; width: 100%; height: 100%; }
 .retry { padding: 0 34rpx; height: 68rpx; line-height: 68rpx; border-radius: 34rpx; background: #202120; color: #eafb9d; font-size: 25rpx; font-weight: 700; }
 .retry::after { border: none; }
 </style>

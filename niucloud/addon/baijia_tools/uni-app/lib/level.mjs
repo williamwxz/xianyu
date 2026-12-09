@@ -2,6 +2,8 @@
 // (each level: { level_id, level_name, growth, level_benefits }).
 
 // currentId = member.member_level (the level niucloud actually assigned).
+const formatLevelName = (name) => String(name || '').replace(/^lv\s*(\d+)\s*/i, '$1级 ')
+
 export function levelProgress(levels, growth, currentId) {
   const list = (levels || []).filter((l) => l && l.level_name).slice().sort((a, b) => Number(a.growth || 0) - Number(b.growth || 0))
   const g = Math.max(0, Number(growth) || 0)
@@ -22,10 +24,10 @@ export function levelProgress(levels, growth, currentId) {
     percent = Math.round(((i + part) / (list.length - 1)) * 100)
   }
   return {
-    nodes: list.map((l, k) => ({ id: l.level_id, name: l.level_name, reached: k <= i, current: k === i, left: list.length > 1 ? Math.round((k / (list.length - 1)) * 100) : 0 })),
+    nodes: list.map((l, k) => ({ id: l.level_id, name: formatLevelName(l.level_name), reached: k <= i, current: k === i, left: list.length > 1 ? Math.round((k / (list.length - 1)) * 100) : 0 })),
     percent,
     growth: g,
-    next: next ? { name: next.level_name, gap: Math.max(0, Number(next.growth) - g) } : null
+    next: next ? { name: formatLevelName(next.level_name), gap: Math.max(0, Number(next.growth) - g) } : null
   }
 }
 
@@ -44,10 +46,10 @@ export function levelPerks(level) {
 }
 
 export const RABBIT_TIERS = [
-  { id: 1, title: 'Lv1 干饭萌新', minGrowth: 0, img: '/addon/baijia_tools/static/design/rabbits/lv1.png' },
-  { id: 2, title: 'Lv2 薅毛学徒', minGrowth: 500, img: '/addon/baijia_tools/static/design/rabbits/lv2.png' },
-  { id: 3, title: 'Lv3 折扣猎人', minGrowth: 1500, img: '/addon/baijia_tools/static/design/rabbits/lv3.png' },
-  { id: 4, title: 'Lv4 省钱卷王', minGrowth: 5000, img: '/addon/baijia_tools/static/design/rabbits/lv4.png' },
+  { id: 1, title: '1级 干饭萌新', minGrowth: 0, img: '/addon/baijia_tools/static/design/rabbits/lv1.png' },
+  { id: 2, title: '2级 薅毛学徒', minGrowth: 500, img: '/addon/baijia_tools/static/design/rabbits/lv2.png' },
+  { id: 3, title: '3级 折扣猎人', minGrowth: 1500, img: '/addon/baijia_tools/static/design/rabbits/lv3.png' },
+  { id: 4, title: '4级 省钱卷王', minGrowth: 5000, img: '/addon/baijia_tools/static/design/rabbits/lv4.png' },
   { id: 5, title: '隐藏 钱包守护神', minGrowth: 15000, img: '/addon/baijia_tools/static/design/rabbits/lv5.png' }
 ]
 

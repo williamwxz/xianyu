@@ -32,7 +32,7 @@
           <view class="grid-icon-wrap">
             <image v-if="item.img" class="grid-icon" :src="`/addon/baijia_tools/static/design/${item.img}`" mode="aspectFit" />
             <view v-else class="brand-badge" :style="{ background: `linear-gradient(135deg, ${item.color}, ${item.colorTo})` }">{{ item.icon }}</view>
-            <text v-if="item.comingSoon" class="soon-badge">Coming Soon</text>
+            <text v-if="item.comingSoon" class="soon-badge">敬请期待</text>
           </view>
           <text class="grid-name">{{ item.name }}</text>
         </view>
@@ -42,13 +42,13 @@
         <view class="entry entry-food" @click="openService('bawangcan')">
           <text class="entry-title">霸王餐</text>
           <text class="entry-sub">0元抢大餐</text>
-          <text class="entry-go">GO</text>
+          <text class="entry-go">去看看</text>
           <image class="entry-art" src="/addon/baijia_tools/static/design/card-bawangcan.png" mode="aspectFit" />
         </view>
         <view class="entry entry-movie" @click="openService('movie')">
           <text class="entry-title">热门电影</text>
           <text class="entry-sub">特惠看大片</text>
-          <text class="entry-go">GO</text>
+          <text class="entry-go">去看看</text>
           <image class="entry-art" src="/addon/baijia_tools/static/design/card-movie.png" mode="aspectFit" />
         </view>
       </view>
