@@ -32,6 +32,10 @@ abstract class NativeOrderFulfillment
         return new CoreRefundService();
     }
 
+    protected function onOrderPaid(array $row, array $payload): void {}
+
+    protected function onOrderIssued(array $row, array $payload, array $result): void {}
+
     public function run(): int
     {
         $site = (int)env('HAOJINGKE.SITE_ID',0);
@@ -153,6 +157,8 @@ abstract class NativeOrderFulfillment
             // Commit the submission marker before the network call. After a timeout only query this serial.
             if (!$table()->where(['state'=>'paying','next_check'=>$lease])->update(['state'=>'submitting'])) return;
             $row['state'] = 'submitting';
+            try { $this->onOrderPaid($row, $payload); }
+            catch (\Throwable $e) { Log::warning(sprintf('Native order %s onOrderPaid hook failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
             // Even a successful create may only acknowledge receipt. The detail endpoint owns ticket state.
             $method = static::CREATE_METHOD;
         } else {
@@ -189,7 +195,12 @@ abstract class NativeOrderFulfillment
             }
         }
         if ($result['state'] === 'pending' && time() - (int)$row['expires_at'] > static::PENDING_LIMIT) $result = ['state'=>'review'];
+        $prevState = (string)$row['state'];
         if (($result['state'] ?? '') === 'issued') $result['next_check'] = time()+600;
-        $save($result);
+        $saved = $save($result);
+        if ($saved && $prevState !== 'issued' && ($result['state'] ?? '') === 'issued') {
+            try { $this->onOrderIssued($row, $payload, $result); }
+            catch (\Throwable $e) { Log::warning(sprintf('Native order %s onOrderIssued hook failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
+        }
     }
 }

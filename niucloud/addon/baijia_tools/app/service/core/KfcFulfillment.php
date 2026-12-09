@@ -1,6 +1,8 @@
 <?php
 namespace addon\baijia_tools\app\service\core;
 
+use think\facade\Db;
+
 class KfcFulfillment extends NativeOrderFulfillment
 {
     public const TRADE = 'baijia_kfc';
@@ -27,6 +29,31 @@ class KfcFulfillment extends NativeOrderFulfillment
         return $quote['fen'] === (int)$row['amount_fen'];
     }
 
+    protected function onOrderPaid(array $row, array $payload): void
+    {
+        if (!empty($payload['notified_paid_at'])) return;
+        if ((new DiningNotifyService())->notifyPaid($row, $payload)) {
+            $payload['notified_paid_at'] = time();
+            Db::name(self::TABLE)->where('id', $row['id'])->update([
+                'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            ]);
+        }
+    }
+
+    protected function onOrderIssued(array $row, array $payload, array $result): void
+    {
+        if (!empty($payload['notified_issued_at'])) return;
+        $tickets = json_decode((string)($result['tickets'] ?? ''), true) ?: [];
+        $code = trim((string)($tickets['ticketcode'][0] ?? ''));
+        if ($code === '') return;
+        if ((new DiningNotifyService())->notifyIssued($row, $payload, $code)) {
+            $payload['notified_issued_at'] = time();
+            Db::name(self::TABLE)->where('id', $row['id'])->update([
+                'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            ]);
+        }
+    }
+
     public static function result(array $order, array $params): array
     {
         $review = ['state'=>'review','tickets'=>null];
@@ -40,6 +67,22 @@ class KfcFulfillment extends NativeOrderFulfillment
         if (!in_array($status,['0','1','2','3','4'],true)) return $review;
         $code = trim((string)($order['takeCode'] ?? ''));
         if ($code === '' || !in_array($status,['2','3','4'],true)) return ['state'=>'pending','tickets'=>null];
-        return ['state'=>'issued','tickets'=>json_encode(['ticketcode'=>[$code]],JSON_THROW_ON_ERROR)];
+        $images = [];
+        foreach (['qrCode','qrCodeUrl','qrcode','qrcodeUrl','takeCodeImg','takeCodeUrl','codeImg','ticketimage'] as $imgKey) {
+            $raw = $order[$imgKey] ?? null;
+            if (is_string($raw)) {
+                $url = trim($raw);
+                if ($url !== '' && preg_match('#^https?://#i', $url)) $images[] = $url;
+            } elseif (is_array($raw)) {
+                foreach ($raw as $item) {
+                    $url = is_string($item) ? trim($item) : '';
+                    if ($url !== '' && preg_match('#^https?://#i', $url)) $images[] = $url;
+                }
+            }
+        }
+        $tickets = ['ticketcode'=>[$code]];
+        $images = array_values(array_unique($images));
+        if ($images) $tickets['ticketimage'] = $images;
+        return ['state'=>'issued','tickets'=>json_encode($tickets,JSON_THROW_ON_ERROR)];
     }
 }

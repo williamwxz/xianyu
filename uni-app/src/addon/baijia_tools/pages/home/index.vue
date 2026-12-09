@@ -74,6 +74,7 @@ import useSystemStore from '@/stores/system'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { HOME_GRID, getService } from '../../lib/services.mjs'
+import { buildShareAppPayload } from '@/utils/shareConfig'
 import { dailyCopy } from '../../lib/daily-copy.mjs'
 import { openService } from '../../lib/launch.js'
 import request from '@/utils/request'
@@ -158,7 +159,7 @@ watch(() => systemStore.initStatus, status => {
   })
 }, { immediate: true })
 
-onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path: '/addon/baijia_tools/pages/home/index' }))
+onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index'))
 </script>
 
 <style scoped>

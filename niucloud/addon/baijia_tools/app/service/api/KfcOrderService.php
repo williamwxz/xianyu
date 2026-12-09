@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\DiningNotifyService;
 use addon\baijia_tools\app\service\core\KfcGateway;
 use addon\baijia_tools\app\service\core\KfcFulfillment;
 use addon\baijia_tools\app\service\core\KfcSupply;
@@ -60,16 +61,36 @@ class KfcOrderService extends NativeOrderService
         if ($quote['fen'] !== (int)$row['amount_fen']) throw new ApiException('餐品价格已更新，请重新选餐');
     }
 
+    public function notifyConfig(): array
+    {
+        return ['tmpl_ids' => (new DiningNotifyService())->publicTmplIds((int)$this->site_id)];
+    }
+
     protected function view(array $row): array
     {
         $payload = json_decode($row['payload'],true);
         $state = $row['state'];
         if ($row['expires_at'] <= time() && $state === 'quoted') $state = 'expired';
         if ($row['expires_at'] <= time() && $state === 'paying') $state = 'payment_check';
-        return ['id'=>$row['sn'],'title'=>$payload['params']['storeName'],'address'=>$payload['params']['storeAddress'],
-            'summary'=>$payload['summary'],'state'=>$state,'status'=>KfcFulfillment::LABELS[$state],
+        $tickets = $state === 'issued' ? (json_decode((string)$row['tickets'],true) ?: []) : [];
+        $images = is_array($tickets['ticketimage'] ?? null) ? array_values($tickets['ticketimage']) : [];
+        $pf = (string)($payload['params']['pf'] ?? 'kfc');
+        $brandNames = ['kfc'=>'肯德基','mdl'=>'麦当劳','xbk'=>'星巴克','nx'=>'奈雪的茶','bsk'=>'必胜客'];
+        return [
+            'id'=>$row['sn'],
+            'brand'=>$pf,
+            'brand_name'=>$brandNames[$pf] ?? '在线点餐',
+            'title'=>$payload['params']['storeName'],
+            'address'=>$payload['params']['storeAddress'],
+            'phone'=>(string)($payload['params']['phone'] ?? ''),
+            'summary'=>$payload['summary'],
+            'state'=>$state,
+            'status'=>KfcFulfillment::LABELS[$state],
             'amount'=>number_format($row['amount_fen']/100,2,'.',''),
-            'pickup'=>$state === 'issued' ? (json_decode($row['tickets'],true)['ticketcode'][0] ?? '') : '',
-            'can_pay'=>in_array($state,['quoted','paying'],true) && KfcSupply::active($this->site_id) === ($payload['source'] ?? KfcSupply::ORIGINAL) && KfcGateway::approved($row['sn'])];
+            'pickup'=>(string)($tickets['ticketcode'][0] ?? ''),
+            'pickup_qr'=>(string)($images[0] ?? ''),
+            'pickup_qrs'=>$images,
+            'can_pay'=>in_array($state,['quoted','paying'],true) && KfcSupply::active($this->site_id) === ($payload['source'] ?? KfcSupply::ORIGINAL) && KfcGateway::approved($row['sn']),
+        ];
     }
 }

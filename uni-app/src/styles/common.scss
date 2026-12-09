@@ -1,13 +1,15 @@
 :root, page {
-    --primary-color: #007aff;
-    --primary-color-dark: #398ade;
-    --primary-color-disabled: #9acafc;
-    --primary-color-light: #ecf5ff;
-    --page-bg-color: #f6f6f6;
+    --primary-color: #202120;
+    --primary-color-dark: #141514;
+    --primary-color-disabled: #c6c8c2;
+    --primary-color-light: #f3fcd9;
+    --primary-color-light2: #f9fde9;
+    --primary-help-color2: #202120;
+    --page-bg-color: #f7f8f7;
 	--text-color-light6: #666;
 	--text-color-light9: #999;
 	// 模块背景
-	--temp-bg: #f6f6f6; //#F8F9FD
+	--temp-bg: #f7f8f7;
 	// 外边距
 	--sidebar-m: 20rpx;  // 侧边栏间距
 	--top-m: 20rpx; // 上下模块之间到的距离

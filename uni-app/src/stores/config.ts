@@ -29,6 +29,21 @@ interface Config {
     themeColor: any
 }
 
+export const MOONVY_THEME_OVERRIDES: Record<string, string> = {
+    '--primary-color': '#202120',
+    '--primary-color-dark': '#141514',
+    '--primary-color-disabled': '#c6c8c2',
+    '--primary-color-light': '#f3fcd9',
+    '--primary-color-light2': '#f9fde9',
+    '--primary-help-color2': '#202120',
+    '--page-bg-color': '#f7f8f7',
+}
+
+export function applyMoonvyTheme(raw: any): Record<string, string> {
+    const base = raw && typeof raw === 'object' ? { ...raw } : {}
+    return { ...base, ...MOONVY_THEME_OVERRIDES }
+}
+
 const useConfigStore = defineStore('config', {
     state: (): Config => {
         return {
@@ -71,20 +86,23 @@ const useConfigStore = defineStore('config', {
                 this.login.desc = res.data.desc // 描述
             })
         },
-        // 获取主色调
+        // 获取主色调（统一锁定为 Moonvy 品牌色板，避免后端默认商务蓝覆盖）
         getThemeColor() {
             let themeColorStorage = uni.getStorageSync('current_theme_color');
             if (!this.themeColor && themeColorStorage) {
-                this.themeColor = JSON.parse(themeColorStorage);
-            }
-            if (this.themeColor) {
-                let style = '';
-                for (let k in this.themeColor) {
-                    style += `${ k }:${ this.themeColor[k] };`;
+                try {
+                    this.themeColor = JSON.parse(themeColorStorage);
+                } catch {
+                    this.themeColor = {};
                 }
-                return style;
             }
-            return '';
+            const merged = applyMoonvyTheme(this.themeColor);
+            this.themeColor = merged;
+            let style = '';
+            for (let k in merged) {
+                style += `${ k }:${ merged[k] };`;
+            }
+            return style;
         }
     }
 })

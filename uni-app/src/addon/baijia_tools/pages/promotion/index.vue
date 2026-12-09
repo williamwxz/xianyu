@@ -237,6 +237,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { buildShareAppPayload } from '@/utils/shareConfig'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
@@ -302,10 +303,7 @@ onShow(() => {
     .catch(() => {})
 })
 
-onShareAppMessage(() => ({
-  title: '和我一起在的确省找优惠',
-  path: '/addon/baijia_tools/pages/home/index' + (member.info?.member_id ? '?mid=' + member.info.member_id : '')
-}))
+onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index' + (member.info?.member_id ? '?mid=' + member.info.member_id : '')))
 </script>
 
 <style scoped>

@@ -17,6 +17,10 @@
       <view v-if="selectedSeats.length" class="summary">
         <view v-for="s in selectedSeats" :key="s.id">{{ s.label }}{{ s.love ? '（情侣座）' : '' }}　¥{{ money(s.fen) }}</view>
       </view>
+      <view v-if="!phone" class="wx-phone-bar">
+        <text class="wx-phone-tip">未填写取票手机号，可用微信一键获取</text>
+        <button class="wx-phone-btn" open-type="getPhoneNumber" @getphonenumber="onGetWechatPhone">使用微信手机号</button>
+      </view>
       <view class="field"><text>取票手机号</text><input type="number" maxlength="11" v-model="phone" placeholder="请输入手机号" /></view>
       <button :disabled="busy || !selected.length" class="confirm" @click="checkout">确认座位 · ¥{{ money(total) }}</button>
       <view class="caption">确认后可查看报价，付款前座位可能变动。</view>
@@ -24,16 +28,37 @@
     <view v-else-if="busy" class="caption">正在读取座位图…</view>
     <button v-else @click="load">重新加载座位图</button>
     <button v-if="map" class="refresh" :disabled="busy" @click="load">刷新座位</button>
+    <!-- #ifdef MP-WEIXIN -->
+    <wx-privacy-popup ref="wxPrivacyPopupRef" />
+    <!-- #endif -->
   </view>
 </template>
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import request from '@/utils/request'
+import { bindMobile } from '@/app/api/member'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
-const map = ref(null), selected = ref([]), phone = ref(''), busy = ref(false)
+import { explainPhoneError } from '../../lib/wechat-phone.mjs'
 const member = useMemberStore()
+const wxPrivacyPopupRef = ref(null)
+const map = ref(null), selected = ref([]), phone = ref(member.info?.mobile || ''), busy = ref(false)
+watch(() => member.info?.mobile, m => { if (m && !phone.value) phone.value = m })
+async function onGetWechatPhone(e) {
+  const err = explainPhoneError(e.detail, wxPrivacyPopupRef, true)
+  if (err) return toast(err)
+  uni.showLoading({ title: '获取中' })
+  try {
+    const res = await bindMobile({ mobile_code: e.detail.code })
+    await member.getMemberInfo()
+    const fetched = res?.data?.mobile || member.info?.mobile || ''
+    if (fetched) { phone.value = fetched; toast('已自动填入微信手机号') }
+    else toast('未能获取微信手机号，请手动输入')
+  } catch (ex) {
+    toast(ex?.msg ? `${ex.msg}，请手动输入手机号` : '获取失败，请手动输入手机号')
+  } finally { uni.hideLoading() }
+}
 let args = {}, lastInput = '', key = ''
 const rows = computed(() => {
   const groups = new Map()
@@ -88,6 +113,10 @@ onLoad(q => { args = {cinema:q.cinema,film:q.film,show:q.show}; load() })
 .seat-row { position:relative; height:62rpx }
 .row-label { color:#6a705f; font-size:20rpx; line-height:56rpx }
 .seat { position:absolute; top:4rpx; width:56rpx; height:46rpx; border:2rpx solid #879967; border-radius:10rpx; text-align:center; line-height:46rpx; font-size:20rpx }
+.wx-phone-bar { display:flex; align-items:center; justify-content:space-between; gap:16rpx; background:#f4fce0; border-radius:20rpx; padding:18rpx 22rpx; margin:20rpx 0 12rpx }
+.wx-phone-tip { flex:1; font-size:22rpx; color:#51691f; line-height:1.4 }
+.wx-phone-btn { margin:0; padding:0 24rpx; height:56rpx; line-height:56rpx; border-radius:999rpx; background:#202120; color:#fff; font-size:22rpx; font-weight:600; flex-shrink:0 }
+.wx-phone-btn::after { border:none }
 .sold { background:#ddd; border-color:#ddd; color:#888 }
 .chosen,.confirm { background:#d4fa20; color:#202120 }
 .summary,.field { background:white; padding:22rpx; margin:18rpx 0; border-radius:20rpx }

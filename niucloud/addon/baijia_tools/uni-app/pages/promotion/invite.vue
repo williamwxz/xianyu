@@ -47,6 +47,7 @@
 <script setup>
 import { ref } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { buildShareAppPayload } from '@/utils/shareConfig'
 import request from '@/utils/request'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
@@ -115,10 +116,7 @@ onShow(() => {
   loadQrcode()
 })
 
-onShareAppMessage(() => ({
-  title: '衣食住行先省一笔 · 邀请你加入的确省',
-  path: '/addon/baijia_tools/pages/home/index' + (member.info?.member_id ? '?mid=' + member.info.member_id : '')
-}))
+onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index' + (member.info?.member_id ? '?mid=' + member.info.member_id : '')))
 </script>
 
 <style scoped>
@@ -129,11 +127,11 @@ onShareAppMessage(() => ({
 .poster-overlay { position: relative; z-index: 2; height: 100%; padding: 44rpx 32rpx 36rpx; box-sizing: border-box; background: linear-gradient(180deg, rgba(255, 253, 245, 0.92) 0%, rgba(255, 253, 245, 0.45) 45%, rgba(255, 253, 245, 0.18) 100%); display: flex; flex-direction: column; align-items: center; }
 .poster-kicker { font-size: 28rpx; font-weight: 800; color: #202120; }
 .poster-title { font-size: 48rpx; font-weight: 900; color: #202120; margin-top: 6rpx; }
-.poster-pill { margin-top: 16rpx; padding: 8rpx 28rpx; border-radius: 28rpx; background: #ff7a00; color: #fff; font-size: 22rpx; font-weight: 700; }
+.poster-pill { margin-top: 16rpx; padding: 8rpx 28rpx; border-radius: 28rpx; background: #202120; color: #eafb9d; font-size: 22rpx; font-weight: 700; }
 
 .qr-card { margin-top: auto; width: 280rpx; background: rgba(255, 255, 255, 0.96); border-radius: 24rpx; padding: 24rpx; text-align: center; box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.08); }
 .qr-hint { display: block; font-size: 20rpx; color: #6e706b; }
-.qr-sub { display: block; font-size: 24rpx; font-weight: 800; color: #ff7a00; margin: 4rpx 0 14rpx; }
+.qr-sub { display: block; font-size: 24rpx; font-weight: 800; color: #51691f; margin: 4rpx 0 14rpx; }
 .qr-img { width: 220rpx; height: 220rpx; display: block; margin: 0 auto; }
 .qr-placeholder { width: 220rpx; height: 220rpx; margin: 0 auto; border-radius: 16rpx; background: #f3f5ed; color: #8a8c88; display: flex; align-items: center; justify-content: center; font-size: 26rpx; }
 

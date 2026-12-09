@@ -187,6 +187,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { buildShareAppPayload } from '@/utils/shareConfig'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
@@ -342,10 +343,7 @@ onShow(() => {
   if (posterOpen.value && shop.value && !qrcode.value) loadQrcode()
 })
 
-onShareAppMessage(() => ({
-  title: shop.value ? `${shop.value.shop_name} · 的确省好券` : '的确省 · 吃喝玩乐先省一笔',
-  path: '/addon/baijia_tools/pages/home/index' + (shop.value ? `?shop=${shop.value.id}` : '')
-}))
+onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index' + (shop.value ? `?shop=${shop.value.id}` : '')))
 </script>
 
 <style scoped>
