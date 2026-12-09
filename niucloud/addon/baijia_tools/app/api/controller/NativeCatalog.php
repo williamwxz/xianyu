@@ -59,7 +59,8 @@ class NativeCatalog extends BaseApiController
 
     public function movies(): Response
     {
-        $args = $this->request->params([['city', ''], ['film', ''], ['cinema', ''], ['page', 1]]);
-        return success((new NativeCatalogService())->movies((string)$args['city'], (string)$args['film'], (string)$args['cinema'], (int)$args['page']));
+        $args = $this->request->params([['city', ''], ['film', ''], ['cinema', ''], ['page', 1], ['lat',''], ['lng','']]);
+        return success((new NativeCatalogService())->movies((string)$args['city'], (string)$args['film'], (string)$args['cinema'], (int)$args['page'],
+            self::parseCoord($args['lat'], -90, 90), self::parseCoord($args['lng'], -180, 180)));
     }
 }

@@ -72,6 +72,7 @@
         <view v-for="row in visible" :key="row.id" class="cinema-card" @click="next(row)">
           <view class="c-head">
             <text class="c-name">{{ row.name }}</text>
+            <text v-if="row.distance" class="c-distance">{{ row.distance }}</text>
           </view>
           <view class="c-addr-row">
             <image class="c-pin" src="/addon/baijia_tools/static/design/icon-location.png" mode="aspectFit" />
@@ -139,6 +140,7 @@ const list = ref([])
 const loading = ref(false)
 const more = ref(false)
 const error = ref(false)
+let locationParams = {}
 let version = 0
 let page = 1
 
@@ -154,7 +156,7 @@ async function load() {
   loading.value = true
   error.value = false
   try {
-    const { data } = await request.get('baijia_tools/native/movies', { city: city.value.name, film: film.value, cinema: cinema.value, page }, { showErrorMessage: false })
+    const { data } = await request.get('baijia_tools/native/movies', { city: city.value.name, film: film.value, cinema: cinema.value, page, ...locationParams }, { showErrorMessage: false })
     if (current !== version) return
     const ids = new Set(list.value.map(row => row.id))
     list.value.push(...(data.list || []).filter(row => !ids.has(row.id)))
@@ -166,9 +168,13 @@ async function load() {
 
 function changeCity({ detail }) {
   if (!cities[detail.value]) return
-  version++
   cityIndex.value = Number(detail.value)
   uni.setStorageSync('baijia_meituan_city', city.value.id)
+  reload()
+}
+
+function reload() {
+  version++
   list.value = []
   page = 1
   more.value = false
@@ -203,6 +209,11 @@ function queryText(text) {
   return text || ''
 }
 
+function validLocation(point) {
+  return Number.isFinite(point?.latitude) && Number.isFinite(point?.longitude) &&
+    point.latitude !== 0 && point.longitude !== 0
+}
+
 onLoad(query => {
   const id = query?.city || uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'
   cityIndex.value = Math.max(0, cities.findIndex(c => c.id === id))
@@ -211,6 +222,21 @@ onLoad(query => {
   keyword.value = queryText(query?.q)
   filmName.value = queryText(query?.filmName)
   cinemaName.value = queryText(query?.cinemaName)
+  if (film.value && !cinema.value) {
+    const cached = uni.getStorageSync('baijia_last_location')
+    if (validLocation(cached) && Date.now() - cached.ts < 300000) {
+      locationParams = { lat: cached.latitude, lng: cached.longitude }
+    } else {
+      uni.getLocation({
+        type: 'gcj02',
+        success: point => {
+          if (!validLocation(point)) return
+          locationParams = { lat: point.latitude, lng: point.longitude }
+          reload()
+        }
+      })
+    }
+  }
   load()
 })
 </script>
@@ -263,6 +289,8 @@ onLoad(query => {
 .buy-btn { flex-shrink: 0; padding: 14rpx 28rpx; border-radius: 34rpx; background: #d4fa20; color: #202120; font-size: 24rpx; font-weight: 800; }
 
 .cinema-card { background: #fff; border-radius: 24rpx; padding: 28rpx; margin-bottom: 18rpx; }
+.c-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16rpx; }
+.c-distance { flex-shrink: 0; color: #666; font-size: 24rpx; }
 .c-name { font-size: 30rpx; font-weight: 800; }
 .c-addr-row { margin-top: 12rpx; display: flex; align-items: flex-start; gap: 8rpx; }
 .c-pin { width: 24rpx; height: 24rpx; flex-shrink: 0; margin-top: 6rpx; opacity: 0.65; }
