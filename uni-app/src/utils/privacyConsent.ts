@@ -92,48 +92,58 @@ export function copyWithPrivacy(text: string, options: CopyWithPrivacyOptions = 
     allowRetry = true,
   } = options
 
+  const performCopy = () => {
+    uni.setClipboardData({
+      data: value,
+      success: () => {
+        if (successMsg) {
+          uni.showToast({ title: successMsg, icon: 'success' })
+        }
+      },
+      fail: (err: any) => {
+        if (isPrivacyUndeclaredDetail(err)) {
+          if (onUndeclared) {
+            onUndeclared(value)
+          } else {
+            uni.showModal({
+              title: '请手动复制',
+              content: `${value}\n\n（错误码 112：请在微信公众平台隐私保护指引中补充剪切板权限）`,
+              showCancel: false,
+              confirmText: '知道了',
+            })
+          }
+          return
+        }
+        if (isPrivacyDeniedDetail(err)) {
+          clearPrivacyAccepted()
+          if (allowRetry && popupRef?.value?.open) {
+            onNeedPrivacy?.()
+            popupRef.value.open()
+            return
+          }
+          uni.showToast({ title: '请先同意隐私保护指引后再复制', icon: 'none' })
+          return
+        }
+        uni.showToast({ title: '复制失败，请重试', icon: 'none' })
+      },
+    })
+  }
+
   // #ifdef MP-WEIXIN
   if (allowRetry && !isPrivacyAcceptedLocally() && popupRef?.value?.open) {
-    onNeedPrivacy?.()
-    popupRef.value.open()
+    checkNeedPrivacyPrompt((need) => {
+      if (need) {
+        onNeedPrivacy?.()
+        popupRef.value.open()
+      } else {
+        performCopy()
+      }
+    })
     return
   }
   // #endif
 
-  uni.setClipboardData({
-    data: value,
-    success: () => {
-      if (successMsg) {
-        uni.showToast({ title: successMsg, icon: 'success' })
-      }
-    },
-    fail: (err: any) => {
-      if (isPrivacyUndeclaredDetail(err)) {
-        if (onUndeclared) {
-          onUndeclared(value)
-        } else {
-          uni.showModal({
-            title: '请手动复制',
-            content: `${value}\n\n（错误码 112：请在微信公众平台隐私保护指引中补充剪切板权限）`,
-            showCancel: false,
-            confirmText: '知道了',
-          })
-        }
-        return
-      }
-      if (isPrivacyDeniedDetail(err)) {
-        clearPrivacyAccepted()
-        if (allowRetry && popupRef?.value?.open) {
-          onNeedPrivacy?.()
-          popupRef.value.open()
-          return
-        }
-        uni.showToast({ title: '请先同意隐私保护指引后再复制', icon: 'none' })
-        return
-      }
-      uni.showToast({ title: '复制失败，请重试', icon: 'none' })
-    },
-  })
+  performCopy()
 }
 
 export function compareWeappVersion(v1: string, v2: string): number {
@@ -165,35 +175,45 @@ export function supportsCoupledPhonePrivacy(): boolean {
 }
 
 /**
- * Returns true if the user must review and accept the privacy sheet before binding phone.
- * Declining never sets local storage, so the sheet pops up again on the next attempt.
+ * Sync local privacy state with WeChat's authoritative wx.getPrivacySetting.
+ * When a user accepts privacy inside WeChat's native location authorization sheet,
+ * needAuthorization flips to false and subsequent phone/clipboard calls proceed directly.
  */
-export function checkNeedPrivacyPrompt(cb: (need: boolean) => void): void {
-  if (!isPrivacyAcceptedLocally()) {
-    cb(true)
-    return
-  }
+export function syncWeappPrivacyState(cb?: (accepted: boolean) => void): void {
   // #ifdef MP-WEIXIN
   try {
     if (typeof wx !== 'undefined' && typeof wx.getPrivacySetting === 'function') {
       wx.getPrivacySetting({
         success(res: any) {
-          if (res?.needAuthorization) {
+          if (res?.needAuthorization === false) {
+            markPrivacyAccepted()
+            cb?.(true)
+          } else if (res?.needAuthorization === true) {
             clearPrivacyAccepted()
-            cb(true)
+            cb?.(false)
           } else {
-            cb(false)
+            cb?.(isPrivacyAcceptedLocally())
           }
         },
         fail() {
-          cb(false)
+          cb?.(isPrivacyAcceptedLocally())
         },
       })
       return
     }
   } catch {}
   // #endif
-  cb(false)
+  cb?.(isPrivacyAcceptedLocally())
+}
+
+/**
+ * Returns true if the user must review and accept the privacy sheet before binding phone.
+ * Checks WeChat's authoritative wx.getPrivacySetting first so users who already consented
+ * in the native location+privacy prompt are not prompted a second time.
+ * Declining never sets local storage, so the sheet pops up again on the next attempt.
+ */
+export function checkNeedPrivacyPrompt(cb: (need: boolean) => void): void {
+  syncWeappPrivacyState((accepted) => cb(!accepted))
 }
 
 // Module-level singleton routing for wx.onNeedPrivacyAuthorization across pages.
