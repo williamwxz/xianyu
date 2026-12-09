@@ -1,7 +1,7 @@
 <template>
-  <view class="split-root">
-    <view class="split-body">
-      <scroll-view scroll-y class="cat-nav">
+  <view class="split-root" :style="paneStyle">
+    <view class="split-body" :style="paneStyle">
+      <scroll-view scroll-y enhanced :show-scrollbar="false" class="cat-nav" :style="paneStyle">
         <view
           v-for="(cat, cIdx) in categories"
           :key="cat"
@@ -13,7 +13,7 @@
         </view>
       </scroll-view>
 
-      <scroll-view scroll-y class="goods-pane">
+      <scroll-view scroll-y enhanced :show-scrollbar="false" :scroll-top="goodsScrollTop" class="goods-pane" :style="paneStyle">
         <view class="cat-head-row">
           <text class="cat-heading">{{ activeQuery ? `搜索「${activeQuery}」` : activeCat }}</text>
           <text v-if="activeQuery" class="clear-search" @click="emit('clear-search')">清除</text>
@@ -31,7 +31,7 @@
                 <view class="prod-halo"></view>
                 <image v-if="item.image" class="prod-img" :src="item.image" mode="aspectFit" lazy-load />
                 <image v-else-if="brandIcon" class="prod-ph-ico" :src="`/addon/baijia_tools/static/design/${brandIcon}`" mode="aspectFit" />
-                <text v-else class="prod-ph-txt">K</text>
+                <text v-else class="prod-ph-txt">餐</text>
               </view>
               <text class="prod-name">{{ item.name }}</text>
               <text class="prod-sub">{{ cardSub(item) }}</text>
@@ -98,7 +98,7 @@
 
         <view v-for="group in groups" :key="group.condimentLinkId" class="spec-group">
           <view class="spec-ghead">
-            <text class="spec-gtitle">{{ group.roundNameCn || '套餐搭配' }}</text>
+            <text class="spec-gtitle">{{ localizeDiningText(group.roundNameCn || '套餐搭配') }}</text>
             <text class="spec-gsub">（选 {{ group.minItemCount }}–{{ group.itemCount }} 份）</text>
           </view>
           <view v-for="option in group.condimentItemList" :key="option.linkId" class="inc-row">
@@ -107,7 +107,7 @@
                 <image v-if="option.imageUrl" :src="option.imageUrl" mode="aspectFit" />
                 <view v-else class="inc-thumb-dot" />
               </view>
-              <text class="inc-name">{{ option.showNameCn || option.menuCn }}</text>
+              <text class="inc-name">{{ localizeDiningText(option.showNameCn || option.menuCn) }}</text>
             </view>
             <view class="stepper">
               <view :class="['step-circ minus', !count(group, option) ? 'is-dis' : '']" @click="change(group, option, -1)">−</view>
@@ -279,11 +279,11 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import request from '@/utils/request'
 import { bindMobile } from '@/app/api/member'
 import { explainPhoneError } from '../lib/wechat-phone.mjs'
-import { categoryIcon, formatYuan, formatOrigYuan } from '../lib/dining-ui.mjs'
+import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText } from '../lib/dining-ui.mjs'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -299,8 +299,10 @@ const props = defineProps({
   searchKeyword: { type: String, default: '' },
   navTop: { type: Number, default: 44 },
   navHeight: { type: Number, default: 44 },
+  paneHeight: { type: Number, default: 0 },
   privacyReady: { type: Boolean, default: false },
 })
+const paneStyle = computed(() => (props.paneHeight > 0 ? { height: `${props.paneHeight}px` } : {}))
 const emit = defineEmits(['need-privacy', 'clear-search'])
 const privacyProxy = { value: { openForPhone: () => emit('need-privacy'), proactive: () => emit('need-privacy') } }
 const member = useMemberStore()
@@ -349,6 +351,7 @@ const categories = computed(() => {
   return list.length ? list : ['全部餐品']
 })
 const activeCat = ref('')
+const goodsScrollTop = ref(0)
 watch(categories, list => {
   if (!list.includes(activeCat.value)) activeCat.value = list[0] || '全部餐品'
 }, { immediate: true })
@@ -357,6 +360,8 @@ function selectCat(cat) {
   if (activeQuery.value) emit('clear-search')
   activeCat.value = cat
   limit.value = 40
+  goodsScrollTop.value = goodsScrollTop.value === 0 ? 1 : 0
+  nextTick(() => { goodsScrollTop.value = 0 })
 }
 
 const displayed = computed(() => {
@@ -392,7 +397,7 @@ function vibrate() {
   try { uni.vibrateShort({ type: 'light' }) } catch {}
 }
 
-const children = computed(() => (draft.value?.detail.groupItemList || []).filter(o => !Number(o.disabledStatus)).map(o => ({ ...o, label: o.showNameCn || o.nameCn || o.menuCn || o.name || o.linkId })))
+const children = computed(() => (draft.value?.detail.groupItemList || []).filter(o => !Number(o.disabledStatus)).map(o => ({ ...o, label: localizeDiningText(o.showNameCn || o.nameCn || o.menuCn || o.name || o.linkId) })))
 const variant = computed(() => children.value[draft.value?.child])
 const roots = computed(() => variant.value?.condimentRoundList || draft.value?.detail.condimentRoundList || [])
 const count = (g, o) => draft.value?.choices[g.condimentLinkId]?.[o.linkId] || 0
@@ -467,9 +472,9 @@ function add() {
       if (!n) continue
       total += n
       goods.condimentItems.push({ condimentLinkId: String(g.condimentLinkId), linkId: String(o.linkId), quantity: n })
-      parts.push((o.showNameCn || o.menuCn) + '×' + n)
+      parts.push(localizeDiningText(o.showNameCn || o.menuCn) + '×' + n)
     }
-    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + g.roundNameCn)
+    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + localizeDiningText(g.roundNameCn))
   }
   const key = JSON.stringify(goods)
   const existing = cart.value.find(i => i.key === key)

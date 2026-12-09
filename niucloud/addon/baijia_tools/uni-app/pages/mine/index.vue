@@ -12,7 +12,7 @@
         <view class="profile-copy" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">
           <text class="nickname">{{ info ? (info.nickname || '的确省用户') : '点击登录' }}</text>
           <view class="uid-row">
-            <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
+            <text class="uid">{{ info ? `会员号：${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
             <button v-if="info && !info.mobile && privacyReady" class="bind-phone-pill" open-type="getPhoneNumber" @click.stop @getphonenumber="onBindPhone">绑定手机号</button>
             <button v-else-if="info && !info.mobile" class="bind-phone-pill" @click.stop="openPhonePrivacy">绑定手机号</button>
           </view>

@@ -1,5 +1,5 @@
-.split-root { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; background: #ffffff; }
-.split-body { flex: 1; min-height: 0; display: flex; }
+.split-root { width: 100%; height: 100%; display: flex; flex-direction: column; position: relative; background: #ffffff; overflow: hidden; }
+.split-body { flex: 1; min-height: 0; display: flex; overflow: hidden; }
 
 /* Left category rail (Moonvy 06_menu_mcd) */
 .cat-nav { width: 158rpx; height: 100%; flex-shrink: 0; background: #f7f7f7; border-top-right-radius: 24rpx; padding: 12rpx 10rpx calc(150rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
@@ -60,7 +60,7 @@
 .fs-title { font-size: 33rpx; font-weight: 800; color: #161716; }
 .fs-spacer { width: 64rpx; }
 
-.spec-scroll { flex: 1; min-height: 0; padding: 0 36rpx; box-sizing: border-box; }
+.spec-scroll { flex: 1; min-height: 0; height: 0; padding: 0 36rpx; box-sizing: border-box; }
 .spec-hero { width: 100%; height: 400rpx; display: flex; align-items: center; justify-content: center; padding: 12rpx 0 24rpx; box-sizing: border-box; }
 .spec-hero-img { width: 380rpx; height: 380rpx; border-radius: 24rpx; display: block; }
 .spec-hero-ph { width: 220rpx; height: 220rpx; border-radius: 36rpx; background: #f4f8e9; display: flex; align-items: center; justify-content: center; }
@@ -137,7 +137,7 @@
 .co-store-name { font-size: 36rpx; font-weight: 800; color: #161716; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .co-store-addr { display: block; margin-top: 10rpx; font-size: 24rpx; color: #4f5446; }
 
-.co-body { flex: 1; min-height: 0; background: #ffffff; border-radius: 38rpx 38rpx 0 0; padding: 12rpx 36rpx 0; box-sizing: border-box; }
+.co-body { flex: 1; min-height: 0; height: 0; background: #ffffff; border-radius: 38rpx 38rpx 0 0; padding: 12rpx 36rpx 0; box-sizing: border-box; }
 .co-field { display: flex; align-items: center; justify-content: space-between; gap: 20rpx; min-height: 112rpx; border-bottom: 1rpx solid #f1f2f0; }
 .co-label { font-size: 30rpx; font-weight: 700; color: #161716; flex-shrink: 0; }
 .co-mode-val { display: inline-flex; align-items: center; gap: 10rpx; font-size: 28rpx; color: #161716; font-weight: 500; }

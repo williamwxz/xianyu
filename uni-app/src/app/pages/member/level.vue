@@ -207,7 +207,7 @@ const DEFAULT_TIERS: TierSpec[] = [
             { title: '可享9.8折', icon: 'nc-icon-biaoqianV6xx' },
             { title: '单单多返1元', icon: 'nc-icon-qianbaoV6xx' },
             { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' },
-            { title: 'VIP专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
+            { title: '会员专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
         ],
         gifts: [
             { label: '红包', amount: '1', unit: '元', iconImg: '/app/pages/member/static/gift-hongbao.png' },
@@ -228,7 +228,7 @@ const DEFAULT_TIERS: TierSpec[] = [
             { title: '可享9折', icon: 'nc-icon-biaoqianV6xx' },
             { title: '单单多返0.5元', icon: 'nc-icon-qianbaoV6xx' },
             { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' },
-            { title: 'VIP专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
+            { title: '会员专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
         ],
         gifts: [
             { label: '红包', amount: '1', unit: '元', iconImg: '/app/pages/member/static/gift-hongbao.png' },
@@ -249,7 +249,7 @@ const DEFAULT_TIERS: TierSpec[] = [
             { title: '可享8.5折', icon: 'nc-icon-biaoqianV6xx' },
             { title: '单单多返0.5元', icon: 'nc-icon-qianbaoV6xx' },
             { title: '快递分销', icon: 'nc-icon-cangkushangpinshuliang' },
-            { title: 'VIP专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
+            { title: '会员专属权益', icon: 'nc-icon-huiyuandengjiV6xx' }
         ],
         gifts: [
             { label: '红包', amount: '5', unit: '元', iconImg: '/app/pages/member/static/gift-hongbao.png' },
@@ -293,7 +293,7 @@ const DEFAULT_TASKS: GrowthTaskItem[] = [
     },
     {
         key: 'cps',
-        title: 'CPS 订单',
+        title: '返利订单',
         desc: '订单完成结算后 +10 成长值',
         cta: '去下单',
         icon: 'nc-icon-dingdanliebiao',

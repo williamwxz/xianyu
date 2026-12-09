@@ -29,12 +29,12 @@
         <view class="q-card q-hot active">
           <text class="q-title">正在热映</text>
           <text class="q-sub">{{ list.length ? `共 ${list.length} 部热映` : '热门影片' }}</text>
-          <text class="q-badge">HOT</text>
+          <text class="q-badge">热映</text>
         </view>
         <view class="q-card q-near" @click="pickFirstFilm">
           <text class="q-title">热映排片</text>
           <text class="q-sub">直接看首部影院</text>
-          <text class="q-badge">GO</text>
+          <text class="q-badge">去选座</text>
         </view>
       </view>
 

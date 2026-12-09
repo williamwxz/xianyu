@@ -1,7 +1,7 @@
 <template>
-  <view class="split-root">
-    <view class="split-body">
-      <scroll-view scroll-y class="cat-nav">
+  <view class="split-root" :style="paneStyle">
+    <view class="split-body" :style="paneStyle">
+      <scroll-view scroll-y enhanced :show-scrollbar="false" class="cat-nav" :style="paneStyle">
         <view
           v-for="(cat, cIdx) in categories"
           :key="cat"
@@ -13,7 +13,7 @@
         </view>
       </scroll-view>
 
-      <scroll-view scroll-y class="goods-pane">
+      <scroll-view scroll-y enhanced :show-scrollbar="false" :scroll-top="goodsScrollTop" class="goods-pane" :style="paneStyle">
         <view class="cat-head-row">
           <text class="cat-heading">{{ activeQuery ? `搜索「${activeQuery}」` : activeCat }}</text>
           <text v-if="activeQuery" class="clear-search" @click="emit('clear-search')">清除</text>
@@ -359,11 +359,11 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import request from '@/utils/request'
 import { bindMobile } from '@/app/api/member'
 import { explainPhoneError } from '../lib/wechat-phone.mjs'
-import { categoryIcon, formatYuan, formatOrigYuan } from '../lib/dining-ui.mjs'
+import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText } from '../lib/dining-ui.mjs'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -380,8 +380,10 @@ const props = defineProps({
   searchKeyword: { type: String, default: '' },
   navTop: { type: Number, default: 44 },
   navHeight: { type: Number, default: 44 },
+  paneHeight: { type: Number, default: 0 },
   privacyReady: { type: Boolean, default: false },
 })
+const paneStyle = computed(() => (props.paneHeight > 0 ? { height: `${props.paneHeight}px` } : {}))
 const emit = defineEmits(['need-privacy', 'clear-search'])
 const privacyProxy = { value: { openForPhone: () => emit('need-privacy'), proactive: () => emit('need-privacy') } }
 const member = useMemberStore()
@@ -430,6 +432,7 @@ const categories = computed(() => {
   return list.length ? list : ['全部餐品']
 })
 const activeCat = ref('')
+const goodsScrollTop = ref(0)
 watch(categories, list => {
   if (!list.includes(activeCat.value)) activeCat.value = list[0] || '全部餐品'
 }, { immediate: true })
@@ -438,6 +441,8 @@ function selectCat(cat) {
   if (activeQuery.value) emit('clear-search')
   activeCat.value = cat
   limit.value = 40
+  goodsScrollTop.value = goodsScrollTop.value === 0 ? 1 : 0
+  nextTick(() => { goodsScrollTop.value = 0 })
 }
 
 const displayed = computed(() => {
@@ -588,7 +593,7 @@ async function choose(item, forceOpen = false) {
       const rounds = (detail.comboItems || []).map(c => {
         const options = (c.comboProducts || []).map(p => ({
           code: String(p.code),
-          name: p.name || String(p.code),
+          name: localizeDiningText(p.name || String(p.code)),
           image: p.image || p.imageUrl || p.img || '',
           isDefault: !!Number(p.isDefault)
         }))
@@ -600,7 +605,7 @@ async function choose(item, forceOpen = false) {
           if (o.isDefault && Object.values(selected).reduce((s, n) => s + n, 0) < max) selected[o.code] = 1
         }
         if (Object.keys(selected).length === 0 && min > 0 && options.length) selected[options[0].code] = min
-        return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, fixed, options, selected }
+        return { choicesCode: String(c.choicesCode ?? ''), name: localizeDiningText(c.name || '套餐搭配'), min, max, fixed, options, selected }
       }).filter(r => r.options.length > 0)
       if (!forceOpen && !rounds.length) {
         pushCart({ code: item.id, quantity: 1 }, item, [])
@@ -632,7 +637,7 @@ async function choose(item, forceOpen = false) {
       const mapping = detail.coffee_sku_mapping && typeof detail.coffee_sku_mapping === 'object' ? detail.coffee_sku_mapping : {}
       const skus = Object.entries(mapping).map(([k, v]) => ({
         skuId: String(v?.sku_id || ''),
-        label: String(v?.key || k)
+        label: localizeDiningText(v?.key || k)
       })).filter(s => s.skuId)
       if (!skus.length) {
         const skuId = item.sku_id || ''
@@ -649,15 +654,15 @@ async function choose(item, forceOpen = false) {
 
     if (props.brand === 'nayuki') {
       const skus = (detail.skuInfos || []).map(s => {
-        const specText = (s.specs || []).map(sp => sp.value).filter(Boolean).join(' ')
-        return { skuCode: String(s.skuCode || ''), label: specText || s.skuCode }
+        const specText = (s.specs || []).map(sp => localizeDiningText(sp.value)).filter(Boolean).join(' ')
+        return { skuCode: String(s.skuCode || ''), label: specText || localizeDiningText(s.skuCode) }
       }).filter(s => s.skuCode)
       const attrs = (detail.spuAttrs || [])
         .filter(a => (Number(a.type) === 2 || Number(a.type) === 4) && Array.isArray(a.values) && a.values.length)
         .map(a => ({
           key: Number(a.type) === 2 ? 'spuAttrsType2' : 'spuAttrsType4',
-          name: a.attrName || '饮品选项',
-          values: a.values.filter(v => v.code).map(v => ({ code: String(v.code), value: v.value || v.code, checked: !!v.checked }))
+          name: localizeDiningText(a.attrName || '饮品选项'),
+          values: a.values.filter(v => v.code).map(v => ({ code: String(v.code), value: localizeDiningText(v.value || v.code), checked: !!v.checked }))
         }))
       const selectedAttrs = {}
       for (const a of attrs) {
@@ -682,7 +687,7 @@ async function choose(item, forceOpen = false) {
       const rounds = (detail.roundList || []).map(r => {
         const options = (r.itemList || []).map(o => ({
           id: String(o.linkId || ''),
-          name: o.showNameCn || o.nameCn || String(o.linkId),
+          name: localizeDiningText(o.showNameCn || o.nameCn || String(o.linkId)),
           image: o.imageUrl || o.imgUrl || '',
           defaultSelected: !!Number(o.defaultSelected),
           disabled: !!Number(o.disabledStatus)
@@ -697,7 +702,7 @@ async function choose(item, forceOpen = false) {
           const first = options.find(o => !o.disabled)
           if (first) selected[first.id] = min
         }
-        return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, options, selected }
+        return { id: String(r.id ?? ''), name: localizeDiningText(r.name || '套餐搭配'), min, max, options, selected }
       }).filter(r => r.options.length > 0)
       if (!forceOpen && !rounds.length) {
         pushCart({ linkId: item.id, count: 1 }, item, [])
