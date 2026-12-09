@@ -75,13 +75,17 @@ import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { HOME_GRID, getService } from '../../lib/services.mjs'
 import { buildShareAppPayload } from '@/utils/shareConfig'
+import { syncWeappPrivacyState } from '@/utils/privacyConsent'
 import { dailyCopy } from '../../lib/daily-copy.mjs'
 import { openService } from '../../lib/launch.js'
 import request from '@/utils/request'
 
 const guide = ref(dailyCopy())
 const weather = ref({ temp: null, text: '', icon: '☀️' })
-onShow(() => { guide.value = dailyCopy() })
+onShow(() => {
+  guide.value = dailyCopy()
+  syncWeappPrivacyState()
+})
 const grid = HOME_GRID.map(getService)
 
 // Custom nav bar: line the title up with the WeChat capsule button.
@@ -145,6 +149,7 @@ watch(() => systemStore.initStatus, status => {
   uni.getLocation({
     type: 'gcj02',
     success: async ({ latitude, longitude }) => {
+      syncWeappPrivacyState()
       try {
         const { data } = await getAddressByLatlng({ latlng: latitude + ',' + longitude }, false)
         const match = cityData.find(c => c.name === data?.city && (!data.province || c.province === data.province))
