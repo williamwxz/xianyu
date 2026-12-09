@@ -7,8 +7,7 @@
         </view>
       </view>
       <view class="profile">
-        <image v-if="info && info.headimg" class="avatar" :src="img(info.headimg)" mode="aspectFill" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()" />
-        <view v-else class="avatar avatar-empty" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">省</view>
+        <image class="avatar" :src="avatarSrc" mode="aspectFill" @error="avatarBroken = true" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()" />
         <view class="profile-copy" @click="info ? go('/addon/baijia_tools/pages/profile/index') : login()">
           <text class="nickname">{{ info ? (info.nickname || '的确省用户') : '点击登录' }}</text>
           <view class="uid-row">
@@ -21,9 +20,9 @@
       </view>
       <view v-if="progress" class="growth" @click="go('/app/pages/member/level')">
         <view class="track">
-          <view class="track-fill" :style="{ width: `${progress.percent}%` }" />
-          <view v-for="n in progress.nodes" :key="n.id" class="node" :class="{ reached: n.reached, current: n.current, first: n.left === 0, last: n.left === 100 }" :style="{ left: `${n.left}%` }">
-            <text v-if="n.current" class="node-tip">{{ n.name }}</text>
+          <view class="track-fill" :style="{ width: `${trackFillPercent}%` }" />
+          <view v-for="n in progress.nodes" :key="n.id" class="node" :class="{ reached: n.reached, current: n.current, first: n.left === 0, last: n.left === 100 }" :style="{ left: `${nodeTrackLeft(n.left)}%` }">
+            <view v-if="n.current" class="node-tip">{{ n.name }}</view>
           </view>
         </view>
         <view class="growth-text">
@@ -119,6 +118,10 @@ import request from '@/utils/request'
 
 const memberStore = useMemberStore()
 const info = computed(() => memberStore.info)
+const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
+const avatarBroken = ref(false)
+watch(() => info.value?.headimg, () => { avatarBroken.value = false })
+const avatarSrc = computed(() => (!avatarBroken.value && info.value?.headimg) ? img(info.value.headimg) : DEFAULT_AVATAR)
 const balanceTotal = computed(() => info.value ? Number(info.value.balance || 0) + Number(info.value.money || 0) : null)
 const money = (value) => (value === null || value === undefined) ? '--' : Number(value).toFixed(2)
 
@@ -171,6 +174,17 @@ const savedTotal = ref(0)
 let levelsLoad = null
 const activeLevels = computed(() => (levels.value && levels.value.length) ? levels.value : DEFAULT_LEVELS)
 const progress = computed(() => info.value ? levelProgress(activeLevels.value, info.value.growth, info.value.member_level) : null)
+// Match Moonvy design: nodes span 15%..94% so the active tooltip centers cleanly over the first dot with a leading filled segment.
+const NODE_MIN = 15
+const NODE_MAX = 94
+const nodeTrackLeft = (rawLeft) => +(NODE_MIN + (Math.max(0, Math.min(100, Number(rawLeft) || 0)) / 100) * (NODE_MAX - NODE_MIN)).toFixed(2)
+const trackFillPercent = computed(() => {
+  const p = progress.value
+  if (!p) return 0
+  if (p.percent >= 100) return 100
+  if (!p.nodes.some((n) => n.reached)) return 0
+  return +(NODE_MIN + (p.percent / 100) * (NODE_MAX - NODE_MIN)).toFixed(2)
+})
 const perks = computed(() => {
   const id = info.value && info.value.member_level
   return levelPerks(levels.value.find((l) => l.level_id == id)).slice(0, 4)
@@ -257,8 +271,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .gear-btn { width: 64rpx; height: 64rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.72); display: flex; align-items: center; justify-content: center; }
 .gear-icon { font-size: 36rpx; color: #202120; line-height: 1; }
 .profile { display: flex; align-items: center; padding-top: 28rpx; }
-.avatar { width: 112rpx; height: 112rpx; border-radius: 50%; border: 4rpx solid #fff; flex-shrink: 0; }
-.avatar-empty { background: #202120; color: #d4fa20; font-size: 48rpx; font-weight: 800; text-align: center; line-height: 104rpx; }
+.avatar { width: 112rpx; height: 112rpx; border-radius: 50%; border: 4rpx solid #fff; flex-shrink: 0; background: #fff; }
 .profile-copy { flex: 1; min-width: 0; padding-left: 24rpx; }
 .nickname { display: block; font-size: 36rpx; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .uid-row { display: flex; align-items: center; gap: 12rpx; margin-top: 6rpx; flex-wrap: wrap; }
@@ -266,16 +279,16 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .bind-phone-pill { margin: 0; padding: 0 18rpx; height: 38rpx; line-height: 38rpx; border-radius: 20rpx; background: rgba(32, 33, 32, .85); color: #d4fa20; font-size: 20rpx; font-weight: 600; border: none; }
 .bind-phone-pill::after { border: none; }
 .task { flex-shrink: 0; padding: 0 28rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #202120; color: #fff; font-size: 24rpx; font-weight: 600; }
-.growth { margin-top: 98rpx; }
-.track { position: relative; height: 8rpx; margin: 0 12rpx; border-radius: 4rpx; background: rgba(255, 255, 255, .85); }
-.track-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4rpx; background: #202120; }
-.node { position: absolute; top: 50%; width: 20rpx; height: 20rpx; margin: -10rpx 0 0 -10rpx; border-radius: 50%; background: #fff; border: 4rpx solid #d7d9d3; box-sizing: border-box; }
-.node.reached { border-color: #202120; }
-.node.current { background: #202120; }
-.node-tip { position: absolute; bottom: 30rpx; left: 50%; transform: translateX(-50%); padding: 8rpx 20rpx; border-radius: 12rpx; background: #202120; color: #fff; font-size: 22rpx; white-space: nowrap; }
-.node.first .node-tip { left: -10rpx; transform: none; }
-.node.last .node-tip { left: auto; right: -10rpx; transform: none; }
-.growth-text { display: flex; justify-content: space-between; margin-top: 24rpx; font-size: 22rpx; color: #5b5e58; }
+.growth { margin-top: 112rpx; }
+.track { position: relative; height: 10rpx; margin: 0; border-radius: 40rpx; background: #e6e6c6; }
+.track-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 40rpx; background: #1d1d1d; }
+.node { position: absolute; top: 50%; width: 22rpx; height: 22rpx; margin: -11rpx 0 0 -11rpx; border-radius: 50%; background: #d9d9d9; border: 4rpx solid #ffffff; box-sizing: border-box; z-index: 2; }
+.node.reached, .node.current { background: #1d1d1d; border-color: #ffffff; }
+.node-tip { position: absolute; bottom: 32rpx; left: 50%; transform: translateX(-50%); padding: 10rpx 22rpx; border-radius: 14rpx; background: #1d1d1d; color: #ffffff; font-size: 24rpx; font-weight: 600; line-height: 1.3; white-space: nowrap; }
+.node-tip::after { content: ''; position: absolute; left: 50%; bottom: -9rpx; transform: translateX(-50%); width: 0; height: 0; border-left: 10rpx solid transparent; border-right: 10rpx solid transparent; border-top: 10rpx solid #1d1d1d; }
+.node.last .node-tip { left: auto; right: -16rpx; transform: none; }
+.node.last .node-tip::after { left: auto; right: 17rpx; transform: none; }
+.growth-text { display: flex; justify-content: space-between; margin-top: 26rpx; font-size: 24rpx; color: #5b5e58; }
 .growth-num { color: #202120; font-weight: 800; }
 
 .panel { padding: 36rpx 32rpx 0; background: #fff; }

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText } from '../uni-app/lib/dining-ui.mjs'
+import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText, markReopenStoreSheet, consumeReopenStoreSheet } from '../uni-app/lib/dining-ui.mjs'
 
 test('dining-ui.mjs uses no regex lookbehind (iOS < 16.4 compatibility)', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../uni-app/lib/dining-ui.mjs', import.meta.url)), 'utf8')
@@ -39,7 +39,17 @@ test('localizeDiningText translates English coffee/dining specs cleanly without 
   assert.equal(localizeDiningText('Blonde Espresso'), '金烘浓缩')
   assert.equal(localizeDiningText('M'), '中杯')
   assert.equal(localizeDiningText('L'), '大杯')
+  assert.equal(localizeDiningText('L_Cold'), '大杯 · 冰')
+  assert.equal(localizeDiningText('1L'), '1L')
+  assert.equal(localizeDiningText('可乐M杯'), '可乐M杯')
   assert.equal(localizeDiningText('大杯 Grande'), '大杯')
   assert.equal(localizeDiningText('Standard'), '标准')
   assert.equal(localizeDiningText('中杯 · 热'), '中杯 · 热')
+})
+
+test('store sheet reopen signal is one-shot and brand-scoped in memory', () => {
+  markReopenStoreSheet('starbucks')
+  assert.equal(consumeReopenStoreSheet('mcdonalds'), false)
+  assert.equal(consumeReopenStoreSheet('starbucks'), true)
+  assert.equal(consumeReopenStoreSheet('starbucks'), false)
 })

@@ -477,7 +477,7 @@ function add() {
       goods.condimentItems.push({ condimentLinkId: String(g.condimentLinkId), linkId: String(o.linkId), quantity: n })
       parts.push((o.showNameCn || o.menuCn) + '×' + n)
     }
-    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + g.roundNameCn), false
+    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + (g.roundNameCn || '套餐搭配')), false
   }
   const key = JSON.stringify(goods)
   const existing = cart.value.find(i => i.key === key)

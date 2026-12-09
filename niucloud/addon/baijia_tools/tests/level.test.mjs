@@ -78,9 +78,10 @@ test('levelProgress normalizes Lv/LV/VIP English prefixes to Chinese', () => {
     { level_id: 1, level_name: 'Lv.1 干饭萌新', growth: 0 },
     { level_id: 2, level_name: 'LV-2 薅毛学徒', growth: 500 },
     { level_id: 3, level_name: 'VIP3 省钱达人', growth: 1500 },
-    { level_id: 4, level_name: 'VIP 尊享会员', growth: 5000 }
+    { level_id: 4, level_name: 'VIP会员', growth: 3000 },
+    { level_id: 5, level_name: 'VIP 尊享会员', growth: 5000 }
   ]
   const p = levelProgress(mixed, 100)
-  assert.deepEqual(p.nodes.map((n) => n.name), ['1级 干饭萌新', '2级 薅毛学徒', '3级 省钱达人', '会员 尊享会员'])
+  assert.deepEqual(p.nodes.map((n) => n.name), ['1级 干饭萌新', '2级 薅毛学徒', '3级 省钱达人', '会员', '会员 尊享会员'])
   assert.equal(p.next.name, '2级 薅毛学徒')
 })

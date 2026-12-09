@@ -159,19 +159,19 @@
           <view class="dock">
             <!-- #ifdef MP-WEIXIN -->
             <button class="dock-btn" open-type="contact">
-              <image class="dock-ico" src="/addon/baijia_tools/static/design/mine/help.png" mode="aspectFit" />
+              <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
               <text>在线客服</text>
             </button>
             <!-- #endif -->
             <!-- #ifndef MP-WEIXIN -->
             <view class="dock-btn" @click="goService">
-              <image class="dock-ico" src="/addon/baijia_tools/static/design/mine/help.png" mode="aspectFit" />
+              <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
               <text>在线客服</text>
             </view>
             <!-- #endif -->
             <view class="dock-div"></view>
             <view class="dock-btn" @click="goOrders">
-              <image class="dock-ico" src="/addon/baijia_tools/static/design/mine/orders.png" mode="aspectFit" />
+              <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-orders.png" mode="aspectFit" />
               <text>我的订单</text>
             </view>
           </view>
@@ -188,6 +188,7 @@ import request from '@/utils/request'
 import { img } from '@/utils/common'
 import cities from '../../lib/meituan-cities.json'
 import { getService } from '../../lib/services.mjs'
+import { consumeReopenStoreSheet } from '../../lib/dining-ui.mjs'
 
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 const brandId = ref('mcdonalds')
@@ -243,7 +244,11 @@ async function loadStores() {
       : (isNative ? 'baijia_tools/native/dining' : 'baijia_tools/dining/catalog')
     const res = await request.get(endpoint, { brand: id, city: isNative ? city.name : city.id }, { showErrorMessage: false })
     if (reqVersion === current) {
-      stores.value = res.data?.stores || []
+      stores.value = (res.data?.stores || []).map(s => ({
+        ...s,
+        name: String(s?.name || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(),
+        address: String(s?.address || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(),
+      }))
       source.value = res.data?.source || ''
       paused.value = res.data?.paused === true
       loadedCityKey = `${id}:${city.id}`
@@ -299,12 +304,9 @@ onLoad((opts) => {
 })
 
 onShow(() => {
-  try {
-    if (uni.getStorageSync('baijia_reopen_store_sheet') === '1') {
-      uni.removeStorageSync('baijia_reopen_store_sheet')
-      if (!isComingSoon.value) openStoreSheet()
-    }
-  } catch {}
+  if (consumeReopenStoreSheet(brandId.value) && !isComingSoon.value) {
+    openStoreSheet()
+  }
 })
 
 const goBack = () => {
@@ -407,7 +409,7 @@ const goService = () => {
 .row-hover { background: #fafbf8; }
 .is-closed { opacity: 0.5; }
 .row-top { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.store-name { flex: 1; min-width: 0; font-size: 31rpx; font-weight: 700; color: #161716; line-height: 1.38; }
+.store-name { flex: 1; min-width: 0; font-size: 31rpx; font-weight: 700; color: #161716; line-height: 1.38; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-chevron { font-size: 34rpx; color: #b5b7b1; flex-shrink: 0; line-height: 1; }
 .row-bottom { margin-top: 10rpx; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .store-addr { flex: 1; min-width: 0; font-size: 24rpx; color: #8c8f88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -420,6 +422,6 @@ const goService = () => {
 .dock-wrap { position: absolute; left: 0; right: 0; bottom: calc(24rpx + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
 .dock { pointer-events: auto; display: inline-flex; align-items: center; height: 92rpx; padding: 0 28rpx; border-radius: 999rpx; background: #1c1d1c; box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.22); }
 .dock-btn { display: inline-flex; align-items: center; gap: 10rpx; padding: 0 24rpx; height: 100%; background: transparent; color: #ffffff; font-size: 27rpx; font-weight: 600; line-height: 1; margin: 0; border: none; }
-.dock-ico { width: 34rpx; height: 34rpx; border-radius: 6rpx; }
+.dock-ico { width: 48rpx; height: 48rpx; flex-shrink: 0; }
 .dock-div { width: 1rpx; height: 30rpx; background: rgba(255, 255, 255, 0.2); }
 </style>

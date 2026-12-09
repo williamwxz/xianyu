@@ -490,13 +490,17 @@ const estOrigFen = computed(() => cart.value.reduce((s, e) => s + entryQty(e) * 
 const savedFen = computed(() => Math.max(0, estOrigFen.value - estTotalFen.value))
 const allRoundsFixed = computed(() => Boolean(draft.value?.rounds?.length) && draft.value.rounds.every(r => r.fixed))
 
-function parseSkuPriceFen(raw, fallbackFen) {
-  if (raw == null || raw === '') return null
-  const n = Number(raw)
-  if (!Number.isFinite(n) || n <= 0) return null
-  // Upstream prices may already be fen (int >= 100 matching fallback magnitude) or yuan (decimal/small number)
-  if (Number.isInteger(n) && fallbackFen > 0 && Math.abs(n - fallbackFen) < fallbackFen * 4 && n >= 100) return n
-  return Math.round(n * 100)
+function parseSkuPriceFen(sku) {
+  if (!sku || typeof sku !== 'object') return null
+  if (sku.price_fen != null && sku.price_fen !== '') {
+    const fen = Number(sku.price_fen)
+    if (Number.isFinite(fen) && fen > 0) return Math.round(fen)
+  }
+  const rawYuan = sku.discountPrice ?? sku.salePrice ?? sku.amount ?? sku.price
+  if (rawYuan == null || rawYuan === '') return null
+  const yuan = Number(rawYuan)
+  if (!Number.isFinite(yuan) || yuan <= 0) return null
+  return Math.round(yuan * 100)
 }
 
 const draftSelectedSku = computed(() => {
@@ -667,7 +671,7 @@ async function choose(item, forceOpen = false) {
       const skus = Object.entries(mapping).map(([k, v]) => ({
         skuId: String(v?.sku_id || ''),
         label: localizeDiningText(v?.key || k),
-        priceFen: parseSkuPriceFen(v?.price_fen ?? v?.salePrice ?? v?.price, item.price_fen || 0),
+        priceFen: parseSkuPriceFen(v),
       })).filter(s => s.skuId)
       if (!skus.length) {
         const skuId = item.sku_id || ''
@@ -688,7 +692,7 @@ async function choose(item, forceOpen = false) {
         return {
           skuCode: String(s.skuCode || ''),
           label: specText || localizeDiningText(s.skuCode),
-          priceFen: parseSkuPriceFen(s.price_fen ?? s.salePrice ?? s.price, item.price_fen || 0),
+          priceFen: parseSkuPriceFen(s),
         }
       }).filter(s => s.skuCode)
       const attrs = (detail.spuAttrs || [])

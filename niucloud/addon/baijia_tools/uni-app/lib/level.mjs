@@ -5,6 +5,7 @@
 const formatLevelName = (name) =>
   String(name || '')
     .replace(/^(?:lv|vip)[.\s_-]*(\d+)\s*/i, '$1级 ')
+    .replace(/\bvip\s*会员/gi, '会员')
     .replace(/\bvip\b/gi, '会员')
     .trim()
 

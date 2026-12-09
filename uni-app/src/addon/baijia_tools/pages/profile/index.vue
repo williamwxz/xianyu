@@ -2,8 +2,7 @@
   <view class="profile-page">
     <view class="avatar-wrap">
       <button class="avatar-btn" open-type="chooseAvatar" @chooseavatar="onChooseAvatar">
-        <image v-if="form.headimg" class="avatar" :src="img(form.headimg)" mode="aspectFill" />
-        <view v-else class="avatar avatar-empty">{{ (form.nickname || '省').slice(0, 1) }}</view>
+        <image class="avatar" :src="avatarSrc" mode="aspectFill" @error="avatarBroken = true" />
         <view class="cam-badge"><text class="nc-iconfont nc-icon-bianjiV6xx"></text></view>
       </button>
     </view>
@@ -70,7 +69,7 @@
 </template>
 
 <script setup>
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
@@ -82,6 +81,8 @@ import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
 const JOBS = ['上班族', '自由职业', '学生', '宝妈', '个体商户', '企业管理', '其他']
+const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
+const avatarBroken = ref(false)
 const memberStore = useMemberStore()
 const saving = ref(false)
 const dirty = ref(false)
@@ -97,6 +98,8 @@ const form = reactive({
   hobby: ''
 })
 
+watch(() => form.headimg, () => { avatarBroken.value = false })
+const avatarSrc = computed(() => (!avatarBroken.value && form.headimg) ? img(form.headimg) : DEFAULT_AVATAR)
 watch(form, () => { if (loaded.value) dirty.value = true }, { deep: true })
 
 onShow(() => {
@@ -193,8 +196,7 @@ async function save() {
 .avatar-wrap { display: flex; justify-content: center; padding: 40rpx 0 28rpx; }
 .avatar-btn { position: relative; width: 140rpx; height: 140rpx; padding: 0; background: transparent; border: none; overflow: visible; }
 .avatar-btn::after { border: none; }
-.avatar { width: 140rpx; height: 140rpx; border-radius: 50%; }
-.avatar-empty { background: #202120; color: #d4fa20; font-size: 56rpx; font-weight: 800; line-height: 140rpx; text-align: center; }
+.avatar { width: 140rpx; height: 140rpx; border-radius: 50%; background: #f6f7f2; }
 .cam-badge { position: absolute; right: 0; bottom: 0; width: 42rpx; height: 42rpx; border-radius: 50%; background: #202120; color: #fff; font-size: 22rpx; display: flex; align-items: center; justify-content: center; border: 4rpx solid #fff; }
 .form { padding: 0 36rpx; }
 .row { display: flex; align-items: center; justify-content: space-between; min-height: 104rpx; border-bottom: 1rpx solid #f2f2ee; font-size: 28rpx; }

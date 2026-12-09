@@ -66,16 +66,19 @@ const DINING_PHRASE_RULES = [
   zh,
 }))
 
+const STANDALONE_SIZE_MAP = {
+  s: '小杯',
+  m: '中杯',
+  l: '大杯',
+  xl: '超大杯',
+}
+
 const DINING_TOKEN_MAP = {
   short: '小杯',
   tall: '中杯',
   grande: '大杯',
   venti: '超大杯',
   trenta: '特大杯',
-  s: '小杯',
-  m: '中杯',
-  l: '大杯',
-  xl: '超大杯',
   small: '小份',
   medium: '中份',
   large: '大份',
@@ -145,6 +148,14 @@ function dedupeAdjacentWords(text) {
   return out.join(' ')
 }
 
+function localizeSegment(seg) {
+  const trimmed = seg.trim()
+  if (!trimmed) return ''
+  const exactSize = STANDALONE_SIZE_MAP[trimmed.toLowerCase()]
+  if (exactSize) return exactSize
+  return dedupeAdjacentWords(trimmed.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word))
+}
+
 /**
  * Translate upstream English dining spec/SKU keys (e.g. Grande_Cold -> 大杯 · 冰)
  * into natural Chinese. Compatible with iOS < 16.4 (no regex lookbehind).
@@ -164,8 +175,8 @@ export function localizeDiningText(raw) {
   if (/[_|/]/.test(s)) {
     const parts = s
       .split(/\s*[_|/]+\s*/)
+      .map(localizeSegment)
       .filter(Boolean)
-      .map(part => dedupeAdjacentWords(part.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word)))
     const deduped = []
     for (const p of parts) {
       if (deduped[deduped.length - 1] !== p) deduped.push(p)
@@ -173,5 +184,16 @@ export function localizeDiningText(raw) {
     return deduped.join(' · ')
   }
 
-  return dedupeAdjacentWords(s.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word))
+  return localizeSegment(s)
+}
+
+// In-memory one-shot signal for menu -> brand "change store" return (never persists across restarts).
+let pendingReopenBrand = ''
+export function markReopenStoreSheet(brand) {
+  pendingReopenBrand = String(brand || '')
+}
+export function consumeReopenStoreSheet(brand) {
+  if (!pendingReopenBrand || pendingReopenBrand !== String(brand || '')) return false
+  pendingReopenBrand = ''
+  return true
 }

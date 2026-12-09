@@ -96,6 +96,7 @@ import { getCurrentInstance, nextTick, ref } from 'vue'
 import { onLoad, onResize, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { getService } from '../../lib/services.mjs'
+import { markReopenStoreSheet } from '../../lib/dining-ui.mjs'
 import { checkNeedPrivacyPrompt, clearPrivacyAccepted } from '@/utils/privacyConsent'
 
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
@@ -195,8 +196,12 @@ async function load() {
 
 function changeStore() {
   const pages = getCurrentPages()
-  if (pages.length > 1) {
-    try { uni.setStorageSync('baijia_reopen_store_sheet', '1') } catch {}
+  const prev = pages.length > 1 ? pages[pages.length - 2] : null
+  const prevRoute = String(prev?.route || prev?.$page?.fullPath || '')
+  if (prevRoute.includes('pages/dining/brand')) {
+    markReopenStoreSheet(params.brand || '')
+    uni.navigateBack()
+  } else if (pages.length > 1) {
     uni.navigateBack()
   } else {
     uni.redirectTo({ url: `/addon/baijia_tools/pages/dining/brand?brand=${params.brand || 'mcdonalds'}&choose=1` })
