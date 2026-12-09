@@ -95,6 +95,10 @@
 .spec-actions { display: flex; gap: 20rpx; }
 .spec-reset { flex: 0.78; height: 88rpx; line-height: 84rpx; border-radius: 44rpx; background: #ffffff; border: 2rpx solid #d4d6d1; color: #161716; font-size: 28rpx; font-weight: 600; margin: 0; padding: 0; box-sizing: border-box; }
 .spec-add { flex: 1.5; height: 88rpx; line-height: 88rpx; border-radius: 44rpx; background: #0e0f0e; color: #ffffff; font-size: 29rpx; font-weight: 700; margin: 0; padding: 0; }
+.spec-add.is-disabled { opacity: 0.45; }
+.spec-loading { margin-top: 44rpx; padding: 40rpx 24rpx; border-radius: 20rpx; background: #f7f8f5; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18rpx; }
+.spec-loading-txt { font-size: 25rpx; color: #8c8f88; }
+.spec-retry { margin: 0; padding: 0 36rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #161716; color: #ffffff; font-size: 24rpx; font-weight: 600; }
 
 /* Cart drawer overlay (Moonvy 02_cart) */
 .cart-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 24; display: flex; flex-direction: column; justify-content: flex-end; }
