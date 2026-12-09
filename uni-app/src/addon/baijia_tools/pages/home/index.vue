@@ -139,17 +139,18 @@ function changeCity({ detail }) {
 function browse(search) {
   uni.navigateTo({ url: '/addon/baijia_tools/pages/catalog/index?city=' + city.value.id + (search ? '&search=1' : '') })
 }
-onLoad(query => {
-  saveInviteReferrer(parseInviteMid(query))
-  enterShop(query)
-  if (query?.search) browse(true)
-})
-watch(() => systemStore.initStatus, status => {
-  if (status !== 'finish' || uni.getStorageSync('baijia_meituan_city') || Number(systemStore.mapConfig.is_open) !== 1) return
+let startupLocRequested = false
+function requestStartupLocation() {
+  if (startupLocRequested) return
+  startupLocRequested = true
   uni.getLocation({
     type: 'gcj02',
     success: async ({ latitude, longitude }) => {
       syncWeappPrivacyState()
+      try {
+        uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() })
+      } catch {}
+      if (uni.getStorageSync('baijia_meituan_city')) return
       try {
         const { data } = await getAddressByLatlng({ latlng: latitude + ',' + longitude }, false)
         const match = cityData.find(c => c.name === data?.city && (!data.province || c.province === data.province))
@@ -160,9 +161,19 @@ watch(() => systemStore.initStatus, status => {
           resetPicker()
         }
       } catch { /* Manual selection remains available. */ }
+    },
+    fail: () => {
+      // User declined or location unavailable; manual city picker remains available.
     }
   })
-}, { immediate: true })
+}
+
+onLoad(query => {
+  saveInviteReferrer(parseInviteMid(query))
+  enterShop(query)
+  requestStartupLocation()
+  if (query?.search) browse(true)
+})
 
 onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index'))
 </script>
