@@ -98,7 +98,7 @@
 
         <view v-if="groups.length && allGroupsFixed" class="spec-group">
           <view class="spec-ghead"><text class="spec-gtitle">已包含</text></view>
-          <view v-for="group in groups" :key="group.condimentLinkId">
+          <view v-for="group in groups" :key="group._key">
             <view v-for="option in fixedOptions(group)" :key="option.linkId" class="inc-row">
               <view class="inc-left">
                 <view class="inc-thumb">
@@ -113,7 +113,7 @@
         </view>
 
         <template v-else>
-          <view v-for="group in groups" :key="group.condimentLinkId" class="spec-group">
+          <view v-for="group in groups" :key="group._key" class="spec-group">
             <view class="spec-ghead">
               <text class="spec-gtitle">{{ isFixedGroup(group) ? '已包含' : (group.roundNameCn || '套餐搭配') }}</text>
               <text v-if="!isFixedGroup(group)" class="spec-gsub">（每份选 {{ group.minItemCount }}–{{ group.itemCount }} 份{{ draft.qty > 1 ? `，当前 ×${draft.qty} 份` : '' }}）</text>
@@ -424,7 +424,18 @@ const children = computed(() => (draft.value?.detail.groupItemList || []).filter
 const childrenWide = computed(() => children.value.length <= 2 || children.value.some(c => c.label.length > 6))
 const variant = computed(() => children.value[draft.value?.child])
 const roots = computed(() => variant.value?.condimentRoundList || draft.value?.detail.condimentRoundList || [])
-const count = (g, o) => draft.value?.choices[g.condimentLinkId]?.[o.linkId] || 0
+const count = (g, o) => draft.value?.choices[g._key]?.[o.linkId] || 0
+function tagRounds(rounds, prefix = 'r') {
+  if (!Array.isArray(rounds)) return
+  rounds.forEach((g, idx) => {
+    if (!g || typeof g !== 'object') return
+    const key = `${prefix}_${idx}`
+    g._key = key
+    for (const o of g.condimentItemList || []) {
+      if (o?.modifyRoundList?.length) tagRounds(o.modifyRoundList, `${key}_${o.linkId}`)
+    }
+  })
+}
 const fixedOptions = (g) => {
   const enabled = (g.condimentItemList || []).filter(o => !Number(o.disabledStatus))
   return enabled.length ? enabled : (g.condimentItemList || [])
@@ -481,7 +492,7 @@ function defaults(rounds) {
         selected[first.linkId] = (selected[first.linkId] || 0) + (min - total)
       }
     }
-    draft.value.choices[g.condimentLinkId] = selected
+    draft.value.choices[g._key] = selected
   }
 }
 function chooseChild(i) {
@@ -496,7 +507,7 @@ function resetDraft() {
   toast('已恢复默认')
 }
 function change(g, o, delta) {
-  const current = draft.value.choices[g.condimentLinkId] ||= {}
+  const current = draft.value.choices[g._key] ||= {}
   const total = Object.values(current).reduce((s, n) => s + n, 0)
   if (delta > 0 && total >= Number(g.itemCount)) {
     if (Number(g.itemCount) !== 1) return toast('已达本组份数上限')
@@ -512,6 +523,8 @@ async function choose(item, forceOpen = false) {
     const { data } = await request.get('baijia_tools/native/kfc-item', { store: props.store, source: props.source, item: item.id })
     if (!data || String(data.linkId) !== item.id) return toast('餐品已更新，请刷新')
     const desc = String(data.descCn || data.description || data.desc || '').trim()
+    tagRounds(data.condimentRoundList, 'root')
+    ;(data.groupItemList || []).forEach((c, ci) => tagRounds(c?.condimentRoundList, `child${ci}`))
     draft.value = { item, detail: data, desc, qty: 1, choices: {}, child: 0 }
     chooseChild(0)
     if (!forceOpen && !children.value.length && !groups.value.length && String(data.menuFlag) !== '3') {
@@ -527,11 +540,13 @@ function add() {
   if (variant.value) { goods.childLinkId = String(variant.value.linkId); parts.push(variant.value.label) }
   for (const g of groups.value) {
     let total = 0
+    const cid = String(g.condimentLinkId || '').trim()
     for (const o of g.condimentItemList || []) {
       const n = count(g, o)
       if (!n) continue
       total += n
-      goods.condimentItems.push({ condimentLinkId: String(g.condimentLinkId), linkId: String(o.linkId), quantity: n })
+      // Fixed 已包含 rounds have empty condimentLinkId and are built into the combo; only send real condiment choices.
+      if (cid) goods.condimentItems.push({ condimentLinkId: cid, linkId: String(o.linkId), quantity: n })
       parts.push((o.showNameCn || o.menuCn) + '×' + n)
     }
     if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + (g.roundNameCn || '套餐搭配')), false

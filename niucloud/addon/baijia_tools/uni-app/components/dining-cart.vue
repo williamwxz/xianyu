@@ -503,7 +503,7 @@ function parseSkuPriceFen(sku) {
     const fen = Number(sku.price_fen)
     if (Number.isFinite(fen) && fen > 0) return Math.round(fen)
   }
-  const rawYuan = sku.discountPrice ?? sku.salePrice ?? sku.amount ?? sku.price
+  const rawYuan = sku.salePrice ?? sku.amount ?? sku.discountPrice ?? sku.price
   if (rawYuan == null || rawYuan === '') return null
   const yuan = Number(rawYuan)
   if (!Number.isFinite(yuan) || yuan <= 0) return null
