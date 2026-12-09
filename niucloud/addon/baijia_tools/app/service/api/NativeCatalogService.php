@@ -395,7 +395,7 @@ class NativeCatalogService extends BaseApiService
         return $this->read($method, $params);
     }
 
-    public function movies(string $city, string $film, string $cinema, int $page): array
+    public function movies(string $city, string $film, string $cinema, int $page, ?float $lat = null, ?float $lng = null): array
     {
         $id = $this->cityId($city, true);
         if (!$id) return ['list' => [], 'has_more' => false];
@@ -412,10 +412,14 @@ class NativeCatalogService extends BaseApiService
             return ['list' => $shows, 'has_more' => false];
         }
         if ($film !== '') {
-            $data = $this->read('movie/showlist', ['cityId' => $id, 'filmId' => $film, 'page' => max(1,min(1000,$page)), 'limit' => 20]);
+            $params = ['cityId' => $id, 'filmId' => $film, 'page' => max(1,min(1000,$page)), 'limit' => 20];
+            $located = $lat !== null && $lng !== null;
+            if ($located) $params += ['latitude' => $lat, 'longitude' => $lng];
+            $data = $this->read('movie/showlist', $params);
             $rows = [];
             foreach ($data['list'] ?? [] as $item) if (!empty($item['cinemaId'])) $rows[] = ['id' => (string)$item['cinemaId'],
-                'name' => $item['cinemaName'], 'address' => $item['address'] ?? ''];
+                'name' => $item['cinemaName'], 'address' => $item['address'] ?? '',
+                'distance' => $located ? ($item['distance'] ?? '') : ''];
             return ['list' => $rows, 'has_more' => !empty($data['hasMore'])];
         }
         $data = $this->read('movie/hotlist', ['cityId' => $id]);
