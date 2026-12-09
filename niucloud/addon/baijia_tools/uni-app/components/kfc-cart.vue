@@ -284,14 +284,18 @@
         <view class="co-summary">
           <view v-if="estOrigFen > estTotalFen" class="co-sum-row">
             <text>原价</text>
-            <text class="co-sum-val">¥{{ formatYuan(estOrigFen) }}</text>
+            <text class="co-sum-val co-sum-orig">¥{{ formatYuan(estOrigFen) }}</text>
+          </view>
+          <view v-if="savedFen > 0" class="co-sum-row">
+            <text>本单已省</text>
+            <text class="co-sum-save">-¥{{ formatYuan(savedFen) }}</text>
           </view>
           <view class="co-sum-row">
             <text>折扣价</text>
-            <text class="co-sum-val">¥{{ formatYuan(estTotalFen) }}</text>
+            <text class="co-sum-val co-sum-final">¥{{ formatYuan(estTotalFen) }}</text>
           </view>
         </view>
-        <view class="co-note">提前 3–10 分钟下单，提交后按门店实时价格核价并拉起微信支付。</view>
+        <view class="co-note">提前 3–10 分钟下单，提交后按门店实时价格核价并拉起微信支付；出餐失败自动原路退款，已出取餐码不支持自助退换。</view>
         <view class="co-spacer" />
       </scroll-view>
 

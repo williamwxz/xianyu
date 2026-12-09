@@ -28,23 +28,42 @@ class KfcOrderService extends NativeOrderService
         $menu = $brand === 'kfc'
             ? $catalog->kfc($args['city'],$args['store'])
             : $catalog->dining($brand,$args['city'],$args['store']);
-        $items = array_column($menu['items'],'available','id');
+        $menuById = [];
+        foreach ($menu['items'] as $m) {
+            if (isset($m['id'])) $menuById[(string)$m['id']] = $m;
+        }
         if (!is_array($args['goods'])) throw new ApiException('请选择餐品');
         $goods = KfcGateway::brandCart($brand,$args['goods']);
         $idKey = ['kfc'=>'linkId','mcdonalds'=>'code','starbucks'=>'productId','nayuki'=>'itemId','pizzahut'=>'linkId'][$brand];
+        $qtyKey = ['kfc'=>'quantity','mcdonalds'=>'quantity','starbucks'=>'num','nayuki'=>'count','pizzahut'=>'count'][$brand];
+        $menuOrigFen = 0;
         foreach ($goods as $item) {
-            if (empty($items[$item[$idKey]])) throw new ApiException('餐品已停售，请刷新菜单');
+            $itemId = (string)$item[$idKey];
+            if (empty($menuById[$itemId]['available'])) throw new ApiException('餐品已停售，请刷新菜单');
+            $m = $menuById[$itemId];
+            $unitOrig = max((int)($m['original_price_fen'] ?? 0), (int)($m['price_fen'] ?? 0));
+            $menuOrigFen += $unitOrig * max(1, (int)($item[$qtyKey] ?? 1));
         }
         $gateway = KfcSupply::gateway($this->site_id,['source'=>$source]);
         $quote = $pf === 'kfc'
             ? $gateway->quote($args['store'],$goods)
             : $gateway->quoteBrand($pf,$args['store'],$goods);
+        $origFen = max((int)$quote['fen'], (int)($quote['orig_fen'] ?? 0), $menuOrigFen);
+        $savedFen = max(0, $origFen - (int)$quote['fen']);
+        $growthPoints = KfcFulfillment::calcGrowthPoints((int)$quote['fen']);
         $sn = 'KF'.bin2hex(random_bytes(12));
         $params = ['third_orderid'=>$sn,'pf'=>$pf,'uid'=>$this->uid(),'phone'=>$args['phone'],'storeId'=>$args['store'],
             'storeName'=>$quote['name'],'storeAddress'=>$quote['address'],'goods'=>KfcGateway::encode($goods)];
         if ($pf !== 'xbk') $params['packFlag'] = '1';
         return $this->saveQuote(['site_id'=>$this->site_id,'member_id'=>$this->member_id,'sn'=>$sn,'request_key'=>$key,
-            'amount_fen'=>$quote['fen'],'expires_at'=>time()+600,'payload'=>json_encode(['source'=>$source,'params'=>$params,'summary'=>$quote['summary']],JSON_THROW_ON_ERROR)],$key);
+            'amount_fen'=>$quote['fen'],'expires_at'=>time()+600,'payload'=>json_encode([
+                'source'=>$source,
+                'params'=>$params,
+                'summary'=>$quote['summary'],
+                'orig_fen'=>$origFen,
+                'saved_fen'=>$savedFen,
+                'growth_points'=>$growthPoints,
+            ],JSON_THROW_ON_ERROR)],$key);
     }
 
     protected function verifyQuote(array $row): void
@@ -76,6 +95,10 @@ class KfcOrderService extends NativeOrderService
         $images = is_array($tickets['ticketimage'] ?? null) ? array_values($tickets['ticketimage']) : [];
         $pf = (string)($payload['params']['pf'] ?? 'kfc');
         $brandNames = ['kfc'=>'肯德基','mdl'=>'麦当劳','xbk'=>'星巴克','nx'=>'奈雪的茶','bsk'=>'必胜客'];
+        $amountFen = (int)$row['amount_fen'];
+        $origFen = (int)($payload['orig_fen'] ?? 0);
+        $savedFen = (int)($payload['saved_fen'] ?? max(0, $origFen - $amountFen));
+        $growthPoints = (int)($payload['growth_awarded'] ?? $payload['growth_points'] ?? KfcFulfillment::calcGrowthPoints($amountFen));
         return [
             'id'=>$row['sn'],
             'brand'=>$pf,
@@ -86,7 +109,12 @@ class KfcOrderService extends NativeOrderService
             'summary'=>$payload['summary'],
             'state'=>$state,
             'status'=>KfcFulfillment::LABELS[$state],
-            'amount'=>number_format($row['amount_fen']/100,2,'.',''),
+            'amount'=>number_format($amountFen/100,2,'.',''),
+            'orig_amount'=>$origFen > $amountFen ? number_format($origFen/100,2,'.','') : '',
+            'saved_fen'=>$savedFen,
+            'saved_amount'=>number_format($savedFen/100,2,'.',''),
+            'growth_points'=>$growthPoints,
+            'growth_awarded'=>!empty($payload['growth_awarded_at']),
             'pickup'=>(string)($tickets['ticketcode'][0] ?? ''),
             'pickup_qr'=>(string)($images[0] ?? ''),
             'pickup_qrs'=>$images,

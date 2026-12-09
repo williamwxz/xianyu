@@ -300,4 +300,37 @@ $sortedStores = \addon\baijia_tools\app\service\api\NativeCatalogService::sortSt
 verify(array_column($sortedStores,'id')===['near','far','no-coord','closed-near'],'stores sort by open status then ascending distance');
 verify(str_ends_with($sortedStores[0]['distance'],'m') && str_ends_with($sortedStores[1]['distance'],'km'),'distance formatted in meters and kilometers');
 
+// Growth points calculation: 1 yuan = 1 growth point, minimum 1 for positive orders.
+verify(\addon\baijia_tools\app\service\core\NativeOrderFulfillment::calcGrowthPoints(1171) === 12, '11.71 yuan awards 12 growth');
+verify(\addon\baijia_tools\app\service\core\NativeOrderFulfillment::calcGrowthPoints(40) === 1, '0.40 yuan awards minimum 1 growth');
+verify(\addon\baijia_tools\app\service\core\NativeOrderFulfillment::calcGrowthPoints(0) === 0, '0 yuan awards 0 growth');
+
+// GPS nearest city resolver without external map keys.
+$mockAreas = [
+    ['name'=>'上海市','shortname'=>'上海','latitude'=>'31.2304','longitude'=>'121.4737','level'=>1],
+    ['name'=>'深圳市','shortname'=>'深圳','latitude'=>'22.5431','longitude'=>'114.0579','level'=>2],
+];
+$mockMeituan = [
+    ['id'=>'SH_ID','name'=>'上海市','province'=>'上海市'],
+    ['id'=>'SZ_ID','name'=>'深圳市','province'=>'广东省'],
+];
+$nearSz = \addon\baijia_tools\app\api\controller\Location::nearestCity(22.5456, 114.0594, $mockAreas, $mockMeituan);
+verify(($nearSz['id'] ?? '') === 'SZ_ID', 'Shenzhen coords resolve to Shenzhen');
+$nearOverseas = \addon\baijia_tools\app\api\controller\Location::nearestCity(37.7749, -122.4194, $mockAreas, $mockMeituan);
+verify($nearOverseas === null, 'overseas coords > 500km return null');
+
+// Dynamic home banner sanitization and sorting.
+$cleanBanners = \addon\baijia_tools\app\service\core\HomeBannerService::sanitizeItems([
+    ['id'=>'b2','image'=>'https://mini.baijia.life/static/b2.png','link_type'=>'service','target'=>'kfc','sort'=>20,'enabled'=>true],
+    ['id'=>'b1','image'=>'/addon/baijia_tools/static/design/hero.png','link_type'=>'page','target'=>'/addon/baijia_tools/pages/movie/index','sort'=>10,'enabled'=>true],
+]);
+verify(array_column($cleanBanners,'id') === ['b1','b2'], 'banners sort ascending by sort');
+$badBannerRejected = false;
+try {
+    \addon\baijia_tools\app\service\core\HomeBannerService::sanitizeItems([['image'=>'javascript:alert(1)']]);
+} catch (\core\exception\ApiException $e) {
+    $badBannerRejected = true;
+}
+verify($badBannerRejected, 'invalid banner image scheme is rejected');
+
 echo "PASS all reconciliation fixtures\n";

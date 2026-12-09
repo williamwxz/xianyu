@@ -128,6 +128,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import cities from '../../lib/meituan-cities.json'
 import request from '@/utils/request'
 import BjNav from '../../components/bj-nav.vue'
+import { markManualCity, syncCityFromCoords } from '../../lib/location.js'
 
 const cityIndex = ref(0)
 const city = computed(() => cities[cityIndex.value])
@@ -169,7 +170,7 @@ async function load() {
 function changeCity({ detail }) {
   if (!cities[detail.value]) return
   cityIndex.value = Number(detail.value)
-  uni.setStorageSync('baijia_meituan_city', city.value.id)
+  markManualCity(city.value.id)
   reload()
 }
 
@@ -229,9 +230,14 @@ onLoad(query => {
     } else {
       uni.getLocation({
         type: 'gcj02',
-        success: point => {
+        success: async point => {
           if (!validLocation(point)) return
           locationParams = { lat: point.latitude, lng: point.longitude }
+          const matched = await syncCityFromCoords(point.latitude, point.longitude)
+          if (matched) {
+            const idx = cities.findIndex(c => c.id === matched.id)
+            if (idx >= 0) cityIndex.value = idx
+          }
           reload()
         }
       })

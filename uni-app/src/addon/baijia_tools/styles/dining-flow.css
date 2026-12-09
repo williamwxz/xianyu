@@ -166,6 +166,9 @@
 .co-summary { margin-top: 16rpx; border-top: 1rpx solid #f1f2f0; }
 .co-sum-row { display: flex; align-items: center; justify-content: space-between; height: 104rpx; border-bottom: 1rpx solid #f1f2f0; font-size: 29rpx; color: #161716; }
 .co-sum-val { font-size: 30rpx; font-weight: 500; color: #161716; }
+.co-sum-orig { color: #9c9e98; text-decoration: line-through; }
+.co-sum-save { font-size: 30rpx; font-weight: 800; color: #e53935; }
+.co-sum-final { font-size: 32rpx; font-weight: 800; color: #161716; }
 .co-note { margin-top: 18rpx; font-size: 22rpx; color: #9c9e98; line-height: 1.5; }
 .co-spacer { height: calc(168rpx + env(safe-area-inset-bottom)); }
 

@@ -11,4 +11,8 @@ return [
         'cps_rebate' => ['name' => '购物返利', 'inc' => 1, 'dec' => 0],
         'cps_rebate_refund' => ['name' => '返利扣回（订单失效）', 'inc' => 0, 'dec' => 1, 'is_change_get' => 0],
     ],
+    'growth' => [
+        'baijia_dining_order' => ['name' => '在线点餐成长值', 'inc' => 1, 'dec' => 0],
+        'baijia_movie_order' => ['name' => '电影票购票成长值', 'inc' => 1, 'dec' => 0],
+    ],
 ];

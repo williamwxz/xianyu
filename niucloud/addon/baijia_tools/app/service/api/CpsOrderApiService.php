@@ -41,10 +41,44 @@ class CpsOrderApiService extends BaseApiService
     public function summary(): array
     {
         $base = Db::name('baijia_cps_order')->where([['site_id', '=', $this->site_id], ['member_id', '=', $this->member_id]]);
+        $credited = round((float)(clone $base)->where('credited', 1)->sum('credited_amount'), 2);
+        $pending = round((float)(clone $base)->where('status', 'in', [1, 2])->sum('member_commission'), 2);
+        $cpsCount = (int)(clone $base)->where('status', 'in', [1, 2, 3])->count();
+
+        $nativeSavedFen = 0;
+        $nativeCount = 0;
+        foreach (['baijia_kfc_order', 'baijia_movie_order'] as $table) {
+            try {
+                $rows = Db::name($table)
+                    ->where(['site_id' => $this->site_id, 'member_id' => $this->member_id])
+                    ->whereIn('state', ['issued', 'pending', 'submitting'])
+                    ->field('state,amount_fen,payload')
+                    ->select()
+                    ->toArray();
+                foreach ($rows as $row) {
+                    $nativeCount++;
+                    $payload = json_decode((string)($row['payload'] ?? ''), true);
+                    if (is_array($payload)) {
+                        $saved = (int)($payload['saved_fen'] ?? 0);
+                        if ($saved <= 0 && !empty($payload['orig_fen'])) {
+                            $saved = max(0, (int)$payload['orig_fen'] - (int)($row['amount_fen'] ?? 0));
+                        }
+                        if ($saved > 0) $nativeSavedFen += $saved;
+                    }
+                }
+            } catch (\Throwable $e) {
+                // Table may not exist on older installations.
+            }
+        }
+        $nativeSaved = round($nativeSavedFen / 100, 2);
+
         return [
-            'credited' => round((float)(clone $base)->where('credited', 1)->sum('credited_amount'), 2),
-            'pending' => round((float)(clone $base)->where('status', 'in', [1, 2])->sum('member_commission'), 2),
-            'order_count' => (clone $base)->where('status', 'in', [1, 2, 3])->count(),
+            'credited' => $credited,
+            'pending' => $pending,
+            'native_saved' => $nativeSaved,
+            'total_saved' => round($credited + $pending + $nativeSaved, 2),
+            'native_order_count' => $nativeCount,
+            'order_count' => $cpsCount + $nativeCount,
             'rate' => (float)env('CPS.MEMBER_RATE', 0.5),
         ];
     }

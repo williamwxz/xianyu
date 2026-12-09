@@ -81,9 +81,24 @@
             <text class="meta-lbl">取餐手机</text>
             <text class="meta-val">{{ order.phone }}</text>
           </view>
+          <view v-if="order.orig_amount" class="meta-row">
+            <text class="meta-lbl">门店原价</text>
+            <text class="meta-orig">¥{{ order.orig_amount }}</text>
+          </view>
+          <view v-if="Number(order.saved_fen) > 0" class="meta-row">
+            <text class="meta-lbl">本单已省</text>
+            <text class="meta-save">已省 ¥{{ order.saved_amount }}</text>
+          </view>
           <view class="meta-row">
             <text class="meta-lbl">实付金额</text>
             <text class="meta-price"><text class="sym">¥</text>{{ order.amount }}</text>
+          </view>
+          <view v-if="Number(order.growth_points) > 0 && order.state !== 'expired' && order.state !== 'refunded'" class="meta-row">
+            <text class="meta-lbl">成长值奖励</text>
+            <view class="growth-pill-wrap">
+              <text class="meta-growth">+{{ order.growth_points }} 成长值</text>
+              <text :class="['growth-tag', order.growth_awarded ? 'done' : '']">{{ order.growth_awarded ? '已到账' : '出餐后到账' }}</text>
+            </view>
           </view>
           <view class="meta-row">
             <text class="meta-lbl">订单编号</text>
@@ -96,6 +111,9 @@
 
         <view v-if="order.state === 'quoted' && !order.can_pay" class="tip-box">
           体验验收中，本笔付款须经商户确认。
+        </view>
+        <view class="refund-note">
+          出餐失败或门店异常关闭将自动原路退款；已出取餐码暂不支持自助退换，遇门店问题请联系客服。
         </view>
       </view>
 
@@ -145,6 +163,7 @@ let sn = ''
 let timer = null
 let active = false
 let reading = false
+let syncedMemberOnIssued = false
 
 const isWaiting = computed(() => ['paying', 'payment_check', 'submitting', 'pending'].includes(order.value?.state))
 const stateTone = computed(() => {
@@ -303,6 +322,10 @@ async function load(manual = false) {
     const res = await request.get('baijia_tools/kfc/detail', { sn }, { showErrorMessage: manual })
     order.value = res.data
     loadError.value = false
+    if (res.data?.state === 'issued' && !syncedMemberOnIssued) {
+      syncedMemberOnIssued = true
+      member.getMemberInfo()
+    }
     if (manual) uni.showToast({ title: '已刷新', icon: 'none' })
   } catch {
     if (!order.value) loadError.value = true
@@ -560,6 +583,13 @@ onUnload(() => {
 .meta-val.right { text-align: right; flex: 1; word-break: break-all; }
 .meta-price { color: #e53935; font-size: 36rpx; font-weight: 800; line-height: 1; }
 .meta-price .sym { font-size: 24rpx; margin-right: 2rpx; }
+.meta-orig { color: #9c9e98; font-size: 25rpx; text-decoration: line-through; }
+.meta-save { padding: 4rpx 14rpx; border-radius: 12rpx; background: #fff1f0; color: #e53935; font-size: 24rpx; font-weight: 700; }
+.growth-pill-wrap { display: flex; align-items: center; gap: 10rpx; }
+.meta-growth { color: #202120; font-size: 25rpx; font-weight: 700; }
+.growth-tag { padding: 2rpx 12rpx; border-radius: 10rpx; background: #f3f4f0; color: #6e706b; font-size: 20rpx; font-weight: 600; }
+.growth-tag.done { background: #e8fb9b; color: #2f420f; }
+.refund-note { margin-top: 22rpx; padding-top: 18rpx; border-top: 1rpx solid #f2f3ef; font-size: 21rpx; color: #9c9e98; line-height: 1.5; }
 
 .sn-wrap { display: flex; align-items: center; gap: 10rpx; min-width: 0; }
 .meta-sn { font-size: 23rpx; color: #5f635b; word-break: break-all; }

@@ -7,6 +7,8 @@ class MovieFulfillment extends NativeOrderFulfillment
     protected const REFUND_REASON = '影票未出票';
     protected const GATEWAY = MovieGateway::class;
     protected const CREATE_METHOD = 'ordercreate';
+    protected const GROWTH_TYPE = 'baijia_movie_order';
+    protected const GROWTH_LABEL = '电影票购票成长值';
     public const TRADE = 'baijia_movie';
     public const LABELS = ['quoted'=>'待确认付款','expired'=>'报价已过期','payment_check'=>'报价已到期，正在核对付款','paying'=>'等待微信支付确认','submitting'=>'正在核对出票结果',
         'pending'=>'出票中','issued'=>'已出票','refund'=>'退款处理中','refunded'=>'已原路退款','review'=>'商户核实中'];
