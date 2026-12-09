@@ -41,8 +41,7 @@
 
     <view class="list-wrap">
       <view v-for="item in list" :key="item.member_id" class="member-row">
-        <image v-if="item.headimg" class="m-avatar" :src="img(item.headimg)" mode="aspectFill" />
-        <view v-else class="m-avatar m-empty">{{ (item.nickname || '友').slice(0, 1) }}</view>
+        <image class="m-avatar" :src="item.headimg && !brokenIds[item.member_id] ? img(item.headimg) : DEFAULT_AVATAR" mode="aspectFill" @error="brokenIds[item.member_id] = true" />
         <view class="m-info">
           <text class="m-name">{{ item.nickname || item.member_no || '的确省用户' }}</text>
           <text class="m-date">加入于 {{ item.create_time }}</text>
@@ -61,13 +60,16 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import BjNav from '../../components/bj-nav.vue'
+
+const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
+const brokenIds = reactive({})
 
 const member = useMemberStore()
 const summary = ref(null)
@@ -144,8 +146,7 @@ onShow(() => {
 
 .list-wrap { padding: 24rpx 28rpx; }
 .member-row { display: flex; align-items: center; background: #fff; border-radius: 20rpx; padding: 24rpx; margin-bottom: 16rpx; }
-.m-avatar { width: 80rpx; height: 80rpx; border-radius: 50%; flex-shrink: 0; }
-.m-empty { background: #202120; color: #d4fa20; font-size: 32rpx; font-weight: 800; line-height: 80rpx; text-align: center; }
+.m-avatar { width: 80rpx; height: 80rpx; border-radius: 50%; flex-shrink: 0; background: #f6f7f2; }
 .m-info { flex: 1; padding-left: 20rpx; }
 .m-name { display: block; font-size: 28rpx; font-weight: 700; }
 .m-date { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 6rpx; }

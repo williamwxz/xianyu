@@ -53,3 +53,17 @@ test('store sheet reopen signal is one-shot and brand-scoped in memory', () => {
   assert.equal(consumeReopenStoreSheet('starbucks'), true)
   assert.equal(consumeReopenStoreSheet('starbucks'), false)
 })
+
+test('kfc-cart auto-fills required combo defaults, scales fixed items by qty, and dining carts use uniform chip widths', () => {
+  const kfc = fs.readFileSync(fileURLToPath(new URL('../uni-app/components/kfc-cart.vue', import.meta.url)), 'utf8')
+  const dining = fs.readFileSync(fileURLToPath(new URL('../uni-app/components/dining-cart.vue', import.meta.url)), 'utf8')
+  const promo = fs.readFileSync(fileURLToPath(new URL('../uni-app/pages/promotion/index.vue', import.meta.url)), 'utf8')
+  assert.match(kfc, /if \(total < min && enabled\.length\)/, 'kfc defaults must auto-fill minItemCount when defaultSelected is omitted')
+  assert.match(kfc, /isFixedGroup/, 'kfc must collapse single-option fixed rounds as 已包含')
+  assert.match(kfc, /\* draft\.qty/, 'kfc fixed spec quantities must scale with draft.qty')
+  assert.match(kfc, /childrenWide/, 'kfc spec chips must use uniform width per group')
+  assert.match(dining, /function isWideChipGroup/, 'dining spec chips must use uniform width per group')
+  assert.match(dining, /\* draft\.qty/, 'dining fixed spec quantities must scale with draft.qty')
+  assert.match(promo, /rabbits\/lv1\.png/, 'promotion page must use rabbit default avatar')
+  assert.doesNotMatch(promo, /avatar-empty/, 'promotion page must not fall back to text 省 avatar')
+})

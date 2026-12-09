@@ -90,32 +90,51 @@
             <view
               v-for="(c, idx) in children"
               :key="c.linkId"
-              :class="['chip-pill', c.label.length > 8 ? 'is-wide' : '', draft.child === idx ? 'on' : '']"
+              :class="['chip-pill', childrenWide ? 'is-wide' : '', draft.child === idx ? 'on' : '']"
               @click="chooseChild(idx)"
             >{{ c.label }}</view>
           </view>
         </view>
 
-        <view v-for="group in groups" :key="group.condimentLinkId" class="spec-group">
-          <view class="spec-ghead">
-            <text class="spec-gtitle">{{ group.roundNameCn || '套餐搭配' }}</text>
-            <text class="spec-gsub">（选 {{ group.minItemCount }}–{{ group.itemCount }} 份）</text>
-          </view>
-          <view v-for="option in group.condimentItemList" :key="option.linkId" class="inc-row">
-            <view class="inc-left">
-              <view class="inc-thumb">
-                <image v-if="option.imageUrl" :src="option.imageUrl" mode="aspectFit" />
-                <view v-else class="inc-thumb-dot" />
+        <view v-if="groups.length && allGroupsFixed" class="spec-group">
+          <view class="spec-ghead"><text class="spec-gtitle">已包含</text></view>
+          <view v-for="group in groups" :key="group.condimentLinkId">
+            <view v-for="option in fixedOptions(group)" :key="option.linkId" class="inc-row">
+              <view class="inc-left">
+                <view class="inc-thumb">
+                  <image v-if="option.imageUrl" :src="option.imageUrl" mode="aspectFit" />
+                  <view v-else class="inc-thumb-dot" />
+                </view>
+                <text class="inc-name">{{ option.showNameCn || option.menuCn }}</text>
               </view>
-              <text class="inc-name">{{ option.showNameCn || option.menuCn }}</text>
-            </view>
-            <view class="stepper">
-              <view :class="['step-circ minus', !count(group, option) ? 'is-dis' : '']" @click="change(group, option, -1)">−</view>
-              <text class="step-val">{{ count(group, option) }}</text>
-              <view :class="['step-circ plus', Number(option.disabledStatus) === 1 ? 'is-dis' : '']" @click="Number(option.disabledStatus) !== 1 && change(group, option, 1)">+</view>
+              <text class="inc-qty">×{{ (count(group, option) || Number(group.minItemCount) || 1) * draft.qty }}</text>
             </view>
           </view>
         </view>
+
+        <template v-else>
+          <view v-for="group in groups" :key="group.condimentLinkId" class="spec-group">
+            <view class="spec-ghead">
+              <text class="spec-gtitle">{{ isFixedGroup(group) ? '已包含' : (group.roundNameCn || '套餐搭配') }}</text>
+              <text v-if="!isFixedGroup(group)" class="spec-gsub">（每份选 {{ group.minItemCount }}–{{ group.itemCount }} 份{{ draft.qty > 1 ? `，当前 ×${draft.qty} 份` : '' }}）</text>
+            </view>
+            <view v-for="option in (isFixedGroup(group) ? fixedOptions(group) : group.condimentItemList)" :key="option.linkId" class="inc-row">
+              <view class="inc-left">
+                <view class="inc-thumb">
+                  <image v-if="option.imageUrl" :src="option.imageUrl" mode="aspectFit" />
+                  <view v-else class="inc-thumb-dot" />
+                </view>
+                <text class="inc-name">{{ option.showNameCn || option.menuCn }}</text>
+              </view>
+              <text v-if="isFixedGroup(group)" class="inc-qty">×{{ (count(group, option) || Number(group.minItemCount) || 1) * draft.qty }}</text>
+              <view v-else class="stepper">
+                <view :class="['step-circ minus', !count(group, option) ? 'is-dis' : '']" @click="change(group, option, -1)">−</view>
+                <text class="step-val">{{ count(group, option) }}</text>
+                <view :class="['step-circ plus', Number(option.disabledStatus) === 1 ? 'is-dis' : '']" @click="Number(option.disabledStatus) !== 1 && change(group, option, 1)">+</view>
+              </view>
+            </view>
+          </view>
+        </template>
         <view style="height: 48rpx;" />
       </scroll-view>
 
@@ -248,7 +267,7 @@
               </view>
             </view>
             <view v-if="entry.parts.length" class="co-parts">
-              <text v-for="(part, pIdx) in entry.parts" :key="pIdx" class="co-part">{{ formatPartLine(part) }}</text>
+              <text v-for="(part, pIdx) in entry.parts" :key="pIdx" class="co-part">{{ formatPartLine(part, entry.goods.quantity) }}</text>
             </view>
           </view>
         </view>
@@ -382,12 +401,13 @@ function cardSub(item) {
   return '到店打包 · 现点现做'
 }
 
-function formatPartLine(part) {
+function formatPartLine(part, mult = 1) {
+  const mQty = Math.max(1, Number(mult) || 1)
   if (/×\d+$/.test(part)) {
     const m = part.match(/^(.*?)\s*×(\d+)$/)
-    return m ? `×${m[2]} ${m[1].trim()}` : part
+    return m ? `×${Number(m[2]) * mQty} ${m[1].trim()}` : part
   }
-  return `×1 ${part}`
+  return `×${mQty} ${part}`
 }
 
 const itemQty = id => cart.value.filter(e => e.goods.linkId === id).reduce((s, e) => s + (e.goods.quantity || 1), 0)
@@ -401,9 +421,20 @@ function vibrate() {
 }
 
 const children = computed(() => (draft.value?.detail.groupItemList || []).filter(o => !Number(o.disabledStatus)).map(o => ({ ...o, label: localizeDiningText(o.showNameCn || o.nameCn || o.menuCn || o.name || o.linkId) })))
+const childrenWide = computed(() => children.value.length <= 2 || children.value.some(c => c.label.length > 6))
 const variant = computed(() => children.value[draft.value?.child])
 const roots = computed(() => variant.value?.condimentRoundList || draft.value?.detail.condimentRoundList || [])
 const count = (g, o) => draft.value?.choices[g.condimentLinkId]?.[o.linkId] || 0
+const fixedOptions = (g) => {
+  const enabled = (g.condimentItemList || []).filter(o => !Number(o.disabledStatus))
+  return enabled.length ? enabled : (g.condimentItemList || [])
+}
+function isFixedGroup(g) {
+  const enabled = (g.condimentItemList || []).filter(o => !Number(o.disabledStatus))
+  const min = Number(g.minItemCount) || 0
+  const max = Number(g.itemCount) || 0
+  return enabled.length === 1 && min > 0 && min === max
+}
 const groups = computed(() => {
   const result = []
   function visit(rounds) {
@@ -415,13 +446,39 @@ const groups = computed(() => {
   visit(roots.value)
   return result
 })
+const allGroupsFixed = computed(() => groups.value.length > 0 && groups.value.every(isFixedGroup))
 function defaults(rounds) {
   for (const g of rounds) {
     const selected = {}
-    for (const o of g.condimentItemList || []) {
-      if (Number(o.defaultSelected) && !Number(o.disabledStatus)) {
-        selected[o.linkId] = Number(o.quantity) || 1
+    const enabled = (g.condimentItemList || []).filter(o => !Number(o.disabledStatus))
+    const min = Math.max(0, Number(g.minItemCount) || 0)
+    const max = Math.max(min, Number(g.itemCount) || 0)
+    let total = 0
+    for (const o of enabled) {
+      if (Number(o.defaultSelected)) {
+        const q = Math.max(1, Number(o.quantity) || 1)
+        const take = max > 0 ? Math.min(q, max - total) : q
+        if (take > 0) {
+          selected[o.linkId] = take
+          total += take
+          defaults(o.modifyRoundList || [])
+        }
+      }
+    }
+    // Auto-fill required minItemCount when upstream omits defaultSelected (common on fixed 已包含 rounds)
+    if (total < min && enabled.length) {
+      for (const o of enabled) {
+        if (total >= min) break
+        if (selected[o.linkId]) continue
+        const need = min - total
+        const take = enabled.length === 1 ? need : 1
+        selected[o.linkId] = take
+        total += take
         defaults(o.modifyRoundList || [])
+      }
+      if (total < min) {
+        const first = enabled[0]
+        selected[first.linkId] = (selected[first.linkId] || 0) + (min - total)
       }
     }
     draft.value.choices[g.condimentLinkId] = selected

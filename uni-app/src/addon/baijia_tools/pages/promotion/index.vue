@@ -7,8 +7,7 @@
         <button class="dark-pill" @click="login">立即登录</button>
       </view>
       <view v-else class="user-row">
-        <image v-if="member.info?.headimg" class="avatar" :src="img(member.info.headimg)" mode="aspectFill" />
-        <view v-else class="avatar avatar-empty">省</view>
+        <image class="avatar" :src="userAvatarSrc" mode="aspectFill" @error="userAvatarBroken = true" />
         <view class="user-info">
           <text class="nickname">{{ member.info?.nickname || '的确省用户' }}</text>
           <view class="badges">
@@ -157,15 +156,14 @@
         <view v-else-if="sheet === 'mentor'" class="sheet-body">
           <text class="sheet-desc">推广中遇到任何问题，您可以联系导师</text>
           <view v-if="report?.mentor" class="mentor-card">
-            <image v-if="report.mentor.headimg" class="m-avatar" :src="img(report.mentor.headimg)" mode="aspectFill" />
-            <view v-else class="m-avatar m-empty">导</view>
+            <image class="m-avatar" :src="mentorAvatarSrc" mode="aspectFill" @error="mentorAvatarBroken = true" />
             <view class="m-info">
               <text class="m-name">{{ report.mentor.nickname }}</text>
               <text class="m-tag">导师</text>
             </view>
           </view>
           <view v-else class="mentor-card">
-            <view class="m-avatar m-empty">省</view>
+            <image class="m-avatar" :src="DEFAULT_AVATAR" mode="aspectFill" />
             <view class="m-info">
               <text class="m-name">平台官方导师</text>
               <text class="m-tag">官方</text>
@@ -239,7 +237,7 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { buildShareAppPayload } from '@/utils/shareConfig'
 import { copyWithPrivacy } from '@/utils/privacyConsent'
@@ -257,8 +255,15 @@ const SHEET_TITLES = {
   data: '数据说明'
 }
 
+const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
 const member = useMemberStore()
 const report = ref(null)
+const userAvatarBroken = ref(false)
+const mentorAvatarBroken = ref(false)
+watch(() => member.info?.headimg, () => { userAvatarBroken.value = false })
+watch(() => report.value?.mentor?.headimg, () => { mentorAvatarBroken.value = false })
+const userAvatarSrc = computed(() => (!userAvatarBroken.value && member.info?.headimg) ? img(member.info.headimg) : DEFAULT_AVATAR)
+const mentorAvatarSrc = computed(() => (!mentorAvatarBroken.value && report.value?.mentor?.headimg) ? img(report.value.mentor.headimg) : DEFAULT_AVATAR)
 const sheet = ref('')
 const savingProfile = ref(false)
 const wxPrivacyPopupRef = ref(null)
@@ -331,8 +336,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .login-tip { display: block; font-size: 28rpx; color: #5b5e58; margin-bottom: 28rpx; }
 .dark-pill { display: inline-block; padding: 0 56rpx; height: 84rpx; line-height: 84rpx; border-radius: 42rpx; background: #1e1f1e; color: #d4fa20; font-size: 28rpx; font-weight: 700; border: none; }
 .user-row { display: flex; align-items: center; padding: 24rpx 32rpx 12rpx; }
-.avatar { width: 108rpx; height: 108rpx; border-radius: 50%; border: 4rpx solid #fff; flex-shrink: 0; }
-.avatar-empty { background: #202120; color: #d4fa20; font-size: 44rpx; font-weight: 800; line-height: 100rpx; text-align: center; }
+.avatar { width: 108rpx; height: 108rpx; border-radius: 50%; border: 4rpx solid #fff; flex-shrink: 0; background: #fff; }
 .user-info { flex: 1; min-width: 0; padding-left: 22rpx; }
 .nickname { display: block; font-size: 34rpx; font-weight: 800; }
 .badges { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 12rpx; }
@@ -392,8 +396,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .a { display: block; font-size: 24rpx; color: #6e706b; line-height: 1.6; }
 
 .mentor-card { display: flex; align-items: center; padding: 24rpx; border-radius: 20rpx; background: #f6fce0; margin-bottom: 20rpx; }
-.m-avatar { width: 88rpx; height: 88rpx; border-radius: 50%; flex-shrink: 0; }
-.m-empty { background: #202120; color: #d4fa20; font-size: 36rpx; font-weight: 800; line-height: 88rpx; text-align: center; }
+.m-avatar { width: 88rpx; height: 88rpx; border-radius: 50%; flex-shrink: 0; background: #fff; }
 .m-info { padding-left: 20rpx; }
 .m-name { display: block; font-size: 30rpx; font-weight: 800; }
 .m-tag { display: inline-block; margin-top: 8rpx; padding: 4rpx 16rpx; border-radius: 8rpx; background: #202120; color: #fff; font-size: 20rpx; }
