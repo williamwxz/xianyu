@@ -380,7 +380,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .cta-btn { height: 96rpx; line-height: 96rpx; border-radius: 48rpx; background: #1e1f1e; color: #fff; font-size: 30rpx; font-weight: 700; border: none; }
 .cta-btn::after { border: none; }
 
-.mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 99; display: flex; align-items: flex-end; }
+.mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.45); z-index: 99; display: flex; align-items: flex-end; }
 .sheet { width: 100%; background: #fff; border-radius: 36rpx 36rpx 0 0; padding: 32rpx 36rpx calc(44rpx + env(safe-area-inset-bottom)); box-sizing: border-box; max-height: 75vh; overflow-y: auto; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24rpx; }
 .sheet-title { font-size: 32rpx; font-weight: 800; }

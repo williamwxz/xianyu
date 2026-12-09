@@ -447,7 +447,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .dock-txt { color: #fff; }
 .dock-div { width: 1rpx; height: 32rpx; background: rgba(255, 255, 255, 0.2); }
 
-.mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 99; display: flex; align-items: flex-end; }
+.mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.45); z-index: 99; display: flex; align-items: flex-end; }
 .poster-sheet { width: 100%; background: #fff; border-radius: 36rpx 36rpx 0 0; padding: 32rpx 36rpx calc(48rpx + env(safe-area-inset-bottom)); text-align: center; }
 .p-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12rpx; }
 .p-title { font-size: 32rpx; font-weight: 800; }

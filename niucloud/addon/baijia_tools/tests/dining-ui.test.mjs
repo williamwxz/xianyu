@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText } from '../uni-app/lib/dining-ui.mjs'
+
+test('dining-ui.mjs uses no regex lookbehind (iOS < 16.4 compatibility)', () => {
+  const src = fs.readFileSync(fileURLToPath(new URL('../uni-app/lib/dining-ui.mjs', import.meta.url)), 'utf8')
+  assert.doesNotMatch(src, /\(\?<[=!]/, 'must not contain regex lookbehind assertions')
+})
 
 test('categoryIcon maps dining categories to transparent Moonvy icons', () => {
   assert.match(categoryIcon('热门汉堡', 0), /cat-burger\.png$/)
@@ -18,7 +25,7 @@ test('price formatters format cents cleanly', () => {
   assert.equal(formatOrigYuan(4850), '48.50')
 })
 
-test('localizeDiningText translates English coffee/dining specs to Chinese', () => {
+test('localizeDiningText translates English coffee/dining specs cleanly without duplicates', () => {
   assert.equal(localizeDiningText('Grande_Cold'), '大杯 · 冰')
   assert.equal(localizeDiningText('Grande_Hot'), '大杯 · 热')
   assert.equal(localizeDiningText('Tall_Cold'), '中杯 · 冰')
@@ -26,6 +33,13 @@ test('localizeDiningText translates English coffee/dining specs to Chinese', () 
   assert.equal(localizeDiningText('Venti_Cold'), '超大杯 · 冰')
   assert.equal(localizeDiningText('Venti_Hot'), '超大杯 · 热')
   assert.equal(localizeDiningText('NoIce_HalfSugar_OatMilk'), '去冰 · 半糖 · 燕麦奶')
+  assert.equal(localizeDiningText('Light Ice'), '少冰')
+  assert.equal(localizeDiningText('Extra Shot'), '加浓缩')
+  assert.equal(localizeDiningText('Less Sweet'), '少甜')
+  assert.equal(localizeDiningText('Blonde Espresso'), '金烘浓缩')
+  assert.equal(localizeDiningText('M'), '中杯')
+  assert.equal(localizeDiningText('L'), '大杯')
+  assert.equal(localizeDiningText('大杯 Grande'), '大杯')
   assert.equal(localizeDiningText('Standard'), '标准')
   assert.equal(localizeDiningText('中杯 · 热'), '中杯 · 热')
 })

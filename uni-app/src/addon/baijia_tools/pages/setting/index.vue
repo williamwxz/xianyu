@@ -5,13 +5,6 @@
         <text class="label">个人资料</text>
         <text class="arrow">›</text>
       </view>
-      <view class="row" @click="toggleLang">
-        <text class="label">切换语言</text>
-        <view class="right">
-          <text class="val">{{ langLabel }}</text>
-          <text class="arrow">›</text>
-        </view>
-      </view>
       <view class="row">
         <text class="label">版本号</text>
         <text class="val">{{ version }}</text>
@@ -34,31 +27,17 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
-import { language } from '@/locale'
 
 const memberStore = useMemberStore()
 const sys = uni.getSystemInfoSync()
 const version = ref(sys.appVersion || '1.0.0')
-const currentLocale = ref(uni.getLocale() || 'zh-Hans')
-const langLabel = computed(() => (currentLocale.value === 'en' ? 'English' : '简体中文'))
 
 const go = (url) => uni.navigateTo({ url })
 const login = () => useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/setting/index' })
 const need = (url) => (memberStore.token ? go(url) : login())
-
-function toggleLang() {
-  uni.showActionSheet({
-    itemList: ['简体中文', 'English'],
-    success: ({ tapIndex }) => {
-      const next = tapIndex === 1 ? 'en' : 'zh-Hans'
-      currentLocale.value = next
-      language.loadAllLocaleMessages('app', next)
-    }
-  })
-}
 
 function logout() {
   uni.showModal({
@@ -76,7 +55,6 @@ function logout() {
 .list { padding: 16rpx 36rpx; }
 .row { display: flex; align-items: center; justify-content: space-between; padding: 34rpx 0; border-bottom: 1rpx solid #f2f2ee; font-size: 30rpx; }
 .label { color: #202120; font-weight: 500; }
-.right { display: flex; align-items: center; gap: 12rpx; }
 .val { color: #9a9c97; font-size: 28rpx; }
 .arrow { color: #b8bab5; font-size: 36rpx; line-height: 1; }
 .footer { padding: 32rpx 36rpx 0; }

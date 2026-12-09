@@ -201,7 +201,10 @@
 
       <view class="spec-foot">
         <view class="spec-price-row">
-          <text class="spec-price">¥{{ formatYuan((draft.item.price_fen || 0) * draft.qty) }}</text>
+          <view class="spec-price-wrap">
+            <text class="spec-price">¥{{ formatYuan(draftUnitPriceFen * draft.qty) }}</text>
+            <text v-if="draftPriceEstimated" class="spec-price-tag">起</text>
+          </view>
           <view class="stepper">
             <view :class="['step-circ minus', draft.qty <= 1 ? 'is-dis' : '']" @click="draft.qty > 1 && draft.qty--">−</view>
             <text class="step-val">{{ draft.qty }}</text>
@@ -461,8 +464,8 @@ function cardSub(item) {
 }
 
 function formatPartLine(part) {
-  if (/[×x]\d+$/i.test(part)) {
-    const m = part.match(/^(.*?)\s*[×x](\d+)$/i)
+  if (/×\d+$/.test(part)) {
+    const m = part.match(/^(.*?)\s*×(\d+)$/)
     return m ? `×${m[2]} ${m[1].trim()}` : part
   }
   return `×1 ${part}`
@@ -486,6 +489,32 @@ const estTotalFen = computed(() => cart.value.reduce((s, e) => s + entryQty(e) *
 const estOrigFen = computed(() => cart.value.reduce((s, e) => s + entryQty(e) * Math.max(e.origPriceFen || 0, e.priceFen || 0), 0))
 const savedFen = computed(() => Math.max(0, estOrigFen.value - estTotalFen.value))
 const allRoundsFixed = computed(() => Boolean(draft.value?.rounds?.length) && draft.value.rounds.every(r => r.fixed))
+
+function parseSkuPriceFen(raw, fallbackFen) {
+  if (raw == null || raw === '') return null
+  const n = Number(raw)
+  if (!Number.isFinite(n) || n <= 0) return null
+  // Upstream prices may already be fen (int >= 100 matching fallback magnitude) or yuan (decimal/small number)
+  if (Number.isInteger(n) && fallbackFen > 0 && Math.abs(n - fallbackFen) < fallbackFen * 4 && n >= 100) return n
+  return Math.round(n * 100)
+}
+
+const draftSelectedSku = computed(() => {
+  const d = draft.value
+  if (!d || !Array.isArray(d.skus) || !d.skus.length) return null
+  return d.skus[d.skuIdx] || d.skus[0] || null
+})
+const draftUnitPriceFen = computed(() => {
+  const d = draft.value
+  if (!d) return 0
+  const base = d.item?.price_fen || 0
+  return draftSelectedSku.value?.priceFen || base
+})
+const draftPriceEstimated = computed(() => {
+  const d = draft.value
+  if (!d || !Array.isArray(d.skus) || d.skus.length <= 1) return false
+  return !draftSelectedSku.value?.priceFen
+})
 
 function vibrate() {
   try { uni.vibrateShort({ type: 'light' }) } catch {}
@@ -593,7 +622,7 @@ async function choose(item, forceOpen = false) {
       const rounds = (detail.comboItems || []).map(c => {
         const options = (c.comboProducts || []).map(p => ({
           code: String(p.code),
-          name: localizeDiningText(p.name || String(p.code)),
+          name: p.name || String(p.code),
           image: p.image || p.imageUrl || p.img || '',
           isDefault: !!Number(p.isDefault)
         }))
@@ -605,7 +634,7 @@ async function choose(item, forceOpen = false) {
           if (o.isDefault && Object.values(selected).reduce((s, n) => s + n, 0) < max) selected[o.code] = 1
         }
         if (Object.keys(selected).length === 0 && min > 0 && options.length) selected[options[0].code] = min
-        return { choicesCode: String(c.choicesCode ?? ''), name: localizeDiningText(c.name || '套餐搭配'), min, max, fixed, options, selected }
+        return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, fixed, options, selected }
       }).filter(r => r.options.length > 0)
       if (!forceOpen && !rounds.length) {
         pushCart({ code: item.id, quantity: 1 }, item, [])
@@ -637,7 +666,8 @@ async function choose(item, forceOpen = false) {
       const mapping = detail.coffee_sku_mapping && typeof detail.coffee_sku_mapping === 'object' ? detail.coffee_sku_mapping : {}
       const skus = Object.entries(mapping).map(([k, v]) => ({
         skuId: String(v?.sku_id || ''),
-        label: localizeDiningText(v?.key || k)
+        label: localizeDiningText(v?.key || k),
+        priceFen: parseSkuPriceFen(v?.price_fen ?? v?.salePrice ?? v?.price, item.price_fen || 0),
       })).filter(s => s.skuId)
       if (!skus.length) {
         const skuId = item.sku_id || ''
@@ -655,7 +685,11 @@ async function choose(item, forceOpen = false) {
     if (props.brand === 'nayuki') {
       const skus = (detail.skuInfos || []).map(s => {
         const specText = (s.specs || []).map(sp => localizeDiningText(sp.value)).filter(Boolean).join(' ')
-        return { skuCode: String(s.skuCode || ''), label: specText || localizeDiningText(s.skuCode) }
+        return {
+          skuCode: String(s.skuCode || ''),
+          label: specText || localizeDiningText(s.skuCode),
+          priceFen: parseSkuPriceFen(s.price_fen ?? s.salePrice ?? s.price, item.price_fen || 0),
+        }
       }).filter(s => s.skuCode)
       const attrs = (detail.spuAttrs || [])
         .filter(a => (Number(a.type) === 2 || Number(a.type) === 4) && Array.isArray(a.values) && a.values.length)
@@ -687,7 +721,7 @@ async function choose(item, forceOpen = false) {
       const rounds = (detail.roundList || []).map(r => {
         const options = (r.itemList || []).map(o => ({
           id: String(o.linkId || ''),
-          name: localizeDiningText(o.showNameCn || o.nameCn || String(o.linkId)),
+          name: o.showNameCn || o.nameCn || String(o.linkId),
           image: o.imageUrl || o.imgUrl || '',
           defaultSelected: !!Number(o.defaultSelected),
           disabled: !!Number(o.disabledStatus)
@@ -702,7 +736,7 @@ async function choose(item, forceOpen = false) {
           const first = options.find(o => !o.disabled)
           if (first) selected[first.id] = min
         }
-        return { id: String(r.id ?? ''), name: localizeDiningText(r.name || '套餐搭配'), min, max, options, selected }
+        return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, options, selected }
       }).filter(r => r.options.length > 0)
       if (!forceOpen && !rounds.length) {
         pushCart({ linkId: item.id, count: 1 }, item, [])
@@ -744,7 +778,8 @@ function confirmDraft() {
     const skuId = sku?.skuId || d.item.sku_id || ''
     if (!skuId) return toast('请选择杯型规格')
     const goods = { productId: d.item.id, skuId, num: d.qty }
-    if (pushCart(goods, d.item, sku?.label ? [sku.label] : [], d.qty)) draft.value = null
+    const pricedItem = sku?.priceFen ? { ...d.item, price_fen: sku.priceFen } : d.item
+    if (pushCart(goods, pricedItem, sku?.label ? [sku.label] : [], d.qty)) draft.value = null
     return
   }
 
@@ -763,7 +798,8 @@ function confirmDraft() {
         if (v) parts.push(v.value)
       }
     }
-    if (pushCart(goods, d.item, parts, d.qty)) draft.value = null
+    const pricedItem = sku?.priceFen ? { ...d.item, price_fen: sku.priceFen } : d.item
+    if (pushCart(goods, pricedItem, parts, d.qty)) draft.value = null
     return
   }
 

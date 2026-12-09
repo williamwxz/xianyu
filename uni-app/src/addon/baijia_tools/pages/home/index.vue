@@ -63,6 +63,11 @@
   <BjTabbar current="home" />
 </template>
 
+<script>
+// Module-level session guard so reLaunch tab switches do not re-trigger location prompt.
+let startupLocRequested = false
+</script>
+
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
@@ -138,7 +143,6 @@ function changeCity({ detail }) {
 function browse(search) {
   uni.navigateTo({ url: '/addon/baijia_tools/pages/catalog/index?city=' + city.value.id + (search ? '&search=1' : '') })
 }
-let startupLocRequested = false
 function requestStartupLocation() {
   if (startupLocRequested) return
   startupLocRequested = true

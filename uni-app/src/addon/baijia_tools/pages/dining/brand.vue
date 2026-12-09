@@ -57,7 +57,7 @@
             </view>
             <view class="top-copy">
               <text class="top-title">去下单</text>
-              <text class="top-sub">营业时间 08:20–22:00</text>
+              <text class="top-sub">选择附近门店，享折扣直连点餐</text>
             </view>
           </view>
           <view class="go-circle">
@@ -183,7 +183,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import cities from '../../lib/meituan-cities.json'
@@ -298,6 +298,15 @@ onLoad((opts) => {
   }
 })
 
+onShow(() => {
+  try {
+    if (uni.getStorageSync('baijia_reopen_store_sheet') === '1') {
+      uni.removeStorageSync('baijia_reopen_store_sheet')
+      if (!isComingSoon.value) openStoreSheet()
+    }
+  } catch {}
+})
+
 const goBack = () => {
   const pages = getCurrentPages()
   if (pages.length > 1) uni.navigateBack()
@@ -375,8 +384,8 @@ const goService = () => {
 .disclaimer { display: block; text-align: center; font-size: 22rpx; color: #9c9e98; margin-top: 24rpx; }
 
 /* 半屏选择餐厅弹窗 */
-.sheet-overlay { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
-.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.42); }
+.sheet-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-backdrop { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.42); }
 .store-sheet { position: relative; z-index: 1; height: 58vh; min-height: 760rpx; max-height: 78vh; background: #ffffff; border-radius: 40rpx 40rpx 0 0; padding: 34rpx 32rpx 0; box-sizing: border-box; display: flex; flex-direction: column; animation: sheetUp .22s ease-out; }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }

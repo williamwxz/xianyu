@@ -1,4 +1,4 @@
-// Category icon mapping & price formatting helpers shared by dining-cart and kfc-cart.
+// Category icon mapping, price formatting & dining spec localization shared by dining-cart and kfc-cart.
 const ICONS = [
   '/addon/baijia_tools/static/design/dining/cat-burger.png',
   '/addon/baijia_tools/static/design/dining/cat-fries.png',
@@ -26,12 +26,19 @@ export function formatOrigYuan(fen) {
   return Number.isInteger(n) ? String(n) : n.toFixed(2)
 }
 
-const DINING_PHRASE_MAP = [
+// Pre-compiled iOS < 16.4 safe phrase regexes (NO lookbehind).
+const DINING_PHRASE_RULES = [
   ['extra large', '超大杯'],
+  ['extra shot', '加浓缩'],
+  ['blonde espresso', '金烘浓缩'],
+  ['light ice', '少冰'],
   ['extra ice', '多冰'],
   ['less ice', '少冰'],
   ['normal ice', '正常冰'],
   ['no ice', '去冰'],
+  ['less sweet', '少甜'],
+  ['extra sweet', '多甜'],
+  ['no sweet', '不加糖'],
   ['no sugar', '不加糖'],
   ['zero sugar', '无糖'],
   ['less sugar', '少糖'],
@@ -42,6 +49,7 @@ const DINING_PHRASE_MAP = [
   ['oat milk', '燕麦奶'],
   ['soy milk', '豆奶'],
   ['skim milk', '脱脂奶'],
+  ['low fat', '低脂奶'],
   ['whole milk', '全脂奶'],
   ['almond milk', '巴旦木奶'],
   ['coconut milk', '厚椰乳'],
@@ -53,7 +61,10 @@ const DINING_PHRASE_MAP = [
   ['cold foam', '冰奶沫'],
   ['hot only', '仅热饮'],
   ['cold only', '仅冰饮'],
-]
+].map(([en, zh]) => ({
+  re: new RegExp(`(^|[^A-Za-z])${en.replace(/\s+/g, '[\\s_-]+')}(?![A-Za-z])`, 'gi'),
+  zh,
+}))
 
 const DINING_TOKEN_MAP = {
   short: '小杯',
@@ -61,6 +72,10 @@ const DINING_TOKEN_MAP = {
   grande: '大杯',
   venti: '超大杯',
   trenta: '特大杯',
+  s: '小杯',
+  m: '中杯',
+  l: '大杯',
+  xl: '超大杯',
   small: '小份',
   medium: '中份',
   large: '大份',
@@ -69,12 +84,21 @@ const DINING_TOKEN_MAP = {
   default: '默认',
   single: '单份',
   double: '双份',
+  half: '半份',
   cold: '冰',
   iced: '冰',
   ice: '冰',
   hot: '热',
   warm: '温',
   normal: '正常',
+  light: '少',
+  less: '少',
+  extra: '多',
+  no: '无',
+  zero: '零',
+  sweet: '甜',
+  shot: '浓缩',
+  blonde: '金烘',
   noice: '去冰',
   lessice: '少冰',
   extraice: '多冰',
@@ -91,10 +115,19 @@ const DINING_TOKEN_MAP = {
   soy: '豆奶',
   soymilk: '豆奶',
   skim: '脱脂奶',
+  nonfat: '脱脂奶',
   whole: '全脂奶',
   almond: '巴旦木奶',
   coconut: '厚椰乳',
   espresso: '浓缩',
+  vanilla: '香草',
+  caramel: '焦糖',
+  hazelnut: '榛果',
+  mocha: '摩卡',
+  matcha: '抹茶',
+  latte: '拿铁',
+  americano: '美式',
+  cappuccino: '卡布奇诺',
   original: '原味',
   classic: '经典',
   hotonly: '仅热饮',
@@ -103,30 +136,42 @@ const DINING_TOKEN_MAP = {
   nowhip: '去奶油',
 }
 
+function dedupeAdjacentWords(text) {
+  const tokens = text.split(/\s+/).filter(Boolean)
+  const out = []
+  for (const t of tokens) {
+    if (out[out.length - 1] !== t) out.push(t)
+  }
+  return out.join(' ')
+}
+
 /**
- * Translate upstream English dining spec/option labels (e.g. Grande_Cold -> 大杯 · 冰)
- * into natural Chinese while preserving already-Chinese labels.
+ * Translate upstream English dining spec/SKU keys (e.g. Grande_Cold -> 大杯 · 冰)
+ * into natural Chinese. Compatible with iOS < 16.4 (no regex lookbehind).
  */
 export function localizeDiningText(raw) {
   let s = String(raw ?? '').trim()
   if (!s || !/[A-Za-z]/.test(s)) return s
 
-  // Split camelCase tokens like NoIce / HotOnly before token replacement
+  // Split camelCase tokens like NoIce / HotOnly before phrase & token replacement
   s = s.replace(/([a-z])([A-Z])/g, '$1 $2')
 
-  // Replace multi-word phrases first (case-insensitive)
-  for (const [en, zh] of DINING_PHRASE_MAP) {
-    const re = new RegExp(`(?<![A-Za-z])${en.replace(/\s+/g, '[\\s_-]+')}(?![A-Za-z])`, 'gi')
-    s = s.replace(re, zh)
+  for (const { re, zh } of DINING_PHRASE_RULES) {
+    re.lastIndex = 0
+    s = s.replace(re, (_, pre) => pre + zh)
   }
 
-  // Split on underscores/slashes/pipes/hyphens when separating spec tokens
   if (/[_|/]/.test(s)) {
-    const parts = s.split(/\s*[_|/]+\s*/).filter(Boolean).map(part =>
-      part.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word)
-    )
-    return parts.join(' · ')
+    const parts = s
+      .split(/\s*[_|/]+\s*/)
+      .filter(Boolean)
+      .map(part => dedupeAdjacentWords(part.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word)))
+    const deduped = []
+    for (const p of parts) {
+      if (deduped[deduped.length - 1] !== p) deduped.push(p)
+    }
+    return deduped.join(' · ')
   }
 
-  return s.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word)
+  return dedupeAdjacentWords(s.replace(/[A-Za-z]+/g, word => DINING_TOKEN_MAP[word.toLowerCase()] || word))
 }
