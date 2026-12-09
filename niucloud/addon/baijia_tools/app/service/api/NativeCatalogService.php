@@ -52,15 +52,68 @@ class NativeCatalogService extends BaseApiService
         return $cities[preg_replace('/市$/u', '', trim($name))] ?? null;
     }
 
+    private static function coord($value, float $min, float $max): ?float
+    {
+        if (!is_numeric($value)) return null;
+        $n = (float)$value;
+        if (!is_finite($n) || $n == 0.0 || $n < $min || $n > $max) return null;
+        return round($n, 6);
+    }
+
+    public static function distanceMeters(float $lat1, float $lng1, float $lat2, float $lng2): int
+    {
+        $r = 6371000.0;
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * (sin($dLng / 2) ** 2);
+        return (int)round(2 * $r * asin(min(1.0, sqrt($a))));
+    }
+
+    public static function formatDistance(int $meters): string
+    {
+        if ($meters < 1000) return max(1, $meters) . 'm';
+        $km = $meters / 1000;
+        return $km >= 100 ? number_format($km, 1, '.', '') . 'km' : number_format($km, 2, '.', '') . 'km';
+    }
+
+    public static function sortStoresByDistance(array $stores, ?float $lat, ?float $lng): array
+    {
+        $hasUser = $lat !== null && $lng !== null;
+        $indexed = [];
+        foreach (array_values($stores) as $idx => $s) {
+            if ($hasUser && isset($s['lat'], $s['lng']) && is_numeric($s['lat']) && is_numeric($s['lng'])) {
+                $m = self::distanceMeters($lat, $lng, (float)$s['lat'], (float)$s['lng']);
+                $s['distance_m'] = $m;
+                $s['distance'] = self::formatDistance($m);
+            }
+            $indexed[] = ['idx' => $idx, 'store' => $s];
+        }
+        usort($indexed, static function (array $a, array $b): int {
+            $openCmp = ((int)!empty($b['store']['open'])) <=> ((int)!empty($a['store']['open']));
+            if ($openCmp !== 0) return $openCmp;
+            $da = isset($a['store']['distance_m']) ? (int)$a['store']['distance_m'] : PHP_INT_MAX;
+            $db = isset($b['store']['distance_m']) ? (int)$b['store']['distance_m'] : PHP_INT_MAX;
+            if ($da !== $db) return $da <=> $db;
+            return $a['idx'] <=> $b['idx'];
+        });
+        return array_column($indexed, 'store');
+    }
+
     private function store(array $row): array
     {
-        return ['id' => (string)$row['storeCode'], 'name' => (string)$row['name'],
-            'address' => $row['address'] ?? '', 'open' => in_array($row['officialStatus'] ?? false, [true, 1, '1'], true)];
+        return [
+            'id' => (string)$row['storeCode'],
+            'name' => (string)$row['name'],
+            'address' => $row['address'] ?? '',
+            'open' => in_array($row['officialStatus'] ?? false, [true, 1, '1'], true),
+            'lat' => self::coord($row['lat'] ?? null, -90, 90),
+            'lng' => self::coord($row['lng'] ?? null, -180, 180),
+        ];
     }
 
     private function kfcStores(KfcCity $directory, string $city, int $id): array
     {
-        $key = 'baijia_kfc_stores_v2_' . $this->site_id . '_' . $id . '_' . $city;
+        $key = 'baijia_kfc_stores_v3_' . $this->site_id . '_' . $id . '_' . $city;
         return Cache::remember($key, function () use ($directory, $city, $id) {
             $rows = $this->read('diancan/kfcstorenear', ['cityId' => $id, 'keywords' => '']);
             $stores = [];
@@ -73,13 +126,13 @@ class NativeCatalogService extends BaseApiService
         }, 60);
     }
 
-    public function kfc(string $city, string $store): array
+    public function kfc(string $city, string $store, ?float $lat = null, ?float $lng = null): array
     {
         $directory = new KfcCity();
         $city = $directory->name($city);
         $id = $city === '' ? null : $this->cityId($city, false);
         $stores = $id ? $this->kfcStores($directory, $city, $id) : [];
-        if ($store === '') return ['stores' => $stores];
+        if ($store === '') return ['stores' => self::sortStoresByDistance($stores, $lat, $lng)];
         if (!preg_match('/^[A-Za-z0-9_-]{1,40}$/D', $store)) throw new ApiException('门店编号有误');
         if ($city !== '' && !in_array($store, array_column($stores, 'id'), true)) throw new ApiException('该门店不在当前城市，请重新选择门店');
         $row = $this->read('diancan/kfcgoods', ['storeCode' => $store]);
@@ -139,12 +192,19 @@ class NativeCatalogService extends BaseApiService
             $open = in_array($row['openStatus'] ?? $row['officialStatus'] ?? false, [true, 1, '1'], true);
         }
         if ($id === '' || $name === '') return null;
-        return ['id' => $id, 'name' => $name, 'address' => $address, 'open' => $open];
+        return [
+            'id' => $id,
+            'name' => $name,
+            'address' => $address,
+            'open' => $open,
+            'lat' => self::coord($row['lat'] ?? null, -90, 90),
+            'lng' => self::coord($row['lng'] ?? null, -180, 180),
+        ];
     }
 
     private function diningStores(string $brand, KfcCity $directory, string $city, int $id): array
     {
-        $key = 'baijia_dining_stores_v1_' . $this->site_id . '_' . $brand . '_' . $id . '_' . $city;
+        $key = 'baijia_dining_stores_v2_' . $this->site_id . '_' . $brand . '_' . $id . '_' . $city;
         return Cache::remember($key, function () use ($brand, $directory, $city, $id) {
             $calls = [
                 'mcdonalds' => ['diancan/mdlstorenear', ['cityId' => $id, 'keywords' => '']],
@@ -171,9 +231,9 @@ class NativeCatalogService extends BaseApiService
         }, 60);
     }
 
-    public function dining(string $brand, string $city, string $store): array
+    public function dining(string $brand, string $city, string $store, ?float $lat = null, ?float $lng = null): array
     {
-        if ($brand === 'kfc') return $this->kfc($city, $store);
+        if ($brand === 'kfc') return $this->kfc($city, $store, $lat, $lng);
         if (!in_array($brand, ['mcdonalds', 'starbucks', 'nayuki', 'pizzahut'], true)) {
             throw new ApiException('暂不支持该品牌在线点餐');
         }
@@ -181,7 +241,7 @@ class NativeCatalogService extends BaseApiService
         $city = $directory->name($city);
         $id = $city === '' ? null : $this->cityId($city, false);
         $stores = $id ? $this->diningStores($brand, $directory, $city, $id) : [];
-        if ($store === '') return ['stores' => $stores];
+        if ($store === '') return ['stores' => self::sortStoresByDistance($stores, $lat, $lng)];
         if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $store)) throw new ApiException('门店编号有误');
         if ($city !== '' && !in_array($store, array_column($stores, 'id'), true)) {
             throw new ApiException('该门店不在当前城市，请重新选择门店');

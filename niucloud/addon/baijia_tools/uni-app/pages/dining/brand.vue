@@ -144,7 +144,7 @@
               </view>
               <view class="row-bottom">
                 <text class="store-addr">{{ store.address || '到店自取门店' }}</text>
-                <text class="store-meta">{{ store.distance ? `距您${store.distance}` : (store.open ? '可点餐' : '休息中') }}</text>
+                <text class="store-meta">{{ store.open ? (store.distance ? `距您${store.distance}` : '可点餐') : (store.distance ? `休息中 · ${store.distance}` : '休息中') }}</text>
               </view>
             </view>
             <button v-if="filteredStores.length > limit" class="retry" @click="limit += 30">
@@ -188,7 +188,7 @@ import request from '@/utils/request'
 import { img } from '@/utils/common'
 import cities from '../../lib/meituan-cities.json'
 import { getService } from '../../lib/services.mjs'
-import { consumeReopenStoreSheet } from '../../lib/dining-ui.mjs'
+import { consumeReopenStoreSheet, sortStoresByDistance } from '../../lib/dining-ui.mjs'
 
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 const brandId = ref('mcdonalds')
@@ -219,13 +219,49 @@ const limit = ref(30)
 const stores = ref([])
 const loading = ref(false)
 const loadError = ref(false)
+const userLoc = ref(null)
 let loadedCityKey = ''
 let reqVersion = 0
+let locRequested = false
+
+function readCachedLoc() {
+  try {
+    const cached = uni.getStorageSync('baijia_last_location')
+    const lat = Number(cached?.latitude)
+    const lng = Number(cached?.longitude)
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+      return { latitude: lat, longitude: lng, ts: Number(cached?.ts) || 0 }
+    }
+  } catch {}
+  return null
+}
+
+function ensureUserLocation() {
+  const cached = readCachedLoc()
+  if (cached) userLoc.value = { latitude: cached.latitude, longitude: cached.longitude }
+  const fresh = cached && (Date.now() - cached.ts) < 5 * 60 * 1000
+  if (fresh || locRequested) return
+  locRequested = true
+  try {
+    uni.getLocation({
+      type: 'gcj02',
+      success: ({ latitude, longitude }) => {
+        if (Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0) {
+          userLoc.value = { latitude, longitude }
+          try { uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() }) } catch {}
+        }
+      },
+      fail: () => {}
+    })
+  } catch {}
+}
+
+const sortedStores = computed(() => sortStoresByDistance(stores.value, userLoc.value))
 
 const filteredStores = computed(() => {
   const q = keyword.value.trim()
-  if (!q) return stores.value
-  return stores.value.filter(s => (s.name + (s.address || '')).includes(q))
+  if (!q) return sortedStores.value
+  return sortedStores.value.filter(s => (s.name + (s.address || '')).includes(q))
 })
 
 async function loadStores() {
@@ -242,7 +278,12 @@ async function loadStores() {
     const endpoint = id === 'kfc'
       ? 'baijia_tools/native/kfc'
       : (isNative ? 'baijia_tools/native/dining' : 'baijia_tools/dining/catalog')
-    const res = await request.get(endpoint, { brand: id, city: isNative ? city.name : city.id }, { showErrorMessage: false })
+    const query = { brand: id, city: isNative ? city.name : city.id }
+    if (isNative && userLoc.value) {
+      query.lat = userLoc.value.latitude
+      query.lng = userLoc.value.longitude
+    }
+    const res = await request.get(endpoint, query, { showErrorMessage: false })
     if (reqVersion === current) {
       stores.value = (res.data?.stores || []).map(s => ({
         ...s,
@@ -262,6 +303,7 @@ async function loadStores() {
 
 function openStoreSheet() {
   if (isComingSoon.value) return onComingSoon()
+  ensureUserLocation()
   const saved = uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'
   const idx = Math.max(0, cities.findIndex(c => c.id === saved))
   cityIndex.value = idx
@@ -296,6 +338,7 @@ onLoad((opts) => {
   if (opts?.brand && getService(opts.brand)) {
     brandId.value = opts.brand
   }
+  ensureUserLocation()
   const saved = uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'
   cityIndex.value = Math.max(0, cities.findIndex(c => c.id === saved))
   if (opts?.choose === '1' && !isComingSoon.value) {

@@ -68,7 +68,7 @@
             </view>
             <view class="row-bottom">
               <text class="address">{{ store.address || '到店自取门店' }}</text>
-              <text :class="['status', store.open ? 'is-open' : '']">{{ store.open ? '可点餐' : '休息中' }}</text>
+              <text :class="['status', store.open ? 'is-open' : '']">{{ store.open ? (store.distance ? `距您${store.distance}` : '可点餐') : (store.distance ? `休息中 · ${store.distance}` : '休息中') }}</text>
             </view>
           </view>
           <button v-if="filtered.length > limit" class="retry" @click="limit += 30">加载更多门店（剩余 {{ filtered.length - limit }} 家）</button>
@@ -98,6 +98,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import cities from '../../lib/meituan-cities.json'
 import { getService } from '../../lib/services.mjs'
+import { sortStoresByDistance } from '../../lib/dining-ui.mjs'
 
 const navTop = ref(44)
 const navHeight = ref(44)
@@ -126,7 +127,40 @@ const limit = ref(30)
 const stores = ref([])
 const loading = ref(true)
 const error = ref(false)
-const filtered = computed(() => stores.value.filter(s => (s.name + (s.address || '')).includes(keyword.value.trim())))
+const userLoc = ref(null)
+let locRequested = false
+
+function ensureUserLocation() {
+  try {
+    const cached = uni.getStorageSync('baijia_last_location')
+    const lat = Number(cached?.latitude)
+    const lng = Number(cached?.longitude)
+    if (Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0) {
+      userLoc.value = { latitude: lat, longitude: lng }
+      if ((Date.now() - (Number(cached?.ts) || 0)) < 5 * 60 * 1000) return
+    }
+  } catch {}
+  if (locRequested) return
+  locRequested = true
+  try {
+    uni.getLocation({
+      type: 'gcj02',
+      success: ({ latitude, longitude }) => {
+        if (Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0) {
+          userLoc.value = { latitude, longitude }
+          try { uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() }) } catch {}
+        }
+      },
+      fail: () => {}
+    })
+  } catch {}
+}
+
+const sortedStores = computed(() => sortStoresByDistance(stores.value, userLoc.value))
+const filtered = computed(() => {
+  const q = keyword.value.trim()
+  return q ? sortedStores.value.filter(s => (s.name + (s.address || '')).includes(q)) : sortedStores.value
+})
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 let version = 0
 
@@ -143,8 +177,12 @@ async function load() {
     const endpoint = id === 'kfc'
       ? 'baijia_tools/native/kfc'
       : (isNative ? 'baijia_tools/native/dining' : 'baijia_tools/dining/catalog')
-    const res = await request.get(endpoint,
-      { brand: id, city: isNative ? city.name : city.id }, { showErrorMessage: false })
+    const query = { brand: id, city: isNative ? city.name : city.id }
+    if (isNative && userLoc.value) {
+      query.lat = userLoc.value.latitude
+      query.lng = userLoc.value.longitude
+    }
+    const res = await request.get(endpoint, query, { showErrorMessage: false })
     if (version === current) {
       stores.value = (res.data.stores || []).map(s => ({
         ...s,
@@ -184,6 +222,7 @@ onLoad(query => {
   if (!service?.brand || service.jtk || service.comingSoon) return
   brand.value = service
   uni.setNavigationBarTitle({ title: '选择餐厅 · ' + brand.value.name })
+  ensureUserLocation()
   const saved = uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'
   cityIndex.value = Math.max(0, cities.findIndex(c => c.id === saved))
   load()
