@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText, markReopenStoreSheet, consumeReopenStoreSheet } from '../uni-app/lib/dining-ui.mjs'
+import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText, markReopenStoreSheet, consumeReopenStoreSheet, buildStarbucksSpecGroups, buildNayukiSpecGroups, resolveSkuBySpecs } from '../uni-app/lib/dining-ui.mjs'
 
 test('dining-ui.mjs uses no regex lookbehind (iOS < 16.4 compatibility)', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../uni-app/lib/dining-ui.mjs', import.meta.url)), 'utf8')
@@ -75,4 +75,39 @@ test('kfc-cart auto-fills required combo defaults, scales fixed items by qty, an
   assert.match(dining, /\* draft\.qty/, 'dining fixed spec quantities must scale with draft.qty')
   assert.match(promo, /rabbits\/lv1\.png/, 'promotion page must use rabbit default avatar')
   assert.doesNotMatch(promo, /avatar-empty/, 'promotion page must not fall back to text 省 avatar')
+})
+
+test('Starbucks and Nayuki SKU matrices group cleanly by dimension and resolve exact SKUs', () => {
+  const sbux = [
+    { skuId: '1', rawKey: 'Grande_Cold' },
+    { skuId: '2', rawKey: 'Grande_Hot' },
+    { skuId: '3', rawKey: 'Tall_Cold' },
+    { skuId: '4', rawKey: 'Tall_Hot' },
+    { skuId: '5', rawKey: 'Venti_Hot' },
+  ]
+  const sg = buildStarbucksSpecGroups(sbux, 2)
+  assert.deepEqual(sg.specGroups.map(g => g.name), ['杯型', '温度'])
+  assert.deepEqual(sg.specGroups[0].options.map(o => o.label), ['中杯', '大杯', '超大杯'])
+  assert.deepEqual(sg.specGroups[1].options.map(o => o.label), ['冰', '热'])
+  assert.deepEqual(sg.defaultSpecs, { cup: '中杯', temp: '冰' })
+  // Picking 超大杯 while temp=冰 snaps cleanly to Venti_Hot (sparse matrix)
+  const snapped = resolveSkuBySpecs(sbux, sg.defaultSpecs, 'cup', '超大杯')
+  assert.equal(snapped.skuIdx, 4)
+  assert.deepEqual(snapped.syncedSpecs, { cup: '超大杯', temp: '热' })
+
+  const nayukiSkus = [
+    { skuCode: 'S1', specs: [{ attrCode: 'a1', attrName: '杯型', code: 'c1', value: '中杯500ml' }, { attrCode: 'a2', attrName: '甜度', code: 's1', value: '少甜' }, { attrCode: 'a3', attrName: '温度', code: 't1', value: '冰' }] },
+    { skuCode: 'S2', specs: [{ attrCode: 'a1', attrName: '杯型', code: 'c1', value: '中杯500ml' }, { attrCode: 'a2', attrName: '甜度', code: 's2', value: '微甜' }, { attrCode: 'a3', attrName: '温度', code: 't2', value: '热' }] },
+  ]
+  const spuAttrs = [
+    { type: 1, attrCode: 'a1', attrName: '杯型', values: [{ code: 'c1', value: '中杯500ml', checked: 1 }] },
+    { type: 1, attrCode: 'a2', attrName: '甜度', values: [{ code: 's1', value: '少甜', checked: 1 }, { code: 's2', value: '微甜', checked: 0 }] },
+    { type: 1, attrCode: 'a3', attrName: '温度', values: [{ code: 't1', value: '冰', checked: 1 }, { code: 't2', value: '热', checked: 0 }] },
+  ]
+  const ng = buildNayukiSpecGroups(nayukiSkus, spuAttrs)
+  assert.deepEqual(ng.specGroups.map(g => g.name), ['杯型', '甜度', '温度'])
+  assert.equal(ng.defaultSkuIdx, 0)
+  const picked = resolveSkuBySpecs(nayukiSkus, ng.defaultSpecs, 'a2', 's2')
+  assert.equal(picked.skuIdx, 1)
+  assert.equal(nayukiSkus[picked.skuIdx].skuCode, 'S2')
 })
