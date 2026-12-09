@@ -273,4 +273,21 @@ verify(\addon\baijia_tools\app\service\core\KfcGateway::approved('KFany123'), 'w
 verify(!\addon\baijia_tools\app\service\core\KfcGateway::approved(''), 'wildcard still denies empty sn');
 $app->env->set('HAOJINGKE.KFC_APPROVED_ORDER', '');
 
+// Array and JSON-encoded takeCode payloads (e.g. Haojingke returns ["A0073"]).
+$arrayRes = \addon\baijia_tools\app\service\core\KfcFulfillment::result(
+    ['third_orderid'=>$kfcSn,'uid'=>'fixture-uid','storeId'=>'fixture-store','pf'=>'kfc','orderid'=>'332026120915310153316','status'=>3,'returnprice'=>'0.00','takeCode'=>['A0073',' ','A0073']],
+    $kfcParams
+);
+verify($arrayRes['state']==='issued' && json_decode($arrayRes['tickets'],true)['ticketcode']===['A0073'],'array takeCode issues pickup code cleanly');
+$jsonRes = \addon\baijia_tools\app\service\core\KfcFulfillment::result(
+    ['third_orderid'=>$kfcSn,'uid'=>'fixture-uid','storeId'=>'fixture-store','pf'=>'kfc','orderid'=>'332026120915310153317','status'=>3,'takeCode'=>'["0017","0018"]'],
+    $kfcParams
+);
+verify($jsonRes['state']==='issued' && json_decode($jsonRes['tickets'],true)['ticketcode']===['0017','0018'],'json array takeCode preserves multiple codes');
+$emptyArrRes = \addon\baijia_tools\app\service\core\KfcFulfillment::result(
+    ['third_orderid'=>$kfcSn,'uid'=>'fixture-uid','storeId'=>'fixture-store','pf'=>'kfc','orderid'=>'332026120915310153318','status'=>3,'takeCode'=>[]],
+    $kfcParams
+);
+verify($emptyArrRes['state']==='pending' && $emptyArrRes['tickets']===null,'empty array takeCode stays pending');
+
 echo "PASS all reconciliation fixtures\n";

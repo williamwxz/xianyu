@@ -54,6 +54,34 @@ class KfcFulfillment extends NativeOrderFulfillment
         }
     }
 
+    private static function codes($value): array
+    {
+        if (is_string($value)) {
+            $trimmed = trim($value);
+            if ($trimmed === '') return [];
+            if ($trimmed[0] === '[') {
+                $decoded = json_decode($trimmed, true);
+                if (is_array($decoded)) $value = $decoded;
+                else return [$trimmed];
+            } else {
+                return [$trimmed];
+            }
+        } elseif (is_int($value) || is_float($value)) {
+            return [(string)$value];
+        }
+        if (!is_array($value)) return [];
+        $out = [];
+        foreach ($value as $item) {
+            if (is_string($item) || is_int($item) || is_float($item)) {
+                $s = trim((string)$item);
+                if ($s !== '') $out[] = $s;
+            } elseif (is_array($item)) {
+                foreach (self::codes($item) as $nested) $out[] = $nested;
+            }
+        }
+        return array_values(array_unique($out));
+    }
+
     public static function result(array $order, array $params): array
     {
         $review = ['state'=>'review','tickets'=>null];
@@ -65,8 +93,8 @@ class KfcFulfillment extends NativeOrderFulfillment
         if (in_array($status,['5','10'],true)) return ['state'=>'refund','tickets'=>null];
         if ((float)($order['returnprice'] ?? 0)>0 || (int)($order['returnCount'] ?? 0)>0) return $review;
         if (!in_array($status,['0','1','2','3','4'],true)) return $review;
-        $code = trim((string)($order['takeCode'] ?? ''));
-        if ($code === '' || !in_array($status,['2','3','4'],true)) return ['state'=>'pending','tickets'=>null];
+        $codes = self::codes($order['takeCode'] ?? null);
+        if (!$codes || !in_array($status,['2','3','4'],true)) return ['state'=>'pending','tickets'=>null];
         $images = [];
         foreach (['qrCode','qrCodeUrl','qrcode','qrcodeUrl','takeCodeImg','takeCodeUrl','codeImg','ticketimage'] as $imgKey) {
             $raw = $order[$imgKey] ?? null;
@@ -80,7 +108,7 @@ class KfcFulfillment extends NativeOrderFulfillment
                 }
             }
         }
-        $tickets = ['ticketcode'=>[$code]];
+        $tickets = ['ticketcode'=>$codes];
         $images = array_values(array_unique($images));
         if ($images) $tickets['ticketimage'] = $images;
         return ['state'=>'issued','tickets'=>json_encode($tickets,JSON_THROW_ON_ERROR)];

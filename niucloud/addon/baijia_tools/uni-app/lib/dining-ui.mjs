@@ -197,3 +197,132 @@ export function consumeReopenStoreSheet(brand) {
   pendingReopenBrand = ''
   return true
 }
+
+const CUP_ORDER = ['小杯', '中杯', '大杯', '超大杯', '特大杯']
+const TEMP_ORDER = ['冰', '少冰', '去冰', '常温', '温', '温热', '热']
+function rankLabel(label, order) {
+  const idx = order.indexOf(label)
+  return idx >= 0 ? idx : order.length + 1
+}
+
+/**
+ * Group Starbucks 2D SKU keys (e.g. Grande_Cold / Tall_Hot / Venti_Hot)
+ * into separate 杯型 and 温度 spec groups. Attaches `specMap` to each SKU.
+ */
+export function buildStarbucksSpecGroups(skus, defaultIdx = 0) {
+  if (!Array.isArray(skus) || skus.length < 2) return { specGroups: [], defaultSpecs: {} }
+  const parsed = skus.map(s => {
+    const raw = String(s.rawKey || '').trim()
+    const parts = raw.split(/\s*[_|/]+\s*/).filter(Boolean)
+    if (parts.length !== 2) return null
+    return { cup: localizeDiningText(parts[0]), temp: localizeDiningText(parts[1]) }
+  })
+  if (parsed.some(p => !p || !p.cup || !p.temp)) return { specGroups: [], defaultSpecs: {} }
+  const cupSet = new Set()
+  const tempSet = new Set()
+  skus.forEach((s, i) => {
+    const { cup, temp } = parsed[i]
+    s.specMap = { cup, temp }
+    cupSet.add(cup)
+    tempSet.add(temp)
+  })
+  const cups = Array.from(cupSet).sort((a, b) => rankLabel(a, CUP_ORDER) - rankLabel(b, CUP_ORDER))
+  const temps = Array.from(tempSet).sort((a, b) => rankLabel(a, TEMP_ORDER) - rankLabel(b, TEMP_ORDER))
+  const specGroups = [
+    { key: 'cup', name: '杯型', options: cups.map(c => ({ code: c, label: c })) },
+    { key: 'temp', name: '温度', options: temps.map(t => ({ code: t, label: t })) },
+  ]
+  const defSku = skus[defaultIdx] || skus[0]
+  return { specGroups, defaultSpecs: { ...(defSku?.specMap || {}) } }
+}
+
+/**
+ * Group Nayuki cartesian SKU specs (杯型 / 甜度 / 温度) into separate spec groups
+ * following spuAttrs (type=1) canonical order. Attaches `specMap` to each SKU.
+ */
+export function buildNayukiSpecGroups(skus, spuAttrs = []) {
+  if (!Array.isArray(skus) || !skus.length) return { specGroups: [], defaultSpecs: {}, defaultSkuIdx: 0 }
+  const availByKey = new Map()
+  const fallbackNames = new Map()
+  for (const s of skus) {
+    const map = {}
+    for (const sp of s.specs || []) {
+      const k = String(sp.attrCode || sp.attrName || '').trim()
+      const code = String(sp.code || sp.value || '').trim()
+      if (!k || !code) continue
+      map[k] = code
+      if (!availByKey.has(k)) availByKey.set(k, new Map())
+      const label = localizeDiningText(sp.value || code)
+      if (!availByKey.get(k).has(code)) availByKey.get(k).set(code, label)
+      if (!fallbackNames.has(k) && sp.attrName) fallbackNames.set(k, localizeDiningText(sp.attrName))
+    }
+    s.specMap = map
+  }
+
+  const specGroups = []
+  const usedKeys = new Set()
+  const type1Attrs = (spuAttrs || []).filter(a => Number(a?.type) === 1 && Array.isArray(a.values) && a.values.length)
+  for (const a of type1Attrs) {
+    const k = String(a.attrCode || a.attrName || '').trim()
+    const avail = availByKey.get(k)
+    if (!k || !avail || !avail.size) continue
+    usedKeys.add(k)
+    const options = []
+    const seen = new Set()
+    for (const v of a.values) {
+      const code = String(v?.code || v?.value || '').trim()
+      if (!code || !avail.has(code) || seen.has(code)) continue
+      seen.add(code)
+      options.push({ code, label: localizeDiningText(v.value || avail.get(code)), checked: !!Number(v.checked) })
+    }
+    for (const [code, label] of avail.entries()) {
+      if (!seen.has(code)) options.push({ code, label, checked: false })
+    }
+    if (options.length) {
+      specGroups.push({ key: k, name: localizeDiningText(a.attrName || fallbackNames.get(k) || '规格'), options })
+    }
+  }
+  for (const [k, avail] of availByKey.entries()) {
+    if (usedKeys.has(k) || !avail.size) continue
+    specGroups.push({
+      key: k,
+      name: fallbackNames.get(k) || '规格',
+      options: Array.from(avail.entries()).map(([code, label]) => ({ code, label, checked: false })),
+    })
+  }
+  if (!specGroups.length) return { specGroups: [], defaultSpecs: {}, defaultSkuIdx: 0 }
+
+  const wanted = {}
+  for (const g of specGroups) {
+    const def = g.options.find(o => o.checked) || g.options[0]
+    if (def) wanted[g.key] = def.code
+  }
+  const { skuIdx, syncedSpecs } = resolveSkuBySpecs(skus, wanted)
+  return { specGroups, defaultSpecs: syncedSpecs, defaultSkuIdx: skuIdx }
+}
+
+/**
+ * Resolve the matching SKU index for a grouped spec selection, auto-snapping
+ * secondary dimensions if a sparse combination does not exist.
+ */
+export function resolveSkuBySpecs(skus, selectedSpecs, changedKey = null, changedCode = null) {
+  const next = { ...(selectedSpecs || {}) }
+  if (changedKey != null) next[changedKey] = changedCode
+  const keys = Object.keys(next)
+  const exact = skus.findIndex(s => s.specMap && keys.every(k => s.specMap[k] === next[k]))
+  if (exact >= 0) return { skuIdx: exact, syncedSpecs: { ...skus[exact].specMap } }
+
+  let bestIdx = 0
+  let bestScore = -1
+  skus.forEach((s, idx) => {
+    if (!s.specMap) return
+    if (changedKey != null && s.specMap[changedKey] !== changedCode) return
+    let score = 0
+    for (const k of keys) if (s.specMap[k] === next[k]) score += 1
+    if (score > bestScore) {
+      bestScore = score
+      bestIdx = idx
+    }
+  })
+  return { skuIdx: bestIdx, syncedSpecs: { ...(skus[bestIdx]?.specMap || next) } }
+}

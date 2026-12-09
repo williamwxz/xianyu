@@ -88,9 +88,25 @@
           <text class="spec-loading-txt">规格加载失败，请重试</text>
           <button class="spec-retry" @click="choose(draft.item, true)">重新加载</button>
         </view>
-        <!-- 星巴克规格（3列边框胶囊） -->
+        <!-- 星巴克规格（按杯型 / 温度分组，非二维则回退扁平胶囊） -->
         <template v-else-if="brand === 'starbucks' && draft.skus.length">
-          <view class="spec-group">
+          <template v-if="draft.specGroups?.length">
+            <view v-for="group in draft.specGroups" :key="group.key" class="spec-group">
+              <view class="spec-ghead">
+                <text class="spec-gtitle">{{ group.name }}</text>
+                <text class="spec-gsub">(必选)</text>
+              </view>
+              <view class="chip-grid">
+                <view
+                  v-for="opt in group.options"
+                  :key="opt.code"
+                  :class="['chip-pill', isWideChipGroup(group.options.map(x => x.label)) ? 'is-wide' : '', draft.selectedSpecs[group.key] === opt.code ? 'on' : '']"
+                  @click="pickSpec(group.key, opt.code)"
+                >{{ opt.label }}</view>
+              </view>
+            </view>
+          </template>
+          <view v-else class="spec-group">
             <view class="spec-ghead">
               <text class="spec-gtitle">杯型 / 温度</text>
               <text class="spec-gsub">(必选)</text>
@@ -106,9 +122,25 @@
           </view>
         </template>
 
-        <!-- 奈雪规格（3列边框胶囊） -->
+        <!-- 奈雪规格（按杯型 / 甜度 / 温度分组，对齐 Moonvy 03_nayuki_spec） -->
         <template v-else-if="brand === 'nayuki'">
-          <view v-if="draft.skus.length" class="spec-group">
+          <template v-if="draft.specGroups?.length">
+            <view v-for="group in draft.specGroups" :key="group.key" class="spec-group">
+              <view class="spec-ghead">
+                <text class="spec-gtitle">{{ group.name }}</text>
+                <text class="spec-gsub">(必选)</text>
+              </view>
+              <view class="chip-grid">
+                <view
+                  v-for="opt in group.options"
+                  :key="opt.code"
+                  :class="['chip-pill', isWideChipGroup(group.options.map(x => x.label)) ? 'is-wide' : '', draft.selectedSpecs[group.key] === opt.code ? 'on' : '']"
+                  @click="pickSpec(group.key, opt.code)"
+                >{{ opt.label }}</view>
+              </view>
+            </view>
+          </template>
+          <view v-else-if="draft.skus.length" class="spec-group">
             <view class="spec-ghead">
               <text class="spec-gtitle">杯型</text>
               <text class="spec-gsub">(必选)</text>
@@ -374,7 +406,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import request from '@/utils/request'
 import { bindMobile } from '@/app/api/member'
 import { explainPhoneError } from '../lib/wechat-phone.mjs'
-import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText } from '../lib/dining-ui.mjs'
+import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText, buildStarbucksSpecGroups, buildNayukiSpecGroups, resolveSkuBySpecs } from '../lib/dining-ui.mjs'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -552,6 +584,13 @@ function pickSku(idx) {
   vibrate()
   draft.value.skuIdx = idx
 }
+function pickSpec(groupKey, optCode) {
+  if (!draft.value || !Array.isArray(draft.value.skus)) return
+  vibrate()
+  const { skuIdx, syncedSpecs } = resolveSkuBySpecs(draft.value.skus, draft.value.selectedSpecs, groupKey, optCode)
+  draft.value.skuIdx = skuIdx
+  draft.value.selectedSpecs = syncedSpecs
+}
 function pickAttr(key, code) {
   if (!draft.value) return
   vibrate()
@@ -644,6 +683,7 @@ function resetDraft() {
   const snap = cloneSnapshot(draft.value.defaultSnap)
   draft.value.qty = 1
   if (snap.skuIdx !== undefined) draft.value.skuIdx = snap.skuIdx
+  if (snap.selectedSpecs) draft.value.selectedSpecs = snap.selectedSpecs
   if (snap.selectedAttrs) draft.value.selectedAttrs = snap.selectedAttrs
   if (snap.rounds) {
     draft.value.rounds.forEach((r, idx) => { r.selected = snap.rounds[idx] || {} })
@@ -718,6 +758,7 @@ function applyDetail(item, detail, forceOpen) {
     const mapping = detail.coffee_sku_mapping && typeof detail.coffee_sku_mapping === 'object' ? detail.coffee_sku_mapping : {}
     const skus = Object.entries(mapping).map(([k, v]) => ({
       skuId: String(v?.sku_id || ''),
+      rawKey: String(v?.key || k),
       label: localizeDiningText(v?.key || k),
       priceFen: parseSkuPriceFen(v),
     })).filter(s => s.skuId)
@@ -734,19 +775,26 @@ function applyDetail(item, detail, forceOpen) {
       }
     }
     const defIdx = Math.max(0, skus.findIndex(s => s.skuId === item.sku_id))
-    draft.value = { item, desc, qty: keepQty, loading: false, loadError: false, skus, skuIdx: defIdx, defaultSnap: { skuIdx: defIdx } }
+    const { specGroups, defaultSpecs } = buildStarbucksSpecGroups(skus, defIdx)
+    draft.value = {
+      item, desc, qty: keepQty, loading: false, loadError: false, skus, skuIdx: defIdx,
+      specGroups, selectedSpecs: defaultSpecs,
+      defaultSnap: { skuIdx: defIdx, selectedSpecs: cloneSnapshot(defaultSpecs) }
+    }
     return
   }
 
   if (props.brand === 'nayuki') {
     const skus = (detail.skuInfos || []).map(s => {
-      const specText = (s.specs || []).map(sp => localizeDiningText(sp.value)).filter(Boolean).join(' ')
+      const specText = (s.specs || []).map(sp => localizeDiningText(sp.value)).filter(Boolean).join(' · ')
       return {
         skuCode: String(s.skuCode || ''),
         label: specText || localizeDiningText(s.skuCode),
         priceFen: parseSkuPriceFen(s),
+        specs: s.specs || [],
       }
     }).filter(s => s.skuCode)
+    const { specGroups, defaultSpecs, defaultSkuIdx } = buildNayukiSpecGroups(skus, detail.spuAttrs || [])
     const attrs = (detail.spuAttrs || [])
       .filter(a => (Number(a.type) === 2 || Number(a.type) === 4) && Array.isArray(a.values) && a.values.length)
       .map(a => ({
@@ -770,9 +818,10 @@ function applyDetail(item, detail, forceOpen) {
       return
     }
     draft.value = {
-      item, desc, qty: keepQty, loading: false, loadError: false, skus, skuIdx: 0, attrs, selectedAttrs,
+      item, desc, qty: keepQty, loading: false, loadError: false, skus, skuIdx: defaultSkuIdx,
+      specGroups, selectedSpecs: defaultSpecs, attrs, selectedAttrs,
       fallbackSkuCode: String(detail.skuCode || item.sku_code || ''),
-      defaultSnap: { skuIdx: 0, selectedAttrs: cloneSnapshot(selectedAttrs) }
+      defaultSnap: { skuIdx: defaultSkuIdx, selectedSpecs: cloneSnapshot(defaultSpecs), selectedAttrs: cloneSnapshot(selectedAttrs) }
     }
     return
   }
@@ -837,7 +886,7 @@ async function choose(item, forceOpen = false) {
   const openImmediately = forceOpen || item.has_options || props.brand === 'starbucks' || props.brand === 'nayuki'
   if (openImmediately) {
     // Open spec sheet at 0ms with hero/title/price while fetching upstream specs
-    draft.value = { item, desc: '', qty: 1, loading: true, loadError: false, skus: [], skuIdx: 0, attrs: [], selectedAttrs: {}, rounds: [] }
+    draft.value = { item, desc: '', qty: 1, loading: true, loadError: false, skus: [], skuIdx: 0, specGroups: [], selectedSpecs: {}, attrs: [], selectedAttrs: {}, rounds: [] }
   } else {
     uni.showLoading({ title: '加载中' })
   }
