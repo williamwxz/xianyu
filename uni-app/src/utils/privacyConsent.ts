@@ -131,14 +131,8 @@ export function copyWithPrivacy(text: string, options: CopyWithPrivacyOptions = 
 
   // #ifdef MP-WEIXIN
   if (allowRetry && !isPrivacyAcceptedLocally() && popupRef?.value?.open) {
-    checkNeedPrivacyPrompt((need) => {
-      if (need) {
-        onNeedPrivacy?.()
-        popupRef.value.open()
-      } else {
-        performCopy()
-      }
-    })
+    onNeedPrivacy?.()
+    popupRef.value.open()
     return
   }
   // #endif
@@ -175,45 +169,62 @@ export function supportsCoupledPhonePrivacy(): boolean {
 }
 
 /**
- * Sync local privacy state with WeChat's authoritative wx.getPrivacySetting.
- * When a user accepts privacy inside WeChat's native location authorization sheet,
- * needAuthorization flips to false and subsequent phone/clipboard calls proceed directly.
+ * Query WeChat's wx.getPrivacySetting without clobbering local consent when WeChat
+ * already reports needAuthorization: false (e.g., cached client or prior version).
  */
-export function syncWeappPrivacyState(cb?: (accepted: boolean) => void): void {
+export function queryWeappNeedAuthorization(cb: (need: boolean) => void): void {
   // #ifdef MP-WEIXIN
   try {
     if (typeof wx !== 'undefined' && typeof wx.getPrivacySetting === 'function') {
       wx.getPrivacySetting({
         success(res: any) {
-          if (res?.needAuthorization === false) {
-            markPrivacyAccepted()
-            cb?.(true)
-          } else if (res?.needAuthorization === true) {
-            clearPrivacyAccepted()
-            cb?.(false)
-          } else {
-            cb?.(isPrivacyAcceptedLocally())
-          }
+          cb(Boolean(res?.needAuthorization))
         },
         fail() {
-          cb?.(isPrivacyAcceptedLocally())
+          cb(false)
         },
       })
       return
     }
   } catch {}
   // #endif
-  cb?.(isPrivacyAcceptedLocally())
+  cb(false)
+}
+
+/**
+ * Called after a native WeChat privacy-coupled prompt (such as getLocation) succeeds.
+ * Only marks local consent accepted if WeChat's needAuthorization actually transitioned
+ * from true -> false during that prompt (meaning the user explicitly checked the native
+ * "已阅读并接受小程序隐私保护指引" checkbox).
+ */
+export function syncWeappPrivacyAfterNativeConsent(wasNeededBefore: boolean): void {
+  if (!wasNeededBefore) return
+  queryWeappNeedAuthorization((needNow) => {
+    if (!needNow) {
+      markPrivacyAccepted()
+    }
+  })
 }
 
 /**
  * Returns true if the user must review and accept the privacy sheet before binding phone.
- * Checks WeChat's authoritative wx.getPrivacySetting first so users who already consented
- * in the native location+privacy prompt are not prompted a second time.
- * Declining never sets local storage, so the sheet pops up again on the next attempt.
+ * Always requires explicit acceptance (either via our privacy sheet or via a verified
+ * native location+privacy transition) so wx.getPrivacySetting's cached false never skips
+ * the terms sheet. Declining never sets local storage, so the sheet re-prompts next time.
  */
 export function checkNeedPrivacyPrompt(cb: (need: boolean) => void): void {
-  syncWeappPrivacyState((accepted) => cb(!accepted))
+  if (!isPrivacyAcceptedLocally()) {
+    cb(true)
+    return
+  }
+  queryWeappNeedAuthorization((need) => {
+    if (need) {
+      clearPrivacyAccepted()
+      cb(true)
+    } else {
+      cb(false)
+    }
+  })
 }
 
 // Module-level singleton routing for wx.onNeedPrivacyAuthorization across pages.
