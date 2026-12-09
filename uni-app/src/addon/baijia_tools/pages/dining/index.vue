@@ -99,6 +99,7 @@ import request from '@/utils/request'
 import cities from '../../lib/meituan-cities.json'
 import { getService } from '../../lib/services.mjs'
 import { sortStoresByDistance } from '../../lib/dining-ui.mjs'
+import { markManualCity, syncCityFromCoords } from '../../lib/location.js'
 
 const navTop = ref(44)
 const navHeight = ref(44)
@@ -145,10 +146,17 @@ function ensureUserLocation() {
   try {
     uni.getLocation({
       type: 'gcj02',
-      success: ({ latitude, longitude }) => {
+      success: async ({ latitude, longitude }) => {
         if (Number.isFinite(latitude) && Number.isFinite(longitude) && latitude !== 0 && longitude !== 0) {
           userLoc.value = { latitude, longitude }
-          try { uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() }) } catch {}
+          const matched = await syncCityFromCoords(latitude, longitude)
+          if (matched) {
+            const idx = cities.findIndex(c => c.id === matched.id)
+            if (idx >= 0 && idx !== cityIndex.value) {
+              cityIndex.value = idx
+              load()
+            }
+          }
         }
       },
       fail: () => {}
@@ -197,8 +205,10 @@ async function load() {
 }
 
 function changeCity(e) {
-  if (!brand.value || !cities[Number(e.detail.value)]) return
-  cityIndex.value = Number(e.detail.value)
+  const idx = Number(e.detail.value)
+  if (!brand.value || !cities[idx]) return
+  cityIndex.value = idx
+  markManualCity(cities[idx].id)
   keyword.value = ''
   load()
 }

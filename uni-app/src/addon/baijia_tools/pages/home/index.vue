@@ -1,10 +1,35 @@
 <template>
   <view class="home">
-    <image class="hero" src="/addon/baijia_tools/static/design/hero.png" mode="widthFix" />
+    <view class="hero-wrap">
+      <swiper
+        v-if="banners.length > 1"
+        class="hero-swiper"
+        autoplay
+        circular
+        :interval="4500"
+        :duration="450"
+        @change="onBannerChange"
+      >
+        <swiper-item v-for="b in banners" :key="b.id" class="hero-slide" @click="onTapBanner(b)">
+          <image class="hero-img" :src="bannerImg(b.image)" mode="aspectFill" />
+        </swiper-item>
+      </swiper>
+      <image
+        v-else
+        class="hero"
+        :src="bannerImg(banners[0]?.image || DEFAULT_HERO)"
+        mode="widthFix"
+        @click="banners[0] && onTapBanner(banners[0])"
+      />
+      <view v-if="banners.length > 1" class="hero-dots">
+        <view v-for="(b, idx) in banners" :key="b.id" :class="['hero-dot', idx === bannerIdx ? 'active' : '']" />
+      </view>
+    </view>
     <view class="header" :style="{ paddingTop: `${navTop}px` }">
       <view class="title-row" :style="{ height: `${navHeight}px` }">
         <view class="weather-box">
-          <text class="weather-ico">{{ weather.icon }}</text>
+          <image v-if="isSunnyWeather" class="weather-sun" src="/addon/baijia_tools/static/design/weather-sun.png" mode="aspectFit" />
+          <text v-else class="weather-ico">{{ weather.icon }}</text>
           <view class="weather-meta">
             <text class="weather-temp">{{ weather.temp !== null ? `${weather.temp}°` : '的确省' }}</text>
             <text class="weather-desc">{{ weather.text ? `${weather.text} ｜ ${guide}` : guide }}</text>
@@ -21,7 +46,7 @@
         </picker>
         <view class="search" @click="browse(true)">
           <image class="search-icon" src="/addon/baijia_tools/static/design/icon-search.png" />
-          <text>搜索商品、品牌和服务</text>
+          <text>请输入搜索关键词</text>
         </view>
       </view>
     </view>
@@ -42,13 +67,13 @@
         <view class="entry entry-food" @click="openService('bawangcan')">
           <text class="entry-title">霸王餐</text>
           <text class="entry-sub">0元抢大餐</text>
-          <text class="entry-go">去看看</text>
+          <text class="entry-go">GO</text>
           <image class="entry-art" src="/addon/baijia_tools/static/design/card-bawangcan.png" mode="aspectFit" />
         </view>
         <view class="entry entry-movie" @click="openService('movie')">
           <text class="entry-title">热门电影</text>
           <text class="entry-sub">特惠看大片</text>
-          <text class="entry-go">去看看</text>
+          <text class="entry-go">GO</text>
           <image class="entry-art" src="/addon/baijia_tools/static/design/card-movie.png" mode="aspectFit" />
         </view>
       </view>
@@ -72,10 +97,9 @@ let startupLocRequested = false
 import { computed, ref, watch } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import ProductFeed from '../../components/product-feed.vue'
-import { getAddressByLatlng } from '@/app/api/system'
 import { saveInviteReferrer } from '@/utils/interceptor'
 import { enterShop, parseInviteMid } from '../../lib/shop-entry.mjs'
-import useSystemStore from '@/stores/system'
+import { img } from '@/utils/common'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { HOME_GRID, getService } from '../../lib/services.mjs'
@@ -83,13 +107,50 @@ import { buildShareAppPayload } from '@/utils/shareConfig'
 import { queryWeappNeedAuthorization, syncWeappPrivacyAfterNativeConsent } from '@/utils/privacyConsent'
 import { dailyCopy } from '../../lib/daily-copy.mjs'
 import { openService } from '../../lib/launch.js'
+import { getSavedCity, markManualCity, readSavedCoords, syncCityFromCoords, isCitySyncedFromGps } from '../../lib/location.js'
 import request from '@/utils/request'
+
+const DEFAULT_HERO = '/addon/baijia_tools/static/design/hero.png'
+const banners = ref([])
+const bannerIdx = ref(0)
+let bannerLoadedAt = 0
+
+function bannerImg(src) {
+  if (!src) return DEFAULT_HERO
+  if (src.startsWith('/addon/') || src.startsWith('http://') || src.startsWith('https://')) return src
+  return img(src)
+}
+
+function loadBanners(force = false) {
+  if (!force && bannerLoadedAt && (Date.now() - bannerLoadedAt) < 60 * 1000) return
+  request.get('baijia_tools/home/banners', {}, { showErrorMessage: false })
+    .then(({ data }) => {
+      bannerLoadedAt = Date.now()
+      const items = Array.isArray(data?.items) ? data.items.filter((b) => b && b.image) : []
+      banners.value = items
+      if (bannerIdx.value >= items.length) bannerIdx.value = 0
+    })
+    .catch(() => {})
+}
+
+function onBannerChange(e) {
+  bannerIdx.value = Number(e?.detail?.current) || 0
+}
+
+function onTapBanner(b) {
+  if (!b || !b.link_type || b.link_type === 'none') return
+  if (b.link_type === 'service' && b.target) {
+    openService(b.target)
+  } else if (b.link_type === 'page' && b.target) {
+    uni.navigateTo({ url: b.target })
+  } else if (b.link_type === 'miniProgram' && b.app_id) {
+    uni.navigateToMiniProgram({ appId: b.app_id, path: b.target || '' })
+  }
+}
 
 const guide = ref(dailyCopy())
 const weather = ref({ temp: null, text: '', icon: '☀️' })
-onShow(() => {
-  guide.value = dailyCopy()
-})
+const isSunnyWeather = computed(() => !weather.value.text || weather.value.text.includes('晴'))
 const grid = HOME_GRID.map(getService)
 
 // Custom nav bar: line the title up with the WeChat capsule button.
@@ -101,9 +162,7 @@ const capsule = uni.getMenuButtonBoundingClientRect()
 if (capsule && capsule.height) { navHeight = capsule.height + (capsule.top - navTop) * 2 }
 // #endif
 
-const systemStore = useSystemStore()
-const savedCity = uni.getStorageSync('baijia_meituan_city')
-const city = ref(cityData.find(c => c.id === (savedCity || 'WKV2HMXUEK634WP64CUCUQGM64')) || cityData[0])
+const city = ref(getSavedCity())
 let weatherVersion = 0
 function loadWeather(cityName) {
   const v = ++weatherVersion
@@ -127,6 +186,22 @@ function resetPicker() {
   pickerValue.value = [provinces.indexOf(city.value.province), cities.findIndex(c => c.id === city.value.id)]
 }
 resetPicker()
+function applyCity(next) {
+  if (!next || next.id === city.value?.id) return
+  city.value = next
+  resetPicker()
+}
+function syncSavedCity() {
+  applyCity(getSavedCity())
+  if (!isCitySyncedFromGps()) {
+    const coords = readSavedCoords()
+    if (coords) {
+      syncCityFromCoords(coords.latitude, coords.longitude).then((matched) => {
+        if (matched) applyCity(matched)
+      })
+    }
+  }
+}
 function changeColumn({ detail }) {
   const value = Number(detail.value)
   if (Number(detail.column) === 0 && provinces[value]) pickerValue.value = [value, 0]
@@ -137,7 +212,7 @@ function changeCity({ detail }) {
   const next = cityData.filter(c => c.province === provinces[province])[index]
   if (!next) return resetPicker()
   city.value = next
-  uni.setStorageSync('baijia_meituan_city', city.value.id)
+  markManualCity(city.value.id)
   resetPicker()
 }
 function browse(search) {
@@ -151,20 +226,8 @@ function requestStartupLocation() {
       type: 'gcj02',
       success: async ({ latitude, longitude }) => {
         syncWeappPrivacyAfterNativeConsent(privacyNeededBefore)
-        try {
-          uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() })
-        } catch {}
-        if (uni.getStorageSync('baijia_meituan_city')) return
-        try {
-          const { data } = await getAddressByLatlng({ latlng: latitude + ',' + longitude }, false)
-          const match = cityData.find(c => c.name === data?.city && (!data.province || c.province === data.province))
-            || cityData.find(c => c.name === data?.province && c.province === c.name)
-          if (match && !uni.getStorageSync('baijia_meituan_city')) {
-            city.value = match
-            uni.setStorageSync('baijia_meituan_city', match.id)
-            resetPicker()
-          }
-        } catch { /* Manual selection remains available. */ }
+        const matched = await syncCityFromCoords(latitude, longitude)
+        if (matched) applyCity(matched)
       },
       fail: () => {
         // User declined or location unavailable; manual city picker remains available.
@@ -176,8 +239,15 @@ function requestStartupLocation() {
 onLoad(query => {
   saveInviteReferrer(parseInviteMid(query))
   enterShop(query)
+  loadBanners(true)
   requestStartupLocation()
   if (query?.search) browse(true)
+})
+
+onShow(() => {
+  guide.value = dailyCopy()
+  syncSavedCity()
+  loadBanners(false)
 })
 
 onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index'))
@@ -186,16 +256,24 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 <style scoped>
 @import "../../styles/base.css";
 .home { position: relative; min-height: 100vh; background: #fffaf0; color: #202120; font-size: 28rpx; padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
-.hero { position: absolute; top: 0; left: 0; width: 750rpx; }
-.header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding-left: 32rpx; padding-right: 32rpx; }
-.title-row { display: flex; align-items: center; max-width: calc(100% - 190rpx); }
+.hero-wrap { position: absolute; top: 0; left: 0; width: 750rpx; height: 700rpx; overflow: hidden; }
+.hero { display: block; width: 750rpx; }
+.hero-swiper { width: 750rpx; height: 700rpx; }
+.hero-slide { width: 750rpx; height: 700rpx; }
+.hero-img { display: block; width: 750rpx; height: 700rpx; }
+.hero-dots { position: absolute; left: 32rpx; bottom: 164rpx; z-index: 2; display: flex; align-items: center; gap: 10rpx; }
+.hero-dot { width: 12rpx; height: 10rpx; border-radius: 999rpx; background: rgba(32, 33, 32, .22); transition: width .2s ease, background .2s ease; }
+.hero-dot.active { width: 32rpx; background: #202120; }
+.header { position: absolute; top: 0; left: 0; right: 0; z-index: 2; padding-left: 32rpx; padding-right: 32rpx; pointer-events: none; }
+.title-row { display: flex; align-items: center; max-width: calc(100% - 190rpx); pointer-events: auto; }
 .weather-box { display: flex; align-items: center; min-width: 0; gap: 12rpx; }
+.weather-sun { width: 52rpx; height: 52rpx; flex-shrink: 0; }
 .weather-ico { font-size: 42rpx; line-height: 1; flex-shrink: 0; }
 .weather-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .weather-temp { font-size: 30rpx; font-weight: 800; color: #202120; }
 .weather-desc { font-size: 21rpx; color: #53584c; margin-top: 2rpx; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-badge { width: 88rpx; height: 88rpx; margin: 6rpx 0; border-radius: 26rpx; color: #fff; font-size: 38rpx; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 6rpx 16rpx rgba(0, 0, 0, .08); }
-.search-row { display: flex; align-items: center; gap: 20rpx; margin-top: 12rpx; }
+.search-row { display: flex; align-items: center; gap: 20rpx; margin-top: 12rpx; pointer-events: auto; }
 .city { display: flex; align-items: center; }
 .city-icon { width: 32rpx; height: 32rpx; }
 .city-name { font-size: 28rpx; font-weight: 600; margin: 0 6rpx; max-width: 160rpx; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -223,7 +301,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .entry-movie { background: linear-gradient(135deg, #d7fcfd, #f2fffd); }
 .entry-title { display: block; font-size: 34rpx; font-weight: 800; }
 .entry-sub { display: block; font-size: 20rpx; color: #8a8c88; margin-top: 4rpx; }
-.entry-go { display: inline-block; margin-top: 12rpx; padding: 0 16rpx; height: 32rpx; line-height: 32rpx; border-radius: 16rpx; background: #202120; color: #fff; font-size: 20rpx; font-weight: 800; }
+.entry-go { display: inline-block; margin-top: 14rpx; padding: 0 22rpx; height: 36rpx; line-height: 36rpx; border-radius: 18rpx; background: #202120; color: #fff; font-size: 22rpx; font-weight: 800; letter-spacing: 1rpx; }
 .entry-art { position: absolute; right: -8rpx; top: -24rpx; width: 208rpx; height: 208rpx; }
 .section-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 40rpx; }
 .section-name { display: flex; align-items: center; font-size: 34rpx; font-weight: 800; }

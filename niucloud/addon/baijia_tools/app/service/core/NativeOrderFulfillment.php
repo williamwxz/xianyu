@@ -1,8 +1,10 @@
 <?php
 namespace addon\baijia_tools\app\service\core;
 
+use app\dict\member\MemberAccountTypeDict;
 use app\dict\pay\OnlinePayDict;
 use app\dict\pay\PayDict;
+use app\service\core\member\CoreMemberAccountService;
 use app\service\core\pay\CorePayEventService;
 use app\service\core\pay\CorePayService;
 use core\exception\ApiException;
@@ -15,7 +17,50 @@ use think\facade\Log;
 abstract class NativeOrderFulfillment
 {
     protected const PENDING_LIMIT = PHP_INT_MAX;
+    protected const GROWTH_TYPE = '';
+    protected const GROWTH_LABEL = '';
     public function __construct(protected ?NativeTradeGateway $gateway = null, private ?CorePayEventService $wechat = null) {}
+
+    public static function calcGrowthPoints(int $amountFen): int
+    {
+        return $amountFen > 0 ? max(1, (int)round($amountFen / 100)) : 0;
+    }
+
+    protected function creditGrowth(int $siteId, int $memberId, int $points, string $fromType, string $memo, int $orderId): bool
+    {
+        $exists = Db::name('member_account_log')
+            ->where([
+                'site_id' => $siteId,
+                'member_id' => $memberId,
+                'account_type' => MemberAccountTypeDict::GROWTH,
+                'from_type' => $fromType,
+                'related_id' => $orderId,
+            ])
+            ->find();
+        if ($exists) return true;
+        (new CoreMemberAccountService())->addLog($siteId, $memberId, MemberAccountTypeDict::GROWTH, $points, $fromType, $memo, $orderId);
+        return true;
+    }
+
+    protected function awardOrderGrowth(array $row, array &$payload): int
+    {
+        $fromType = (string)static::GROWTH_TYPE;
+        if ($fromType === '' || !empty($payload['growth_awarded_at'])) {
+            return (int)($payload['growth_awarded'] ?? 0);
+        }
+        $points = max(0, (int)($payload['growth_points'] ?? self::calcGrowthPoints((int)($row['amount_fen'] ?? 0))));
+        if ($points <= 0) return 0;
+        $memo = (string)(static::GROWTH_LABEL ?: '订单完成成长值') . ' ' . (string)($row['sn'] ?? '');
+        if ($this->creditGrowth((int)$row['site_id'], (int)$row['member_id'], $points, $fromType, trim($memo), (int)$row['id'])) {
+            $payload['growth_awarded'] = $points;
+            $payload['growth_awarded_at'] = time();
+            Db::name(static::TABLE)->where('id', $row['id'])->update([
+                'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
+            ]);
+            return $points;
+        }
+        return 0;
+    }
 
     protected function orderGateway(int $site, array $payload): NativeTradeGateway
     {
@@ -199,6 +244,8 @@ abstract class NativeOrderFulfillment
         if (($result['state'] ?? '') === 'issued') $result['next_check'] = time()+600;
         $saved = $save($result);
         if ($saved && $prevState !== 'issued' && ($result['state'] ?? '') === 'issued') {
+            try { $this->awardOrderGrowth($row, $payload); }
+            catch (\Throwable $e) { Log::warning(sprintf('Native order %s growth award failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
             try { $this->onOrderIssued($row, $payload, $result); }
             catch (\Throwable $e) { Log::warning(sprintf('Native order %s onOrderIssued hook failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
         }

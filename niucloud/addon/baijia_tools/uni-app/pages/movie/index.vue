@@ -127,6 +127,7 @@ import { onLoad } from '@dcloudio/uni-app'
 import cities from '../../lib/meituan-cities.json'
 import request from '@/utils/request'
 import BjNav from '../../components/bj-nav.vue'
+import { markManualCity } from '../../lib/location.js'
 
 const cityIndex = ref(0)
 const city = computed(() => cities[cityIndex.value])
@@ -168,7 +169,7 @@ function changeCity({ detail }) {
   if (!cities[detail.value]) return
   version++
   cityIndex.value = Number(detail.value)
-  uni.setStorageSync('baijia_meituan_city', city.value.id)
+  markManualCity(city.value.id)
   list.value = []
   page = 1
   more.value = false

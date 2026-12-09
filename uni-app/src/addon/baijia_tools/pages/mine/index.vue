@@ -214,7 +214,9 @@ onShow(() => {
   request.get('baijia_tools/cps/summary', {}, { showErrorMessage: false })
     .then((res) => {
       const d = res.data || {}
-      savedTotal.value = Number(d.credited || 0) + Number(d.pending || 0)
+      savedTotal.value = d.total_saved !== undefined && d.total_saved !== null
+        ? Number(d.total_saved)
+        : Number(d.credited || 0) + Number(d.pending || 0)
     })
     .catch(() => {})
   if (!levelsLoad) {

@@ -61,6 +61,7 @@ import { img } from '@/utils/common'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { openService } from '../../lib/launch.js'
+import { markManualCity } from '../../lib/location.js'
 import ProductFeed from '../../components/product-feed.vue'
 import { getService } from '../../lib/services.mjs'
 
@@ -104,7 +105,7 @@ function onCityChange(e) {
   if (Number.isNaN(idx) || !cityData[idx]) return
   cityIndex.value = idx
   cityId.value = cityData[idx].id
-  uni.setStorageSync('baijia_meituan_city', cityData[idx].id)
+  markManualCity(cityData[idx].id)
 }
 
 onLoad(() => {

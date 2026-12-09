@@ -19,6 +19,8 @@ Route::group('baijia_tools', function () {
     Route::get('jtk/acts', 'addon\baijia_tools\app\api\controller\Jtk@acts');
     Route::get('jtk/link', 'addon\baijia_tools\app\api\controller\Jtk@link');
     Route::get('weather', 'addon\baijia_tools\app\api\controller\Weather@current');
+    Route::get('location/city', 'addon\baijia_tools\app\api\controller\Location@city');
+    Route::get('home/banners', 'addon\baijia_tools\app\api\controller\HomeBanner@index');
 })->middleware(ApiChannel::class)
     ->middleware(ApiCheckToken::class, false)
     ->middleware(ApiLog::class);

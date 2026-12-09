@@ -32,8 +32,18 @@ class MovieOrderService extends NativeOrderService
         $info = $quote['show'];
         $params = $quote['params'] + ['third_orderid'=>$sn, 'uid'=>$this->uid(), 'phone'=>$args['phone'], 'acceptChangeSeat'=>'0',
             'cinemaInfo'=>json_encode([$info['cinema'],$info['hall'],$info['version'],$info['time'],'',$info['film'],'','',''], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)];
+        $origFen = max((int)$quote['fen'], (int)($info['market_fen'] ?? 0) * count($ids));
+        $savedFen = max(0, $origFen - (int)$quote['fen']);
+        $growthPoints = MovieFulfillment::calcGrowthPoints((int)$quote['fen']);
         $row = ['site_id'=>$this->site_id, 'member_id'=>$this->member_id, 'request_key'=>$key, 'sn'=>$sn, 'amount_fen'=>$quote['fen'],
-            'expires_at'=>min(time()+900,$info['until']), 'payload'=>json_encode(['film_id'=>$args['film'], 'show'=>$info, 'params'=>$params], JSON_THROW_ON_ERROR)];
+            'expires_at'=>min(time()+900,$info['until']), 'payload'=>json_encode([
+                'film_id'=>$args['film'],
+                'show'=>$info,
+                'params'=>$params,
+                'orig_fen'=>$origFen,
+                'saved_fen'=>$savedFen,
+                'growth_points'=>$growthPoints,
+            ], JSON_THROW_ON_ERROR)];
         return $this->saveQuote($row, $key);
     }
 
@@ -51,9 +61,19 @@ class MovieOrderService extends NativeOrderService
         $state = $row['state'];
         if ($state === 'quoted' && $row['expires_at'] <= time()) $state = 'expired';
         if ($state === 'paying' && $row['expires_at'] <= time()) $state = 'payment_check';
+        $amountFen = (int)$row['amount_fen'];
+        $origFen = (int)($p['orig_fen'] ?? 0);
+        $savedFen = (int)($p['saved_fen'] ?? max(0, $origFen - $amountFen));
+        $growthPoints = (int)($p['growth_awarded'] ?? $p['growth_points'] ?? MovieFulfillment::calcGrowthPoints($amountFen));
         return ['id'=>$row['sn'],'title'=>$p['show']['film'],'cinema'=>$p['show']['cinema'],'time'=>$p['show']['time'],
             'seat'=>$p['params']['seat'],'state'=>$state,'status'=>MovieFulfillment::LABELS[$state],
-            'amount'=>number_format($row['amount_fen']/100,2,'.',''), 'expires_at'=>$row['expires_at'],
+            'amount'=>number_format($amountFen/100,2,'.',''),
+            'orig_amount'=>$origFen > $amountFen ? number_format($origFen/100,2,'.','') : '',
+            'saved_fen'=>$savedFen,
+            'saved_amount'=>number_format($savedFen/100,2,'.',''),
+            'growth_points'=>$growthPoints,
+            'growth_awarded'=>!empty($p['growth_awarded_at']),
+            'expires_at'=>$row['expires_at'],
             'can_pay'=>in_array($state,['quoted','paying'],true) && $row['expires_at'] > time() && MovieGateway::approved($row['sn']),
             'tickets'=>$state === 'issued' ? json_decode($row['tickets'],true) : null];
     }

@@ -90,7 +90,35 @@ class KfcGateway extends NativeTradeGateway
         $amount = (string)($response['totalAmount'] ?? '');
         if (!preg_match('/^[0-9]{1,6}(?:\.[0-9]{1,2})?$/D', $amount) || (float)$amount <= 0)
             throw new ApiException('暂时无法确认餐品金额');
-        return ['fen' => (int)round((float)$amount * 100), 'name' => $name, 'address' => $address, 'summary' => implode('、', $summary)];
+        $fen = (int)round((float)$amount * 100);
+        $origFen = self::extractOriginalFen($response, $fen);
+        return ['fen' => $fen, 'orig_fen' => $origFen, 'name' => $name, 'address' => $address, 'summary' => implode('、', $summary)];
+    }
+
+    private static function extractOriginalFen(array $response, int $paidFen): int
+    {
+        foreach (['totalOriginalAmount', 'originalTotalAmount', 'totalOrgPrice', 'orgTotalAmount', 'originalAmount', 'marketTotalAmount'] as $k) {
+            if (is_numeric($response[$k] ?? null) && (float)$response[$k] > 0) {
+                $cand = (int)round((float)$response[$k] * 100);
+                if ($cand >= $paidFen) return $cand;
+            }
+        }
+        $sum = 0;
+        $hasOrig = false;
+        foreach ($response['goods'] ?? [] as $g) {
+            if (!is_array($g)) continue;
+            $qty = max(1, (int)($g['num'] ?? $g['itemCount'] ?? $g['quantity'] ?? 1));
+            $unit = null;
+            foreach (['orgPrice', 'originalPrice', 'marketPrice', 'originPrice', 'price'] as $pk) {
+                if (is_numeric($g[$pk] ?? null) && (float)$g[$pk] > 0) {
+                    $unit = (float)$g[$pk];
+                    if ($pk !== 'price') $hasOrig = true;
+                    break;
+                }
+            }
+            if ($unit !== null) $sum += (int)round($unit * 100) * $qty;
+        }
+        return ($hasOrig && $sum >= $paidFen) ? $sum : $paidFen;
     }
 
     public static function brandCart(string $brand, array $cart): array
@@ -219,7 +247,8 @@ class KfcGateway extends NativeTradeGateway
         $amount = (string)($response['totalAmount'] ?? '');
         if (!preg_match('/^[0-9]{1,6}(?:\.[0-9]{1,2})?$/D',$amount) || (float)$amount <= 0)
             throw new ApiException('暂时无法确认餐品金额');
-        return ['fen'=>(int)round((float)$amount*100),'name'=>$response['name'],'address'=>$response['address'],'summary'=>implode('、',$summary)];
+        $fen = (int)round((float)$amount * 100);
+        return ['fen'=>$fen,'orig_fen'=>self::extractOriginalFen($response, $fen),'name'=>$response['name'],'address'=>$response['address'],'summary'=>implode('、',$summary)];
     }
 
     public static function encode(array $goods): string

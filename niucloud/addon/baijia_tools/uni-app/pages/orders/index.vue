@@ -15,8 +15,8 @@
 
     <view class="body">
       <view v-if="source === 'all' || source === 'cps'" class="summary-card">
+        <view class="sum-col"><text class="sum-num">{{ money(summary.total_saved ?? (summary.credited !== undefined ? Number(summary.credited || 0) + Number(summary.pending || 0) : null)) }}</text><text class="sum-lbl">累计已省</text></view>
         <view class="sum-col"><text class="sum-num">{{ money(summary.credited) }}</text><text class="sum-lbl">已到账返利</text></view>
-        <view class="sum-col"><text class="sum-num">{{ money(summary.pending) }}</text><text class="sum-lbl">待到账返利</text></view>
         <view class="sum-col"><text class="sum-num">{{ summary.order_count ?? '--' }}</text><text class="sum-lbl">有效订单</text></view>
       </view>
 

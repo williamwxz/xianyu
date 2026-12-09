@@ -11,6 +11,8 @@ class KfcFulfillment extends NativeOrderFulfillment
     protected const GATEWAY = KfcGateway::class;
     protected const CREATE_METHOD = 'orderpay';
     protected const PENDING_LIMIT = 7200;
+    protected const GROWTH_TYPE = 'baijia_dining_order';
+    protected const GROWTH_LABEL = '在线点餐成长值';
     public const LABELS = ['quoted'=>'待确认付款','expired'=>'报价已过期','payment_check'=>'正在核对付款','paying'=>'等待微信支付确认',
         'submitting'=>'正在核对下单结果','pending'=>'等待取餐码','issued'=>'已出取餐码','refund'=>'退款处理中','refunded'=>'已原路退款','review'=>'商户核实中'];
 
