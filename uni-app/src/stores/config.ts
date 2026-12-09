@@ -62,7 +62,7 @@ const useConfigStore = defineStore('config', {
             tabbarList: {},
             tabbar: null,
             addon: '',
-            themeColor: ''
+            themeColor: { ...MOONVY_THEME_OVERRIDES }
         }
     },
     actions: {
@@ -86,18 +86,20 @@ const useConfigStore = defineStore('config', {
                 this.login.desc = res.data.desc // 描述
             })
         },
-        // 获取主色调（统一锁定为 Moonvy 品牌色板，避免后端默认商务蓝覆盖）
+        // 获取主色调（纯读取、禁止在渲染期间修改 reactive 状态，避免 Vue 3 无限重渲染白屏）
         getThemeColor() {
-            let themeColorStorage = uni.getStorageSync('current_theme_color');
-            if (!this.themeColor && themeColorStorage) {
-                try {
-                    this.themeColor = JSON.parse(themeColorStorage);
-                } catch {
-                    this.themeColor = {};
+            let raw: any = this.themeColor;
+            if (!raw || typeof raw !== 'object') {
+                const themeColorStorage = uni.getStorageSync('current_theme_color');
+                if (themeColorStorage) {
+                    try {
+                        raw = JSON.parse(themeColorStorage);
+                    } catch {
+                        raw = {};
+                    }
                 }
             }
-            const merged = applyMoonvyTheme(this.themeColor);
-            this.themeColor = merged;
+            const merged = applyMoonvyTheme(raw);
             let style = '';
             for (let k in merged) {
                 style += `${ k }:${ merged[k] };`;
