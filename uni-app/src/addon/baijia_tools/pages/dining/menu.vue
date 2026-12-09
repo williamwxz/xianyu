@@ -1,26 +1,39 @@
 <template>
   <view class="menu-page">
+    <!-- 自定义顶部导航：返回 + 圆形搜索按钮（对齐 Moonvy 自助点餐页） -->
+    <view class="nav-bar" :style="{ paddingTop: `${navTop}px`, paddingRight: `${capsulePad}px` }">
+      <view class="nav-inner" :style="{ height: `${navHeight}px` }">
+        <view class="nav-back" @click="goBack">
+          <text class="nc-iconfont nc-icon-zuoV6xx nav-back-ico"></text>
+        </view>
+        <view v-if="store && searchOpen" class="nav-search-box">
+          <image class="nav-search-ico" src="/addon/baijia_tools/static/design/icon-search.png" mode="aspectFit" />
+          <input v-model="searchKeyword" class="nav-search-in" placeholder="搜索餐品" confirm-type="search" focus />
+          <text class="nav-search-close" @click="closeSearch">×</text>
+        </view>
+        <view v-else class="nav-spacer"></view>
+        <view v-if="store && !searchOpen" class="search-circle" @click="searchOpen = true">
+          <image class="search-circle-ico" src="/addon/baijia_tools/static/design/icon-search.png" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+
     <view v-if="loading" class="state-box">正在加载门店菜单…</view>
     <view v-else-if="error" class="state-box">
       <text>菜单加载失败</text>
       <button class="retry" @click="load">点击重试</button>
     </view>
     <template v-else-if="store">
-      <view class="notice-bar">
-        <text class="nc-iconfont nc-icon-xiaoxiV6xx notice-ico"></text>
-        <text class="notice-txt">提前10分钟下单，凭取餐码到店取餐，本服务为第三方点餐，如有问题请联系客服</text>
-      </view>
       <view class="store-head" @click="changeStore">
-        <image v-if="brandInfo?.img" class="brand-ico" :src="`/addon/baijia_tools/static/design/${brandInfo.img}`" mode="aspectFit" />
-        <text v-else class="brand-fallback">{{ brandName.slice(0, 1) }}</text>
         <view class="store-meta">
           <view class="store-title-row">
+            <image class="store-pin" src="/addon/baijia_tools/static/design/icon-location.png" mode="aspectFit" />
             <text class="store-title">{{ store.name }}</text>
             <text class="store-arr">›</text>
           </view>
           <text v-if="store.address" class="store-addr">{{ store.address }}</text>
         </view>
-        <text class="meal-pill">{{ store.open ? '正餐' : '休息中' }}</text>
+        <text :class="['meal-pill', !store.open ? 'is-off' : '']">{{ store.open ? '正餐' : '休息中' }}</text>
       </view>
 
       <view v-if="!store.open" class="state-box">门店休息中，请返回选择其他门店</view>
@@ -32,9 +45,16 @@
         :source="source"
         :city="params.city"
         :store="store.id"
+        :store-name="store.name"
+        :store-address="store.address || ''"
+        :brand-name="brandName || '肯德基'"
         :brand-icon="brandInfo?.img || ''"
+        :search-keyword="searchKeyword"
+        :nav-top="navTop"
+        :nav-height="navHeight"
         :privacy-ready="privacyReady"
         @need-privacy="openPrivacy"
+        @clear-search="closeSearch"
       />
       <DiningCart
         v-else-if="isNativeBrand"
@@ -44,9 +64,16 @@
         :source="source"
         :city="params.city"
         :store="store.id"
+        :store-name="store.name"
+        :store-address="store.address || ''"
+        :brand-name="brandName"
         :brand-icon="brandInfo?.img || ''"
+        :search-keyword="searchKeyword"
+        :nav-top="navTop"
+        :nav-height="navHeight"
         :privacy-ready="privacyReady"
         @need-privacy="openPrivacy"
+        @clear-search="closeSearch"
       />
     </template>
     <!-- #ifdef MP-WEIXIN -->
@@ -73,11 +100,39 @@ const error = ref(false)
 const brandName = ref('')
 const brandInfo = ref(null)
 const isNativeBrand = ref(false)
+const searchOpen = ref(false)
+const searchKeyword = ref('')
 const wxPrivacyPopupRef = ref(null)
 const kfcCartRef = ref(null)
 const diningCartRef = ref(null)
 const privacyReady = ref(false)
-let params
+let params = {}
+
+const sys = uni.getSystemInfoSync()
+const navTop = ref(sys.statusBarHeight || 20)
+const navHeight = ref(44)
+const capsulePad = ref(16)
+// #ifdef MP-WEIXIN
+try {
+  const rect = uni.getMenuButtonBoundingClientRect()
+  if (rect && rect.height) {
+    navTop.value = rect.top
+    navHeight.value = rect.height
+    capsulePad.value = Math.max(16, (sys.windowWidth || 375) - rect.left + 10)
+  }
+} catch {}
+// #endif
+
+function closeSearch() {
+  searchKeyword.value = ''
+  searchOpen.value = false
+}
+
+function goBack() {
+  const pages = getCurrentPages()
+  if (pages.length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/addon/baijia_tools/pages/home/index' })
+}
 
 function openPrivacy() {
   clearPrivacyAccepted()
@@ -112,7 +167,9 @@ async function load() {
 }
 
 function changeStore() {
-  uni.navigateBack()
+  const pages = getCurrentPages()
+  if (pages.length > 1) uni.navigateBack()
+  else uni.redirectTo({ url: `/addon/baijia_tools/pages/dining/brand?brand=${params.brand || 'mcdonalds'}&choose=1` })
 }
 
 onLoad(query => {
@@ -125,26 +182,35 @@ onLoad(query => {
   isNativeBrand.value = NATIVE_BRANDS.has(params.brand)
   brandInfo.value = getService(params.brand)
   brandName.value = brandInfo.value?.name || ''
-  uni.setNavigationBarTitle({ title: '自助点餐' })
   load()
 })
 </script>
 
 <style scoped>
-.menu-page { height: 100vh; display: flex; flex-direction: column; background: #fff; color: #202120; overflow: hidden; }
-.notice-bar { flex-shrink: 0; display: flex; align-items: center; gap: 10rpx; padding: 14rpx 24rpx; background: #fef8d6; }
-.notice-ico { font-size: 26rpx; color: #a67c2e; flex-shrink: 0; }
-.notice-txt { flex: 1; min-width: 0; font-size: 22rpx; color: #a67c2e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.store-head { flex-shrink: 0; display: flex; align-items: center; gap: 18rpx; padding: 22rpx 24rpx; background: #fff; border-bottom: 1rpx solid #f2f2f0; }
-.brand-ico { width: 76rpx; height: 76rpx; border-radius: 18rpx; background: #fffbe6; padding: 8rpx; box-sizing: border-box; flex-shrink: 0; }
-.brand-fallback { width: 68rpx; height: 68rpx; line-height: 68rpx; text-align: center; border-radius: 18rpx; background: #f4f5f0; font-size: 30rpx; font-weight: 800; flex-shrink: 0; }
+.menu-page { height: 100vh; display: flex; flex-direction: column; background: #ffffff; color: #202120; overflow: hidden; }
+.nav-bar { flex-shrink: 0; background: #ffffff; padding-left: 20rpx; padding-bottom: 10rpx; box-sizing: border-box; }
+.nav-inner { display: flex; align-items: center; gap: 14rpx; }
+.nav-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: flex-start; flex-shrink: 0; }
+.nav-back-ico { font-size: 38rpx; color: #161716; font-weight: 600; }
+.nav-spacer { flex: 1; }
+.search-circle { width: 62rpx; height: 62rpx; border-radius: 50%; border: 1.5rpx solid #e4e5e2; background: #ffffff; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.search-circle-ico { width: 28rpx; height: 28rpx; opacity: 0.72; }
+.nav-search-box { flex: 1; min-width: 0; height: 60rpx; padding: 0 18rpx; border-radius: 30rpx; background: #f4f5f4; display: flex; align-items: center; gap: 10rpx; }
+.nav-search-ico { width: 26rpx; height: 26rpx; opacity: 0.45; flex-shrink: 0; }
+.nav-search-in { flex: 1; min-width: 0; height: 100%; font-size: 25rpx; color: #202120; }
+.nav-search-close { padding: 0 6rpx; font-size: 32rpx; color: #8c8f88; line-height: 1; }
+
+.store-head { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; padding: 14rpx 28rpx 22rpx; background: #ffffff; }
 .store-meta { flex: 1; min-width: 0; }
-.store-title-row { display: flex; align-items: center; gap: 6rpx; }
-.store-title { font-size: 31rpx; font-weight: 800; color: #202120; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.store-arr { font-size: 30rpx; color: #999; flex-shrink: 0; }
-.store-addr { display: block; margin-top: 4rpx; font-size: 22rpx; color: #8c8f88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.meal-pill { flex-shrink: 0; padding: 8rpx 20rpx; border-radius: 24rpx; background: #d4fa20; color: #202120; font-size: 22rpx; font-weight: 700; }
-.state-box { padding: 120rpx 32rpx; text-align: center; color: #8c8f88; font-size: 26rpx; }
-.retry { margin: 24rpx auto 0; padding: 0 36rpx; width: fit-content; height: 68rpx; line-height: 68rpx; border-radius: 34rpx; background: #202120; color: #d4fa20; font-size: 26rpx; font-weight: 600; }
+.store-title-row { display: flex; align-items: center; gap: 8rpx; }
+.store-pin { width: 28rpx; height: 28rpx; flex-shrink: 0; }
+.store-title { font-size: 33rpx; font-weight: 800; color: #161716; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.store-arr { font-size: 30rpx; color: #8c8f88; flex-shrink: 0; line-height: 1; }
+.store-addr { display: block; margin-top: 6rpx; padding-left: 36rpx; font-size: 22rpx; color: #8c8f88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meal-pill { flex-shrink: 0; padding: 12rpx 28rpx; border-radius: 999rpx; background: #d4fa20; color: #161716; font-size: 24rpx; font-weight: 700; line-height: 1; }
+.meal-pill.is-off { background: #eff0ec; color: #8c8f88; }
+
+.state-box { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; color: #8c8f88; font-size: 26rpx; }
+.retry { padding: 0 34rpx; height: 68rpx; line-height: 68rpx; border-radius: 34rpx; background: #202120; color: #eafb9d; font-size: 25rpx; font-weight: 700; }
 .retry::after { border: none; }
 </style>
