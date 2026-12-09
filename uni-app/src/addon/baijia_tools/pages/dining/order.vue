@@ -222,13 +222,33 @@ function askSubscribe(showFeedback = false) {
   // #endif
 }
 
+function utf8Bytes(str) {
+  const out = []
+  for (let i = 0; i < str.length; i++) {
+    let cp = str.charCodeAt(i)
+    if (cp < 0x80) {
+      out.push(cp)
+    } else if (cp < 0x800) {
+      out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f))
+    } else if (cp < 0xd800 || cp >= 0xe000) {
+      out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f))
+    } else {
+      i++
+      cp = 0x10000 + (((cp & 0x3ff) << 10) | (str.charCodeAt(i) & 0x3ff))
+      out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f))
+    }
+  }
+  return new Uint8Array(out)
+}
+
 function drawFallbackQr(code) {
   if (!code || order.value?.pickup_qr) {
     qrReady.value = false
     return
   }
   try {
-    const model = QRCode.create(String(code), { errorCorrectionLevel: 'M' })
+    // Pass Uint8Array bytes so qrcode never invokes TextEncoder (unavailable on iOS/Android WeChat JSC).
+    const model = QRCode.create([{ data: utf8Bytes(String(code)), mode: 'byte' }], { errorCorrectionLevel: 'M' })
     const count = model.modules.size
     const data = model.modules.data
     qrReady.value = true
