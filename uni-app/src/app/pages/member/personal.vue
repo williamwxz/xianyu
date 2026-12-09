@@ -28,8 +28,10 @@
                             <!-- #endif -->
 
                             <!-- #ifdef MP-WEIXIN -->
-                            <button class="bg-transparent w-[170rpx] p-[0] rounded-[100rpx] text-[var(--primary-color)] !border-[2rpx] !border-solid border-[var(--primary-color)] text-[24rpx] h-[54rpx] flex-center"
-                                open-type="getPhoneNumber" @getphonenumber="memberStore.bindMobile">{{ t('bindMobile') }}</button>
+                            <button v-if="privacyReady" class="bg-transparent w-[170rpx] p-[0] rounded-[100rpx] text-[var(--primary-color)] !border-[2rpx] !border-solid border-[var(--primary-color)] text-[24rpx] h-[54rpx] flex-center"
+                                open-type="getPhoneNumber" @getphonenumber="onPersonalBindMobile">{{ t('bindMobile') }}</button>
+                            <button v-else class="bg-transparent w-[170rpx] p-[0] rounded-[100rpx] text-[var(--primary-color)] !border-[2rpx] !border-solid border-[var(--primary-color)] text-[24rpx] h-[54rpx] flex-center"
+                                @click="openPhonePrivacy">{{ t('bindMobile') }}</button>
                             <!-- #endif -->
 
                         </view>
@@ -68,7 +70,7 @@
 
         <!-- #ifdef MP-WEIXIN -->
         <!-- 小程序隐私协议 -->
-        <wx-privacy-popup ref="wxPrivacyPopupRef"></wx-privacy-popup>
+        <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onPersonalBindMobile"></wx-privacy-popup>
         <!-- #endif -->
     </view>
 </template>
@@ -80,7 +82,8 @@ import useMemberStore from '@/stores/member'
 import { img, redirect, mobileConceal } from '@/utils/common'
 import { modifyMember } from '@/app/api/member'
 import { fetchBase64Image, uploadImage } from '@/app/api/system'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
+import { checkNeedPrivacyPrompt, clearPrivacyAccepted, isPrivacyDeniedDetail } from '@/utils/privacyConsent'
 import { getMemberFormRecord } from '@/app/api/diy'
 import personalFormDetail from '@/app/pages/member/components/personal_form_detail.vue'
 
@@ -88,6 +91,23 @@ const memberStore = useMemberStore()
 const info = computed(() => memberStore.info)
 
 const wxPrivacyPopupRef: any = ref(null)
+const privacyReady = ref(false)
+const openPhonePrivacy = () => {
+    wxPrivacyPopupRef.value?.openForPhone?.()
+}
+const onPersonalBindMobile = (e: any) => {
+    if (isPrivacyDeniedDetail(e?.detail)) {
+        clearPrivacyAccepted()
+        privacyReady.value = false
+        openPhonePrivacy()
+        return
+    }
+    memberStore.bindMobile(e)
+}
+
+onShow(() => {
+    checkNeedPrivacyPrompt((need: boolean) => { privacyReady.value = !need })
+})
 
 onLoad(() => {
     // #ifdef MP

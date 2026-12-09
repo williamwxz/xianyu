@@ -1,230 +1,324 @@
 <template>
-    <view @touchmove.prevent.stop>
-		<u-popup :show="showPop" type="bottom" @close="disPopUp">
-			<view class="privacy-popup-wrap">
-				<view class="p-[30rpx]">
-					<view class="privacy-title">用户隐私保护提示</view>
-					<view class="privacy-desc">感谢您使用本小程序，在使用前您应当阅读并同意<text class="privacy-link" @tap="openPrivacyContract">{{ privacyContractName }}</text>， 当点击同意并继续时，即表示您已理解并同意该条款内容，该条款将对您产生法律约束力；如您不同意，将无法继续使用小程序相关功能。</view>
-					<view class="privacy-button-flex">
-						<button class="privacy-button-btn bg-disagree" @tap="handleDisagree">拒绝</button>
-						<button id="agree-btn" class="privacy-button-btn bg-agree" open-type="agreePrivacyAuthorization" @agreeprivacyauthorization="handleAgree">同意</button>
-					</view>
-				</view>
-			</view>
-		</u-popup>
+    <view v-show="showPop" class="privacy-overlay" :class="{ 'is-hidden': !showPop }">
+        <view class="privacy-backdrop" @tap="handleDisagree" @touchmove.stop.prevent></view>
+        <view class="privacy-sheet" @tap.stop>
+            <view class="privacy-handle"></view>
+            <view class="privacy-head">
+                <view class="privacy-title">{{ policyTitle }}</view>
+                <view class="privacy-sub">
+                    {{ phoneMode ? '绑定手机号前请阅读以下隐私条款，点击底部「接受」后即可一键授权微信手机号；如拒绝，下次绑定将继续提示。' : '感谢您使用「的确省」，请阅读以下隐私条款，点击底部「接受」后继续使用相关功能。' }}
+                </view>
+            </view>
+
+            <scroll-view scroll-y class="privacy-scroll">
+                <view class="privacy-content">
+                    <rich-text :nodes="policyHtml"></rich-text>
+                    <view class="privacy-official-row" @tap="openPrivacyContract">
+                        <text class="privacy-link">查看微信官方{{ privacyContractName }} ›</text>
+                    </view>
+                </view>
+            </scroll-view>
+
+            <view class="privacy-footer">
+                <button class="privacy-button-btn bg-disagree" @tap="handleDisagree">拒绝</button>
+                <button
+                    v-if="phoneMode && canCouple"
+                    id="agree-btn"
+                    class="privacy-button-btn bg-agree"
+                    open-type="getPhoneNumber|agreePrivacyAuthorization"
+                    @agreeprivacyauthorization="handleAgreeForPhone"
+                    @getphonenumber="handlePhoneResult"
+                >接受</button>
+                <button
+                    v-else-if="phoneMode"
+                    id="agree-btn"
+                    class="privacy-button-btn bg-agree"
+                    open-type="getPhoneNumber"
+                    @getphonenumber="handlePhoneResult"
+                >接受</button>
+                <button
+                    v-else
+                    id="agree-btn"
+                    class="privacy-button-btn bg-agree"
+                    open-type="agreePrivacyAuthorization"
+                    @agreeprivacyauthorization="handleAgreeOnly"
+                >接受</button>
+            </view>
+        </view>
     </view>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import useConfigStore from "@/stores/config";
+import { ref, onMounted, onUnmounted } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import {
+    DEFAULT_PRIVACY_TITLE,
+    FALLBACK_PRIVACY_HTML,
+    clearPrivacyAccepted,
+    fetchPrivacyPolicy,
+    isPrivacyDeniedDetail,
+    markPrivacyAccepted,
+    registerPrivacyHandler,
+    resolvePendingPrivacy,
+    stylePrivacyHtml,
+    supportsCoupledPhonePrivacy,
+    unregisterPrivacyHandler,
+} from '@/utils/privacyConsent'
 
 const showPop = ref(false)
-const privacyAuthorization: any = ref(null)
+const phoneMode = ref(false)
+const canCouple = ref(supportsCoupledPhonePrivacy())
+const privacyContractName = ref('《用户隐私保护指引》')
+const policyTitle = ref(DEFAULT_PRIVACY_TITLE)
+const policyHtml = ref(stylePrivacyHtml(FALLBACK_PRIVACY_HTML))
 
-const privacyResolves = new Set()
-const closeOtherPagePopUpHooks = new Set()
+const emits = defineEmits(['agree', 'disagree', 'phone'])
 
-const privacyContractName = ref('用户隐私保护指引')
-
-const emits = defineEmits(['agree', 'disagree'])
-
-// 监听何时需要提示用户阅读隐私政策
-const init = () => {
-    if (wx.onNeedPrivacyAuthorization) {
-        wx.onNeedPrivacyAuthorization((resolve: any) => {
-            if (typeof privacyAuthorization.value === 'function') {
-                privacyAuthorization.value(resolve)
-            }
-        })
-    }
+const ensurePolicyLoaded = () => {
+    fetchPrivacyPolicy().then((res) => {
+        policyTitle.value = res.title
+        policyHtml.value = res.html
+    })
 }
 
-//初始化监听程序
-const curPageShow = () => {
-    privacyAuthorization.value = (resolve: any) => {
-        privacyResolves.add(resolve)
-        //打开弹窗
-        popUp()
-        // 额外逻辑：当前页面的隐私弹窗弹起的时候，关掉其他页面的隐私弹窗
-        closeOtherPagePopUp(disPopUp)
-    }
-    closeOtherPagePopUpHooks.add(disPopUp)
+const onNeedAuth = () => {
+    ensurePolicyLoaded()
+    showPop.value = true
+}
+
+const syncContractName = () => {
+    try {
+        if (typeof wx !== 'undefined' && typeof wx.getPrivacySetting === 'function') {
+            wx.getPrivacySetting({
+                success(res: any) {
+                    if (res?.privacyContractName) {
+                        privacyContractName.value = res.privacyContractName
+                    }
+                },
+            })
+        }
+    } catch {}
 }
 
 onMounted(() => {
-    // 查询微信侧记录的用户是否有待同意的隐私政策信息
-    try {
-        wx.getPrivacySetting({
-            success(res: any) {
-                // console.log('隐私政策信息', res);
-                // console.log(res.privacyContractName);
-                privacyContractName.value = res.privacyContractName
-            }
-        });
-        init();
-        curPageShow()
-    } catch (e) {
-        // console.log("=========低版本基础库==========")
-    }
-});
+    syncContractName()
+    registerPrivacyHandler(onNeedAuth)
+})
 
-// 打开隐私协议
+onShow(() => {
+    registerPrivacyHandler(onNeedAuth)
+})
+
+onUnmounted(() => {
+    unregisterPrivacyHandler(onNeedAuth)
+})
+
 const openPrivacyContract = () => {
-    wx.openPrivacyContract({
-        success(res) {
-            // console.log('打开隐私协议', res);
-        },
-        fail(err) {
-            // console.error('打开隐私协议失败', err)
+    try {
+        if (typeof wx !== 'undefined' && typeof wx.openPrivacyContract === 'function') {
+            wx.openPrivacyContract({ fail() {} })
         }
-    });
+    } catch {}
 }
 
-// 额外逻辑：当前页面的隐私弹窗弹起的时候，关掉其他页面的隐私弹窗
-const closeOtherPagePopUp = (closePopUp: any) => {
-    closeOtherPagePopUpHooks.forEach((hook: any) => {
-        if (closePopUp !== hook) {
-            hook()
-        }
-    })
-}
-
-// 不同意
+// 拒绝或点击遮罩关闭：不写入同意状态，下次继续弹出
 const handleDisagree = () => {
-    privacyResolves.forEach((resolve: any) => {
-        resolve({
-            event: 'disagree',
-        })
-    })
-    privacyResolves.clear()
-    // 关闭弹窗
-    disPopUp()
-    // 退出小程序
-    uni.showModal({
-        content: '未同意隐私协议，无法使用相关功能',
-        confirmColor: useConfigStore().themeColor['--primary-color'],
-        success: () => {
-            emits('disagree')
-        }
-    })
+    resolvePendingPrivacy('disagree')
+    clearPrivacyAccepted()
+    showPop.value = false
+    phoneMode.value = false
+    emits('disagree')
 }
 
-// 同意并继续
-const handleAgree = () => {
-    privacyResolves.forEach((resolve: any) => {
-        resolve({
-            event: 'agree',
-            buttonId: 'agree-btn'
-        })
-    })
-    privacyResolves.clear()
-    //关闭弹窗
-    disPopUp()
+// 通用模式点击「接受」
+const handleAgreeOnly = () => {
+    resolvePendingPrivacy('agree', 'agree-btn')
+    markPrivacyAccepted()
+    showPop.value = false
+    phoneMode.value = false
     emits('agree')
 }
 
-// 打开弹窗
-const popUp = () => {
-    if (showPop.value === false) {
-        showPop.value = true
-    }
+// 绑定手机耦合模式：先触发隐私同意（保持节点挂载直到 getphonenumber 回调完成）
+const handleAgreeForPhone = () => {
+    resolvePendingPrivacy('agree', 'agree-btn')
+    markPrivacyAccepted()
+    emits('agree')
 }
 
-// 关闭弹窗
-const disPopUp = () => {
-    if (showPop.value === true) {
-        showPop.value = false
+// 绑定手机模式：接收微信原生 getPhoneNumber 结果
+const handlePhoneResult = (e: any) => {
+    const detail = e?.detail || {}
+    if (isPrivacyDeniedDetail(detail)) {
+        clearPrivacyAccepted()
+        emits('disagree')
+        uni.showToast({ title: '请先点击「接受」隐私条款', icon: 'none' })
+        return
     }
+    markPrivacyAccepted()
+    showPop.value = false
+    phoneMode.value = false
+    emits('agree')
+    emits('phone', e)
 }
 
-// 主动打开协议弹出框（如果已经同意，则不会弹出）
+// 直接弹出完整隐私条款，并在底部提供「拒绝 / 接受（直接拉起微信手机号）」
+const openForPhone = () => {
+    phoneMode.value = true
+    ensurePolicyLoaded()
+    showPop.value = true
+}
+
+const close = () => {
+    showPop.value = false
+    phoneMode.value = false
+}
+
+// 兼容原有调用：主动检查微信侧是否待同意隐私协议
 const proactive = () => {
-    if (wx.getPrivacySetting) {
-        wx.getPrivacySetting({
-            success: (res: any) => {
-                if (res.needAuthorization) {
-                    popUp()
-                    // 额外逻辑：当前页面的隐私弹窗弹起的时候，关掉其他页面的隐私弹窗
-                    closeOtherPagePopUp(disPopUp)
-                } else {
-                    emits('agree')
-                }
-            },
-        });
-    } else {
-        emits('agree')
-    }
+    try {
+        if (typeof wx !== 'undefined' && typeof wx.getPrivacySetting === 'function') {
+            wx.getPrivacySetting({
+                success: (res: any) => {
+                    if (res?.needAuthorization) {
+                        phoneMode.value = false
+                        ensurePolicyLoaded()
+                        showPop.value = true
+                    } else {
+                        emits('agree')
+                    }
+                },
+            })
+            return
+        }
+    } catch {}
+    emits('agree')
 }
 
 defineExpose({
-    proactive
+    proactive,
+    openForPhone,
+    close,
 })
 </script>
 
 <style lang="scss" scoped>
-.privacy-mask {
+.privacy-overlay {
     position: fixed;
-    z-index: 20000;
     top: 0;
     right: 0;
-    left: 0;
     bottom: 0;
-    background: rgba(0, 0, 0, 0.2);
+    left: 0;
+    z-index: 10080;
     display: flex;
-    align-items: center;
-    justify-content: center;
+    flex-direction: column;
+    justify-content: flex-end;
 }
 
-.privacy-wrap {
-    width: 632rpx;
-    padding: 48rpx 30rpx;
+.privacy-overlay.is-hidden {
+    display: none;
+}
+
+.privacy-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: rgba(0, 0, 0, 0.5);
+}
+
+.privacy-sheet {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-height: 82vh;
+    background: #ffffff;
+    border-radius: 36rpx 36rpx 0 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     box-sizing: border-box;
-    background: #fff;
-    border-radius: 16rpx;
+    box-shadow: 0 -8rpx 32rpx rgba(0, 0, 0, 0.12);
+}
+
+.privacy-handle {
+    width: 72rpx;
+    height: 8rpx;
+    border-radius: 999rpx;
+    background: #e1e3dc;
+    margin: 18rpx auto 6rpx;
+    flex-shrink: 0;
+}
+
+.privacy-head {
+    padding: 16rpx 36rpx 18rpx;
+    border-bottom: 1rpx solid #f1f2ee;
+    flex-shrink: 0;
 }
 
 .privacy-title {
-    padding: 10rpx 40rpx;
-    font-weight: 700;
-    font-size: 30rpx;
-    // text-align: center;
+    font-size: 34rpx;
+    font-weight: 800;
+    color: #202120;
+    line-height: 1.35;
 }
 
-.privacy-desc {
-    font-size: 24rpx;
-    color: #555;
+.privacy-sub {
+    margin-top: 8rpx;
+    font-size: 23rpx;
+    color: #7c8077;
     line-height: 1.5;
-    text-align: left;
-    padding: 15rpx 40rpx;
+}
+
+.privacy-scroll {
+    height: 52vh;
+    max-height: 54vh;
+    width: 100%;
+    box-sizing: border-box;
+    background: #fafbf8;
+}
+
+.privacy-content {
+    padding: 24rpx 36rpx 28rpx;
+    box-sizing: border-box;
+}
+
+.privacy-official-row {
+    margin-top: 20rpx;
+    padding-top: 16rpx;
+    border-top: 1rpx dashed #e1e4d9;
 }
 
 .privacy-link {
+    font-size: 24rpx;
     color: #51691f;
     text-decoration: underline;
     font-weight: 600;
 }
 
-.privacy-button-flex {
+.privacy-footer {
     display: flex;
-    justify-content: center;
-    gap: 24rpx;
-    padding: 28rpx 40rpx 16rpx;
+    align-items: center;
+    gap: 22rpx;
+    padding: 22rpx 36rpx calc(26rpx + constant(safe-area-inset-bottom));
+    padding: 22rpx 36rpx calc(26rpx + env(safe-area-inset-bottom));
+    background: #ffffff;
+    border-top: 1rpx solid #f1f2ee;
+    flex-shrink: 0;
 }
 
 .privacy-button-btn {
-    color: #FFF;
-    font-size: 26rpx;
-    font-weight: 600;
     flex: 1;
-    line-height: 76rpx;
+    height: 86rpx;
+    line-height: 86rpx;
     text-align: center;
-    height: 76rpx;
     border-radius: 999rpx;
+    font-size: 28rpx;
+    font-weight: 700;
     border: none;
-    background: #202120;
     margin: 0;
-    justify-content: center;
+    padding: 0;
 }
 
 .privacy-button-btn::after {
@@ -232,18 +326,14 @@ defineExpose({
 }
 
 .bg-disagree {
+    flex: 0.85;
     color: #5b5e58;
-    background: #f4f5f2;
+    background: #f2f3ef;
 }
 
 .bg-agree {
+    flex: 1.35;
     background: #202120;
-    color: #ffffff;
+    color: #eafb9d;
 }
-.privacy-popup-wrap {
-	padding-bottom: constant(safe-area-inset-bottom);
-	/*兼容 IOS<11.2*/ 
-	padding-bottom: env(safe-area-inset-bottom);
-}
-
 </style>

@@ -3,7 +3,9 @@ export function explainPhoneError(detail, privacyPopupRef = null, allowManual = 
   const errno = detail?.errno
   const errMsg = String(detail?.errMsg || '')
   if (errno === 104 || errno === 112 || errMsg.includes('privacy')) {
-    if (privacyPopupRef?.value?.proactive) {
+    if (privacyPopupRef?.value?.openForPhone) {
+      privacyPopupRef.value.openForPhone()
+    } else if (privacyPopupRef?.value?.proactive) {
       privacyPopupRef.value.proactive()
     }
     return '请先同意隐私保护指引后再获取手机号'

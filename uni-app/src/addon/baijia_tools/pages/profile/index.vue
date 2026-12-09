@@ -29,7 +29,8 @@
       <view class="row">
         <text class="label">手机号</text>
         <text v-if="form.mobile" class="val">{{ form.mobile }}</text>
-        <button v-else class="mobile-btn" open-type="getPhoneNumber" @getphonenumber="onGetPhone">获取手机号</button>
+        <button v-else-if="privacyReady" class="mobile-btn" open-type="getPhoneNumber" @getphonenumber="onGetPhone">获取手机号</button>
+        <button v-else class="mobile-btn" @click="openPhonePrivacy">获取手机号</button>
       </view>
       <view class="row">
         <text class="label">生日</text>
@@ -63,7 +64,7 @@
       <button class="save-btn" :class="{ ready: dirty }" :loading="saving" @click="save">保存</button>
     </view>
     <!-- #ifdef MP-WEIXIN -->
-    <wx-privacy-popup ref="wxPrivacyPopupRef" />
+    <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onGetPhone" />
     <!-- #endif -->
   </view>
 </template>
@@ -76,6 +77,7 @@ import { img } from '@/utils/common'
 import { uploadImage } from '@/app/api/system'
 import { bindMobile } from '@/app/api/member'
 import { explainPhoneError } from '../../lib/wechat-phone.mjs'
+import { checkNeedPrivacyPrompt, clearPrivacyAccepted, isPrivacyDeniedDetail } from '@/utils/privacyConsent'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
@@ -98,6 +100,7 @@ const form = reactive({
 watch(form, () => { if (loaded.value) dirty.value = true }, { deep: true })
 
 onShow(() => {
+  checkNeedPrivacyPrompt((need) => { privacyReady.value = !need })
   if (!memberStore.token) {
     useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/profile/index' })
     return
@@ -132,8 +135,19 @@ function onChooseAvatar(e) {
 }
 
 const wxPrivacyPopupRef = ref(null)
+const privacyReady = ref(false)
+
+function openPhonePrivacy() {
+  wxPrivacyPopupRef.value?.openForPhone?.()
+}
 
 async function onGetPhone(e) {
+  if (isPrivacyDeniedDetail(e?.detail)) {
+    clearPrivacyAccepted()
+    privacyReady.value = false
+    openPhonePrivacy()
+    return
+  }
   const err = explainPhoneError(e.detail, wxPrivacyPopupRef, false)
   if (err) {
     uni.showToast({ title: err, icon: 'none' })

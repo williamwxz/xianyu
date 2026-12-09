@@ -27,26 +27,30 @@
       <view v-else-if="!items.length" class="state-box">暂无可选餐品</view>
       <KfcCart
         v-else-if="params.brand === 'kfc'"
+        ref="kfcCartRef"
         :items="items"
         :source="source"
         :city="params.city"
         :store="store.id"
         :brand-icon="brandInfo?.img || ''"
+        :privacy-ready="privacyReady"
         @need-privacy="openPrivacy"
       />
       <DiningCart
         v-else-if="isNativeBrand"
+        ref="diningCartRef"
         :brand="params.brand"
         :items="items"
         :source="source"
         :city="params.city"
         :store="store.id"
         :brand-icon="brandInfo?.img || ''"
+        :privacy-ready="privacyReady"
         @need-privacy="openPrivacy"
       />
     </template>
     <!-- #ifdef MP-WEIXIN -->
-    <wx-privacy-popup ref="wxPrivacyPopupRef" />
+    <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onPrivacyPhone" />
     <!-- #endif -->
   </view>
 </template>
@@ -55,9 +59,10 @@
 import KfcCart from '../../components/kfc-cart.vue'
 import DiningCart from '../../components/dining-cart.vue'
 import { ref } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { getService } from '../../lib/services.mjs'
+import { checkNeedPrivacyPrompt, clearPrivacyAccepted } from '@/utils/privacyConsent'
 
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 const store = ref(null)
@@ -69,11 +74,25 @@ const brandName = ref('')
 const brandInfo = ref(null)
 const isNativeBrand = ref(false)
 const wxPrivacyPopupRef = ref(null)
+const kfcCartRef = ref(null)
+const diningCartRef = ref(null)
+const privacyReady = ref(false)
 let params
 
 function openPrivacy() {
-  wxPrivacyPopupRef.value?.proactive?.()
+  clearPrivacyAccepted()
+  privacyReady.value = false
+  wxPrivacyPopupRef.value?.openForPhone?.()
 }
+
+function onPrivacyPhone(e) {
+  kfcCartRef.value?.onGetWechatPhone?.(e)
+  diningCartRef.value?.onGetWechatPhone?.(e)
+}
+
+onShow(() => {
+  checkNeedPrivacyPrompt((need) => { privacyReady.value = !need })
+})
 
 async function load() {
   loading.value = true

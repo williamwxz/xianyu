@@ -92,7 +92,8 @@
         </scroll-view>
         <view v-if="!phone" class="wx-phone-box">
           <text class="wx-phone-tip">未填写取餐手机号，是否使用微信绑定手机号？</text>
-          <button class="wx-phone-btn" open-type="getPhoneNumber" @getphonenumber="onGetWechatPhone">使用微信手机号</button>
+          <button v-if="privacyReady" class="wx-phone-btn" open-type="getPhoneNumber" @getphonenumber="onGetWechatPhone">使用微信手机号</button>
+          <button v-else class="wx-phone-btn" @click="emit('need-privacy')">使用微信手机号</button>
         </view>
         <input v-model="phone" class="phone-input" type="number" maxlength="11" placeholder="或手动输入11位取餐手机号" />
         <button class="btn-confirm full" :disabled="busy" @click="checkout">确认餐单，查看应付金额</button>
@@ -124,9 +125,9 @@ import { explainPhoneError } from '../lib/wechat-phone.mjs'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
-const props = defineProps({ source: String, items: Array, city: String, store: String, brandIcon: String })
+const props = defineProps({ source: String, items: Array, city: String, store: String, brandIcon: String, privacyReady: { type: Boolean, default: false } })
 const emit = defineEmits(['need-privacy'])
-const privacyProxy = { value: { proactive: () => emit('need-privacy') } }
+const privacyProxy = { value: { openForPhone: () => emit('need-privacy'), proactive: () => emit('need-privacy') } }
 const member = useMemberStore()
 const busy = ref(false)
 const keyword = ref('')
@@ -140,7 +141,10 @@ const toast = title => uni.showToast({ title, icon: 'none' })
 
 async function onGetWechatPhone(e) {
   const err = explainPhoneError(e.detail, privacyProxy, true)
-  if (err) return toast(err)
+  if (err) {
+    if (!err.includes('隐私')) toast(err)
+    return
+  }
   uni.showLoading({ title: '获取中' })
   try {
     const res = await bindMobile({ mobile_code: e.detail.code })
@@ -301,6 +305,8 @@ async function checkout() {
     uni.navigateTo({ url: './order?sn=' + encodeURIComponent(data.id) })
   } finally { busy.value = false }
 }
+
+defineExpose({ onGetWechatPhone })
 </script>
 
 <style scoped>

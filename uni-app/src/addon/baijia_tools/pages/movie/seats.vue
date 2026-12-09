@@ -19,7 +19,8 @@
       </view>
       <view v-if="!phone" class="wx-phone-bar">
         <text class="wx-phone-tip">未填写取票手机号，可用微信一键获取</text>
-        <button class="wx-phone-btn" open-type="getPhoneNumber" @getphonenumber="onGetWechatPhone">使用微信手机号</button>
+        <button v-if="privacyReady" class="wx-phone-btn" open-type="getPhoneNumber" @getphonenumber="onGetWechatPhone">使用微信手机号</button>
+        <button v-else class="wx-phone-btn" @click="openPhonePrivacy">使用微信手机号</button>
       </view>
       <view class="field"><text>取票手机号</text><input type="number" maxlength="11" v-model="phone" placeholder="请输入手机号" /></view>
       <button :disabled="busy || !selected.length" class="confirm" @click="checkout">确认座位 · ¥{{ money(total) }}</button>
@@ -29,23 +30,33 @@
     <button v-else @click="load">重新加载座位图</button>
     <button v-if="map" class="refresh" :disabled="busy" @click="load">刷新座位</button>
     <!-- #ifdef MP-WEIXIN -->
-    <wx-privacy-popup ref="wxPrivacyPopupRef" />
+    <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onGetWechatPhone" />
     <!-- #endif -->
   </view>
 </template>
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { bindMobile } from '@/app/api/member'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import { explainPhoneError } from '../../lib/wechat-phone.mjs'
+import { checkNeedPrivacyPrompt, clearPrivacyAccepted, isPrivacyDeniedDetail } from '@/utils/privacyConsent'
 const member = useMemberStore()
 const wxPrivacyPopupRef = ref(null)
+const privacyReady = ref(false)
 const map = ref(null), selected = ref([]), phone = ref(member.info?.mobile || ''), busy = ref(false)
 watch(() => member.info?.mobile, m => { if (m && !phone.value) phone.value = m })
+function openPhonePrivacy() { wxPrivacyPopupRef.value?.openForPhone?.() }
+onShow(() => { checkNeedPrivacyPrompt((need) => { privacyReady.value = !need }) })
 async function onGetWechatPhone(e) {
+  if (isPrivacyDeniedDetail(e?.detail)) {
+    clearPrivacyAccepted()
+    privacyReady.value = false
+    openPhonePrivacy()
+    return
+  }
   const err = explainPhoneError(e.detail, wxPrivacyPopupRef, true)
   if (err) return toast(err)
   uni.showLoading({ title: '获取中' })

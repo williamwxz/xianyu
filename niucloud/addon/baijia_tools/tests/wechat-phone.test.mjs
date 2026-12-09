@@ -4,10 +4,13 @@ import { explainPhoneError } from '../uni-app/lib/wechat-phone.mjs'
 
 test('triggers privacy popup on errno 104 / 112 and privacy errMsg', () => {
   let opened = 0
+  let openedPhone = 0
   const popupRef = { value: { proactive: () => { opened++ } } }
+  const phonePopupRef = { value: { openForPhone: () => { openedPhone++ }, proactive: () => { opened++ } } }
   assert.match(explainPhoneError({ errno: 104, errMsg: 'getPhoneNumber:fail privacy' }, popupRef), /隐私/)
-  assert.match(explainPhoneError({ errno: 112 }, popupRef), /隐私/)
-  assert.equal(opened, 2)
+  assert.match(explainPhoneError({ errno: 112 }, phonePopupRef), /隐私/)
+  assert.equal(opened, 1)
+  assert.equal(openedPhone, 1)
 })
 
 test('reports clear feedback for cancel, quota, permission, and missing code', () => {
