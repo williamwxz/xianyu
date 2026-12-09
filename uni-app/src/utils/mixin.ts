@@ -3,7 +3,7 @@ import { currRoute } from './common'
 import { redirectInterceptor } from './interceptor'
 import useConfigStore from "@/stores/config";
 import useSystemStore from '@/stores/system'
-import { useShare } from '@/hooks/useShare'
+import { buildShareAppPayload, buildShareTimelinePayload } from '@/utils/shareConfig'
 
 export default {
     install(vue) {
@@ -51,12 +51,16 @@ export default {
             },
             onShareAppMessage() {
                 // #ifdef MP
-                return useShare().onShareAppMessage()
+                const sys = useSystemStore()
+                if (sys.shareCallback) sys.shareCallback()
+                return buildShareAppPayload()
                 // #endif
             },
             onShareTimeline() {
                 // #ifdef MP
-                return useShare().onShareTimeline()
+                const sys = useSystemStore()
+                if (sys.shareCallback) sys.shareCallback()
+                return buildShareTimelinePayload()
                 // #endif
             },
             methods: {

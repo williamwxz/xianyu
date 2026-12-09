@@ -84,7 +84,7 @@ return ['pages' => <<<'PAGES'
         },
         {"path": "pages/movie/seats", "style": {"navigationBarTitleText": "选择座位"}},
         {"path": "pages/movie/ticket", "style": {"navigationBarTitleText": "我的影票"}},
-        {"path": "pages/dining/order", "style": {"navigationBarTitleText": "肯德基订单"}},
+        {"path": "pages/dining/order", "style": {"navigationBarTitleText": "点餐订单", "navigationBarBackgroundColor": "#EDFC9B", "navigationBarTextStyle": "black"}},
         {
             "path": "pages/movie/index",
             "style": { "navigationStyle": "custom", "navigationBarTitleText": "特惠电影" }

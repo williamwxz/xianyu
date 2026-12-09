@@ -96,11 +96,16 @@
     </view>
   </view>
   <BjTabbar current="mine" />
+  <!-- #ifdef MP-WEIXIN -->
+  <wx-privacy-popup ref="wxPrivacyPopupRef" />
+  <!-- #endif -->
 </template>
 
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { buildShareAppPayload } from '@/utils/shareConfig'
+import { explainPhoneError } from '../../lib/wechat-phone.mjs'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import { img } from '@/utils/common'
@@ -205,17 +210,18 @@ onShow(() => {
 const go = (url) => uni.navigateTo({ url })
 const login = () => useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/mine/index' })
 const need = (url) => (memberStore.token ? go(url) : login())
+const wxPrivacyPopupRef = ref(null)
 async function onBindPhone(e) {
-  if (e.detail?.errno === 104) { uni.showToast({ title: '请先同意隐私协议后再绑定', icon: 'none' }); return }
-  if (e.detail?.errMsg === 'getPhoneNumber:fail user deny') return
-  if (!e.detail?.code) { uni.showToast({ title: '未能获取微信手机号，请重试', icon: 'none' }); return }
+  const err = explainPhoneError(e.detail, wxPrivacyPopupRef, false)
+  if (err) { uni.showToast({ title: err, icon: 'none' }); return }
   uni.showLoading({ title: '绑定中' })
   try {
     await bindMobile({ mobile_code: e.detail.code })
     await memberStore.getMemberInfo()
     uni.showToast({ title: '手机号绑定成功', icon: 'success' })
-  } catch {}
-  finally { uni.hideLoading() }
+  } catch (ex) {
+    if (ex?.msg) uni.showToast({ title: ex.msg, icon: 'none' })
+  } finally { uni.hideLoading() }
 }
 const tap = (item) => {
   if (item.share) {
@@ -227,7 +233,7 @@ const tap = (item) => {
   else need(item.url)
 }
 
-onShareAppMessage(() => ({ title: '的确省 · 吃喝玩乐先省一笔', path: '/addon/baijia_tools/pages/home/index' + (info.value?.member_id ? '?mid=' + info.value.member_id : '') }))
+onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/index' + (info.value?.member_id ? '?mid=' + info.value.member_id : '')))
 </script>
 
 <style scoped>

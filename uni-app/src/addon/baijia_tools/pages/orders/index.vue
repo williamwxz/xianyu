@@ -155,7 +155,7 @@ onHide(() => { version++ })
 .order-card { padding: 24rpx; margin-bottom: 16rpx; border-radius: 20rpx; background: #fff; }
 .order-top { display: flex; justify-content: space-between; font-size: 23rpx; }
 .order-source { color: #8c8f88; }
-.order-status { color: #ff7a1c; font-weight: 600; }
+.order-status { color: #b86e00; font-weight: 600; }
 .order-status.s3 { color: #51691f; }
 .order-status.s4 { color: #aaa; }
 .order-title { display: block; font-size: 28rpx; font-weight: 700; color: #202120; margin: 12rpx 0; }

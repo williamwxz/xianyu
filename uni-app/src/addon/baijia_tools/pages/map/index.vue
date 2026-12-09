@@ -39,6 +39,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
+import { buildShareAppPayload } from '@/utils/shareConfig'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { openService } from '../../lib/launch.js'
@@ -91,7 +92,7 @@ onShow(() => {
 
 const goSearch = () => uni.navigateTo({ url: '/addon/baijia_tools/pages/catalog/index?search=1&city=' + cityId.value })
 
-onShareAppMessage(() => ({ title: '的确省 · 逛逛生活街区', path: '/addon/baijia_tools/pages/map/index' }))
+onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/map/index'))
 </script>
 
 <style scoped>

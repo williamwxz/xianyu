@@ -32,6 +32,7 @@
         :city="params.city"
         :store="store.id"
         :brand-icon="brandInfo?.img || ''"
+        @need-privacy="openPrivacy"
       />
       <DiningCart
         v-else-if="isNativeBrand"
@@ -41,8 +42,12 @@
         :city="params.city"
         :store="store.id"
         :brand-icon="brandInfo?.img || ''"
+        @need-privacy="openPrivacy"
       />
     </template>
+    <!-- #ifdef MP-WEIXIN -->
+    <wx-privacy-popup ref="wxPrivacyPopupRef" />
+    <!-- #endif -->
   </view>
 </template>
 
@@ -63,7 +68,12 @@ const error = ref(false)
 const brandName = ref('')
 const brandInfo = ref(null)
 const isNativeBrand = ref(false)
+const wxPrivacyPopupRef = ref(null)
 let params
+
+function openPrivacy() {
+  wxPrivacyPopupRef.value?.proactive?.()
+}
 
 async function load() {
   loading.value = true

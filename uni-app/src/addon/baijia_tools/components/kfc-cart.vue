@@ -119,11 +119,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import request from '@/utils/request'
-import { bindMobile, getMobile } from '@/app/api/member'
+import { bindMobile } from '@/app/api/member'
+import { explainPhoneError } from '../lib/wechat-phone.mjs'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
 const props = defineProps({ source: String, items: Array, city: String, store: String, brandIcon: String })
+const emit = defineEmits(['need-privacy'])
+const privacyProxy = { value: { proactive: () => emit('need-privacy') } }
 const member = useMemberStore()
 const busy = ref(false)
 const keyword = ref('')
@@ -136,32 +139,21 @@ watch(() => member.info?.mobile, m => { if (m && !phone.value) phone.value = m }
 const toast = title => uni.showToast({ title, icon: 'none' })
 
 async function onGetWechatPhone(e) {
-  if (e.detail?.errno === 104) return toast('请先同意隐私协议后再获取手机号')
-  if (e.detail?.errMsg === 'getPhoneNumber:fail user deny') return toast('已取消，您也可以手动输入手机号')
-  if (!e.detail?.code) return toast('未能获取微信手机号，请手动输入')
+  const err = explainPhoneError(e.detail, privacyProxy, true)
+  if (err) return toast(err)
   uni.showLoading({ title: '获取中' })
   try {
-    try {
-      await bindMobile({ mobile_code: e.detail.code })
-      await member.getMemberInfo()
-      if (member.info?.mobile) {
-        phone.value = member.info.mobile
-        toast('已自动填入微信手机号')
-        return
-      }
-    } catch {
-      // Fallback to getMobile if already bound to another account.
-    }
-    const res = await getMobile({ mobile_code: e.detail.code })
-    const fetched = res?.data?.mobile || (typeof res?.data === 'string' ? res.data : '')
+    const res = await bindMobile({ mobile_code: e.detail.code })
+    await member.getMemberInfo()
+    const fetched = res?.data?.mobile || member.info?.mobile || ''
     if (fetched) {
       phone.value = fetched
       toast('已自动填入微信手机号')
     } else {
       toast('未能获取微信手机号，请手动输入')
     }
-  } catch {
-    toast('获取失败，请手动输入手机号')
+  } catch (ex) {
+    toast(ex?.msg ? `${ex.msg}，请手动输入手机号` : '获取失败，请手动输入手机号')
   } finally {
     uni.hideLoading()
   }

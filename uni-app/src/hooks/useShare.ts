@@ -1,4 +1,5 @@
 import { img, isWeixinBrowser, currRoute, currShareRoute } from '@/utils/common'
+import { DEFAULT_SHARE_TITLE, getDefaultShareImage, buildShareAppPayload, buildShareTimelinePayload } from '@/utils/shareConfig'
 import { onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getShareInfo } from '@/app/api/diy';
 import useSystemStore from '@/stores/system';
@@ -149,7 +150,7 @@ export const useShare = () => {
     }
 
     // 小程序分享，分享给好友
-    const shareApp = (options = {}) => {
+    const shareApp = (options: any = {}) => {
         // #ifdef MP
         return onShareAppMessage(() => {
             let config: any = uni.getStorageSync('weappOptions')
@@ -157,7 +158,10 @@ export const useShare = () => {
             if (systemStore.shareCallback) systemStore.shareCallback();
             return {
                 ...config,
-                ...options
+                ...options,
+                title: DEFAULT_SHARE_TITLE,
+                imageUrl: getDefaultShareImage(),
+                path: options.path || config.path || buildShareAppPayload().path
             }
         })
         // #endif
@@ -199,7 +203,7 @@ export const useShare = () => {
     }
 
     // 小程序分享，分享到朋友圈
-    const shareTime = (options = {}) => {
+    const shareTime = (options: any = {}) => {
         // #ifdef MP
         return onShareTimeline(() => {
             let config: any = uni.getStorageSync('weappOptions')
@@ -207,7 +211,10 @@ export const useShare = () => {
             if (systemStore.shareCallback) systemStore.shareCallback();
             return {
                 ...config,
-                ...options
+                ...options,
+                title: DEFAULT_SHARE_TITLE,
+                imageUrl: getDefaultShareImage(),
+                query: options.query || config.query || buildShareTimelinePayload().query
             }
         })
         // #endif

@@ -200,26 +200,30 @@ defineExpose({
 }
 
 .privacy-link {
-    color: #2f80ed;
+    color: #51691f;
+    text-decoration: underline;
+    font-weight: 600;
 }
 
 .privacy-button-flex {
     display: flex;
-    padding: 20rpx 100rpx;
+    justify-content: center;
+    gap: 24rpx;
+    padding: 28rpx 40rpx 16rpx;
 }
 
 .privacy-button-btn {
     color: #FFF;
-    font-size: 24rpx;
-    font-weight: 500;
-	width: 180rpx;
-    line-height: 66rpx;
+    font-size: 26rpx;
+    font-weight: 600;
+    flex: 1;
+    line-height: 76rpx;
     text-align: center;
-    height: 66rpx;
-    border-radius: 16rpx;
+    height: 76rpx;
+    border-radius: 999rpx;
     border: none;
-    background: #07c160;
-    margin-right: 30rpx;
+    background: #202120;
+    margin: 0;
     justify-content: center;
 }
 
@@ -228,12 +232,13 @@ defineExpose({
 }
 
 .bg-disagree {
-    color: #07c160;
-    background: #f2f2f2;
+    color: #5b5e58;
+    background: #f4f5f2;
 }
 
 .bg-agree {
-    // margin-right: 0rpx;
+    background: #202120;
+    color: #ffffff;
 }
 .privacy-popup-wrap {
 	padding-bottom: constant(safe-area-inset-bottom);

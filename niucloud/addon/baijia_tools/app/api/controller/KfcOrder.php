@@ -28,4 +28,9 @@ class KfcOrder extends BaseApiController
     {
         return success((new KfcOrderService())->memberOrders((int)$this->request->params([['page',1]])['page']));
     }
+
+    public function notifyConfig(): Response
+    {
+        return success((new KfcOrderService())->notifyConfig());
+    }
 }

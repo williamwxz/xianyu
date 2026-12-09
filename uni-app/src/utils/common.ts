@@ -804,7 +804,16 @@ export function themeColorToHex(param: any) {
             param[key] = rgbaToHex(r, g, b, a)
         }
     }
-    return param
+    return {
+        ...param,
+        '--primary-color': '#202120',
+        '--primary-color-dark': '#141514',
+        '--primary-color-disabled': '#c6c8c2',
+        '--primary-color-light': '#f3fcd9',
+        '--primary-color-light2': '#f9fde9',
+        '--primary-help-color2': '#202120',
+        '--page-bg-color': '#f7f8f7',
+    }
 }
 
 // rgba转十六进制颜色
