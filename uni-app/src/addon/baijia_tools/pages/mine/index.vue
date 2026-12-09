@@ -251,12 +251,12 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 
 <style scoped>
 @import "../../styles/base.css";
-.mine { min-height: 100vh; background: #fff; color: #202120; font-size: 28rpx; padding-bottom: calc(160rpx + env(safe-area-inset-bottom)); }
-.top { padding-left: 32rpx; padding-right: 32rpx; padding-bottom: 44rpx; background: linear-gradient(180deg, #dffb63 0%, #e7fb7f 70%, #eefc9a 100%); }
+.mine { min-height: 100vh; background: #fff; color: #202120; font-size: 28rpx; padding-bottom: calc(192rpx + env(safe-area-inset-bottom)); }
+.top { padding-left: 32rpx; padding-right: 32rpx; padding-bottom: 48rpx; background: linear-gradient(180deg, #dffb63 0%, #e7fb7f 70%, #eefc9a 100%); }
 .nav-row { display: flex; align-items: center; }
 .gear-btn { width: 64rpx; height: 64rpx; border-radius: 50%; background: rgba(255, 255, 255, 0.72); display: flex; align-items: center; justify-content: center; }
 .gear-icon { font-size: 36rpx; color: #202120; line-height: 1; }
-.profile { display: flex; align-items: center; padding-top: 20rpx; }
+.profile { display: flex; align-items: center; padding-top: 28rpx; }
 .avatar { width: 112rpx; height: 112rpx; border-radius: 50%; border: 4rpx solid #fff; flex-shrink: 0; }
 .avatar-empty { background: #202120; color: #d4fa20; font-size: 48rpx; font-weight: 800; text-align: center; line-height: 104rpx; }
 .profile-copy { flex: 1; min-width: 0; padding-left: 24rpx; }
@@ -266,7 +266,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .bind-phone-pill { margin: 0; padding: 0 18rpx; height: 38rpx; line-height: 38rpx; border-radius: 20rpx; background: rgba(32, 33, 32, .85); color: #d4fa20; font-size: 20rpx; font-weight: 600; border: none; }
 .bind-phone-pill::after { border: none; }
 .task { flex-shrink: 0; padding: 0 28rpx; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: #202120; color: #fff; font-size: 24rpx; font-weight: 600; }
-.growth { margin-top: 56rpx; }
+.growth { margin-top: 98rpx; }
 .track { position: relative; height: 8rpx; margin: 0 12rpx; border-radius: 4rpx; background: rgba(255, 255, 255, .85); }
 .track-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4rpx; background: #202120; }
 .node { position: absolute; top: 50%; width: 20rpx; height: 20rpx; margin: -10rpx 0 0 -10rpx; border-radius: 50%; background: #fff; border: 4rpx solid #d7d9d3; box-sizing: border-box; }
@@ -275,10 +275,10 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .node-tip { position: absolute; bottom: 30rpx; left: 50%; transform: translateX(-50%); padding: 8rpx 20rpx; border-radius: 12rpx; background: #202120; color: #fff; font-size: 22rpx; white-space: nowrap; }
 .node.first .node-tip { left: -10rpx; transform: none; }
 .node.last .node-tip { left: auto; right: -10rpx; transform: none; }
-.growth-text { display: flex; justify-content: space-between; margin-top: 20rpx; font-size: 22rpx; color: #5b5e58; }
+.growth-text { display: flex; justify-content: space-between; margin-top: 24rpx; font-size: 22rpx; color: #5b5e58; }
 .growth-num { color: #202120; font-weight: 800; }
 
-.panel { padding: 28rpx 32rpx 0; background: #fff; }
+.panel { padding: 36rpx 32rpx 0; background: #fff; }
 .carrot-ticket { display: flex; align-items: stretch; border-radius: 24rpx; overflow: hidden; border: 2rpx solid #ece9dc; background: #fffcf1; }
 .ticket-left { flex: 1; padding: 24rpx 28rpx; display: flex; flex-direction: column; justify-content: center; }
 .ticket-head { display: flex; align-items: center; gap: 10rpx; }
@@ -295,7 +295,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .milktea-icon { width: 64rpx; height: 74rpx; }
 .milktea-text { margin-top: 8rpx; font-size: 22rpx; font-weight: 600; color: #3c4520; }
 
-.rabbit-wrap { display: flex; align-items: center; margin-top: 24rpx; padding: 12rpx 0 18rpx; border-bottom: 1rpx solid #f1f0eb; }
+.rabbit-wrap { display: flex; align-items: center; margin-top: 32rpx; padding: 18rpx 0 24rpx; border-bottom: 1rpx solid #f1f0eb; }
 .rabbit-arrow { width: 40rpx; height: 80rpx; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .rabbit-arrow.disabled { opacity: 0.25; }
 .tri { width: 0; height: 0; border-top: 10rpx solid transparent; border-bottom: 10rpx solid transparent; }
@@ -312,18 +312,18 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .perk { display: flex; align-items: center; font-size: 24rpx; }
 .perk-icon { width: 48rpx; height: 48rpx; margin-right: 10rpx; border-radius: 50%; background: #f7f5f2; }
 
-.stats { display: flex; padding: 30rpx 0; border-bottom: 1rpx solid #f1f0eb; }
+.stats { display: flex; padding: 36rpx 0; border-bottom: 1rpx solid #f1f0eb; }
 .stat { flex: 1; text-align: center; }
 .stat + .stat { border-left: 1rpx solid #f1f0eb; }
 .stat-num { display: block; font-size: 40rpx; font-weight: 800; color: #202120; }
-.stat-name { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 6rpx; }
+.stat-name { display: block; font-size: 22rpx; color: #8a8c88; margin-top: 8rpx; }
 
-.group { padding: 34rpx 0 10rpx; }
+.group { padding: 40rpx 0 16rpx; }
 .group-head { display: flex; justify-content: space-between; align-items: center; }
 .group-title { font-size: 32rpx; font-weight: 800; }
 .group-more { display: flex; align-items: center; font-size: 24rpx; color: #8a8c88; }
 .chevron { width: 28rpx; height: 28rpx; margin-left: 4rpx; }
-.group-grid { display: flex; flex-wrap: wrap; margin-top: 14rpx; }
+.group-grid { display: flex; flex-wrap: wrap; margin-top: 20rpx; }
 .cell { width: 25%; background: transparent; padding: 18rpx 0 22rpx; line-height: 1.4; display: flex; flex-direction: column; align-items: center; border: none; }
 .cell::after { border: none; }
 .cell-icon { width: 48rpx; height: 48rpx; }
