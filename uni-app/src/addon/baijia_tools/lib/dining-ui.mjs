@@ -326,3 +326,60 @@ export function resolveSkuBySpecs(skus, selectedSpecs, changedKey = null, change
   })
   return { skuIdx: bestIdx, syncedSpecs: { ...(skus[bestIdx]?.specMap || next) } }
 }
+
+function validCoord(val, min, max) {
+  const n = Number(val)
+  if (!Number.isFinite(n) || n === 0 || n < min || n > max) return null
+  return n
+}
+
+export function distanceMeters(lat1, lng1, lat2, lng2) {
+  const aLat = validCoord(lat1, -90, 90)
+  const aLng = validCoord(lng1, -180, 180)
+  const bLat = validCoord(lat2, -90, 90)
+  const bLng = validCoord(lng2, -180, 180)
+  if (aLat === null || aLng === null || bLat === null || bLng === null) return null
+  const rad = Math.PI / 180
+  const dLat = (bLat - aLat) * rad
+  const dLng = (bLng - aLng) * rad
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(aLat * rad) * Math.cos(bLat * rad) * Math.sin(dLng / 2) ** 2
+  return Math.round(2 * 6371000 * Math.asin(Math.min(1, Math.sqrt(h))))
+}
+
+export function formatDistance(meters) {
+  const m = Number(meters)
+  if (!Number.isFinite(m) || m < 0) return ''
+  if (m < 1000) return `${Math.max(1, Math.round(m))}m`
+  const km = m / 1000
+  return km >= 100 ? `${km.toFixed(1)}km` : `${km.toFixed(2)}km`
+}
+
+/**
+ * Default restaurant sorting: open stores closest-first, followed by closed
+ * stores closest-first; stores missing coordinates fall to the end of their group.
+ */
+export function sortStoresByDistance(stores, userLoc) {
+  if (!Array.isArray(stores) || !stores.length) return []
+  const uLat = validCoord(userLoc?.latitude ?? userLoc?.lat, -90, 90)
+  const uLng = validCoord(userLoc?.longitude ?? userLoc?.lng, -180, 180)
+  const enriched = stores.map((s, idx) => {
+    let dm = null
+    if (uLat !== null && uLng !== null) {
+      dm = distanceMeters(uLat, uLng, s?.lat, s?.lng)
+    }
+    if (dm === null && Number.isFinite(Number(s?.distance_m)) && s?.distance_m !== null && s?.distance_m !== '') {
+      dm = Math.max(0, Math.round(Number(s.distance_m)))
+    }
+    const distance = dm !== null ? formatDistance(dm) : (s?.distance || '')
+    return { idx, store: { ...s, distance_m: dm, distance } }
+  })
+  enriched.sort((a, b) => {
+    const openDiff = (b.store.open ? 1 : 0) - (a.store.open ? 1 : 0)
+    if (openDiff !== 0) return openDiff
+    const da = a.store.distance_m !== null ? a.store.distance_m : Number.POSITIVE_INFINITY
+    const db = b.store.distance_m !== null ? b.store.distance_m : Number.POSITIVE_INFINITY
+    if (da !== db) return da - db
+    return a.idx - b.idx
+  })
+  return enriched.map(e => e.store)
+}

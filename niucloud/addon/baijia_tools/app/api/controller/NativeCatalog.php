@@ -8,14 +8,23 @@ use think\Response;
 
 class NativeCatalog extends BaseApiController
 {
+    private static function parseCoord($value, float $min, float $max): ?float
+    {
+        if (!is_numeric($value)) return null;
+        $n = (float)$value;
+        return (is_finite($n) && $n != 0.0 && $n >= $min && $n <= $max) ? $n : null;
+    }
+
     public function kfc(): Response
     {
-        $args = $this->request->params([['city', ''], ['store', ''], ['source','']]);
+        $args = $this->request->params([['city', ''], ['store', ''], ['source',''], ['lat', ''], ['lng', '']]);
         $site = $this->request->siteId();
         if ($args['store'] === '' && KfcSupply::active($site) === KfcSupply::PAUSED)
             return success(['stores'=>[], 'paused'=>true]);
         $source = KfcSupply::forNewOrder($site,(string)$args['source']);
-        return success(KfcSupply::catalog($source)->kfc((string)$args['city'], (string)$args['store']) + ['source'=>$source]);
+        $lat = self::parseCoord($args['lat'], -90, 90);
+        $lng = self::parseCoord($args['lng'], -180, 180);
+        return success(KfcSupply::catalog($source)->kfc((string)$args['city'], (string)$args['store'], $lat, $lng) + ['source'=>$source]);
     }
 
     public function kfcItem(): Response
@@ -27,14 +36,16 @@ class NativeCatalog extends BaseApiController
 
     public function dining(): Response
     {
-        $args = $this->request->params([['brand', ''], ['city', ''], ['store', ''], ['source', '']]);
+        $args = $this->request->params([['brand', ''], ['city', ''], ['store', ''], ['source', ''], ['lat', ''], ['lng', '']]);
         $brand = (string)$args['brand'];
         if ($brand === 'kfc') return $this->kfc();
         $site = $this->request->siteId();
         if ($args['store'] === '' && KfcSupply::active($site) === KfcSupply::PAUSED)
             return success(['stores' => [], 'paused' => true]);
         $source = KfcSupply::forNewOrder($site, (string)$args['source']);
-        return success((new NativeCatalogService())->dining($brand, (string)$args['city'], (string)$args['store']) + ['source' => $source]);
+        $lat = self::parseCoord($args['lat'], -90, 90);
+        $lng = self::parseCoord($args['lng'], -180, 180);
+        return success((new NativeCatalogService())->dining($brand, (string)$args['city'], (string)$args['store'], $lat, $lng) + ['source' => $source]);
     }
 
     public function diningItem(): Response

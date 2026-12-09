@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText, markReopenStoreSheet, consumeReopenStoreSheet, buildStarbucksSpecGroups, buildNayukiSpecGroups, resolveSkuBySpecs } from '../uni-app/lib/dining-ui.mjs'
+import { categoryIcon, formatYuan, formatOrigYuan, localizeDiningText, markReopenStoreSheet, consumeReopenStoreSheet, buildStarbucksSpecGroups, buildNayukiSpecGroups, resolveSkuBySpecs, distanceMeters, formatDistance, sortStoresByDistance } from '../uni-app/lib/dining-ui.mjs'
 
 test('dining-ui.mjs uses no regex lookbehind (iOS < 16.4 compatibility)', () => {
   const src = fs.readFileSync(fileURLToPath(new URL('../uni-app/lib/dining-ui.mjs', import.meta.url)), 'utf8')
@@ -110,4 +110,24 @@ test('Starbucks and Nayuki SKU matrices group cleanly by dimension and resolve e
   const picked = resolveSkuBySpecs(nayukiSkus, ng.defaultSpecs, 'a2', 's2')
   assert.equal(picked.skuIdx, 1)
   assert.equal(nayukiSkus[picked.skuIdx].skuCode, 'S2')
+})
+
+test('sortStoresByDistance puts open stores closest-first, formats m/km, and keeps closed/missing coords after', () => {
+  const user = { latitude: 22.5431, longitude: 114.0579 }
+  const dmNear = distanceMeters(user.latitude, user.longitude, 22.545623, 114.059449)
+  assert.ok(dmNear > 200 && dmNear < 400)
+  assert.equal(formatDistance(322), '322m')
+  assert.equal(formatDistance(4030), '4.03km')
+  assert.equal(formatDistance(123456), '123.5km')
+  const sorted = sortStoresByDistance([
+    { id: 'far', open: true, lat: 22.762594, lng: 114.405885 },
+    { id: 'closed-near', open: false, lat: 22.5432, lng: 114.0580 },
+    { id: 'no-coord', open: true, lat: null, lng: null },
+    { id: 'near', open: true, lat: 22.545623, lng: 114.059449 },
+    { id: 'mid', open: true, lat: 22.53454, lng: 114.057176 },
+  ], user)
+  assert.deepEqual(sorted.map(s => s.id), ['near', 'mid', 'far', 'no-coord', 'closed-near'])
+  assert.match(sorted[0].distance, /^\d+m$/)
+  assert.match(sorted[2].distance, /^\d+\.\d+km$/)
+  assert.equal(sorted[3].distance, '')
 })

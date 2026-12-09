@@ -290,4 +290,14 @@ $emptyArrRes = \addon\baijia_tools\app\service\core\KfcFulfillment::result(
 );
 verify($emptyArrRes['state']==='pending' && $emptyArrRes['tickets']===null,'empty array takeCode stays pending');
 
+// Store distance sorting: open stores closest-first, closed stores closest-first after open.
+$sortedStores = \addon\baijia_tools\app\service\api\NativeCatalogService::sortStoresByDistance([
+    ['id'=>'far','name'=>'Far','open'=>true,'lat'=>22.762594,'lng'=>114.405885],
+    ['id'=>'closed-near','name'=>'Closed Near','open'=>false,'lat'=>22.5432,'lng'=>114.0580],
+    ['id'=>'near','name'=>'Near','open'=>true,'lat'=>22.545623,'lng'=>114.059449],
+    ['id'=>'no-coord','name'=>'No Coord','open'=>true,'lat'=>null,'lng'=>null],
+], 22.5431, 114.0579);
+verify(array_column($sortedStores,'id')===['near','far','no-coord','closed-near'],'stores sort by open status then ascending distance');
+verify(str_ends_with($sortedStores[0]['distance'],'m') && str_ends_with($sortedStores[1]['distance'],'km'),'distance formatted in meters and kilometers');
+
 echo "PASS all reconciliation fixtures\n";
