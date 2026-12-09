@@ -75,15 +75,17 @@
         </view>
       </view>
 
-      <view class="foot-bar">
-        <button class="foot-btn" open-type="contact">
-          <text class="nc-iconfont nc-icon-kefuV6xx1 foot-ico"></text>
-          <text>在线客服</text>
-        </button>
-        <view class="foot-sep" />
-        <view class="foot-btn" @click="goOrders">
-          <text class="nc-iconfont nc-icon-dingdanliebiao foot-ico"></text>
-          <text>我的订单</text>
+      <view class="dock-wrap">
+        <view class="dock">
+          <button class="dock-btn" open-type="contact">
+            <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
+            <text>在线客服</text>
+          </button>
+          <view class="dock-div" />
+          <view class="dock-btn" @click="goOrders">
+            <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-orders.png" mode="aspectFit" />
+            <text>我的订单</text>
+          </view>
         </view>
       </view>
     </template>
@@ -144,7 +146,11 @@ async function load() {
     const res = await request.get(endpoint,
       { brand: id, city: isNative ? city.name : city.id }, { showErrorMessage: false })
     if (version === current) {
-      stores.value = res.data.stores || []
+      stores.value = (res.data.stores || []).map(s => ({
+        ...s,
+        name: String(s?.name || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(),
+        address: String(s?.address || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(),
+      }))
       source.value = res.data.source || ''
       paused.value = res.data.paused === true
     }
@@ -221,7 +227,7 @@ onLoad(query => {
 .row-hover { background: #fafaf7; }
 .is-closed { opacity: .55; }
 .row-top { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.store-name { flex: 1; min-width: 0; font-size: 31rpx; font-weight: 700; color: #202120; line-height: 1.4; }
+.store-name { flex: 1; min-width: 0; font-size: 31rpx; font-weight: 700; color: #202120; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-chevron { font-size: 34rpx; color: #b5b7b1; flex-shrink: 0; line-height: 1; }
 .row-bottom { margin-top: 10rpx; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .address { flex: 1; min-width: 0; font-size: 24rpx; color: #8c8f88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -230,10 +236,11 @@ onLoad(query => {
 
 .feedback { padding: 80rpx 24rpx; text-align: center; color: #8c8f88; font-size: 26rpx; }
 .retry { margin: 24rpx auto 0; padding: 0 32rpx; width: fit-content; height: 68rpx; line-height: 68rpx; border-radius: 34rpx; background: #f4f5f0; color: #202120; font-size: 25rpx; font-weight: 600; }
-.retry::after, .foot-btn::after { border: none; }
+.retry::after, .dock-btn::after { border: none; }
 
-.foot-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; background: #fff; border-top: 1rpx solid #efefef; padding: 14rpx 0 calc(14rpx + env(safe-area-inset-bottom)); }
-.foot-btn { flex: 1; display: flex; align-items: center; justify-content: center; gap: 10rpx; height: 64rpx; line-height: 64rpx; background: transparent; color: #202120; font-size: 28rpx; font-weight: 600; padding: 0; margin: 0; }
-.foot-ico { font-size: 32rpx; }
-.foot-sep { width: 1rpx; height: 34rpx; background: #e8e8e8; }
+.dock-wrap { position: fixed; left: 0; right: 0; bottom: calc(24rpx + env(safe-area-inset-bottom)); z-index: 10; display: flex; justify-content: center; pointer-events: none; }
+.dock { pointer-events: auto; display: inline-flex; align-items: center; height: 92rpx; padding: 0 28rpx; border-radius: 999rpx; background: #1c1d1c; box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.22); }
+.dock-btn { display: inline-flex; align-items: center; gap: 10rpx; padding: 0 24rpx; height: 100%; background: transparent; color: #ffffff; font-size: 27rpx; font-weight: 600; line-height: 1; margin: 0; border: none; }
+.dock-ico { width: 48rpx; height: 48rpx; flex-shrink: 0; }
+.dock-div { width: 1rpx; height: 30rpx; background: rgba(255, 255, 255, 0.2); }
 </style>

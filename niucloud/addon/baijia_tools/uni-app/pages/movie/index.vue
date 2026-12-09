@@ -74,7 +74,8 @@
             <text class="c-name">{{ row.name }}</text>
           </view>
           <view class="c-addr-row">
-            <text class="c-addr">📍 {{ row.address || '查看影院排片与选座' }}</text>
+            <image class="c-pin" src="/addon/baijia_tools/static/design/icon-location.png" mode="aspectFit" />
+            <text class="c-addr">{{ row.address || '查看影院排片与选座' }}</text>
           </view>
           <view class="c-foot">
             <view class="c-tags">
@@ -107,12 +108,12 @@
     <view v-if="!film" class="dock-wrap">
       <view class="dock">
         <button class="dock-btn" open-type="contact">
-          <text class="dock-ico">💬</text>
+          <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
           <text>在线客服</text>
         </button>
         <view class="dock-div" />
         <view class="dock-btn" @click="goOrders">
-          <text class="dock-ico">🧾</text>
+          <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-orders.png" mode="aspectFit" />
           <text>我的订单</text>
         </view>
       </view>
@@ -263,8 +264,9 @@ onLoad(query => {
 
 .cinema-card { background: #fff; border-radius: 24rpx; padding: 28rpx; margin-bottom: 18rpx; }
 .c-name { font-size: 30rpx; font-weight: 800; }
-.c-addr-row { margin-top: 12rpx; }
-.c-addr { font-size: 24rpx; color: #8a8c88; line-height: 1.5; }
+.c-addr-row { margin-top: 12rpx; display: flex; align-items: flex-start; gap: 8rpx; }
+.c-pin { width: 24rpx; height: 24rpx; flex-shrink: 0; margin-top: 6rpx; opacity: 0.65; }
+.c-addr { flex: 1; min-width: 0; font-size: 24rpx; color: #8a8c88; line-height: 1.5; }
 .c-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 18rpx; }
 .c-tags { display: flex; gap: 12rpx; }
 .tag { padding: 4rpx 14rpx; border-radius: 8rpx; font-size: 20rpx; font-weight: 600; }
@@ -280,9 +282,9 @@ onLoad(query => {
 .retry-btn { margin-top: 16rpx; background: #fff; color: #202120; border-radius: 40rpx; font-size: 26rpx; }
 
 .dock-wrap { position: fixed; left: 0; right: 0; bottom: calc(28rpx + env(safe-area-inset-bottom)); display: flex; justify-content: center; z-index: 30; pointer-events: none; }
-.dock { pointer-events: auto; display: flex; align-items: center; background: #1e1f1e; border-radius: 52rpx; padding: 14rpx 36rpx; box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.2); }
-.dock-btn { display: flex; align-items: center; gap: 10rpx; padding: 6rpx 24rpx; background: transparent; color: #fff; font-size: 26rpx; font-weight: 600; border: none; line-height: 1.4; }
+.dock { pointer-events: auto; display: inline-flex; align-items: center; height: 92rpx; padding: 0 28rpx; background: #1c1d1c; border-radius: 999rpx; box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.22); }
+.dock-btn { display: inline-flex; align-items: center; gap: 10rpx; padding: 0 24rpx; height: 100%; background: transparent; color: #fff; font-size: 27rpx; font-weight: 600; border: none; line-height: 1; margin: 0; }
 .dock-btn::after { border: none; }
-.dock-ico { font-size: 30rpx; }
-.dock-div { width: 1rpx; height: 30rpx; background: rgba(255, 255, 255, 0.22); }
+.dock-ico { width: 48rpx; height: 48rpx; flex-shrink: 0; }
+.dock-div { width: 1rpx; height: 30rpx; background: rgba(255, 255, 255, 0.2); }
 </style>
