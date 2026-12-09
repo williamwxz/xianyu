@@ -63,7 +63,7 @@
     "quickapp": {},
     "mp-weixin": {
         "embeddedAppIdList": ["wx5f482af87ff127ca"],
-        "permission": { "scope.userLocation": { "desc": "用于显示所在城市的到店优惠" } },
+        "permission": { "scope.userLocation": { "desc": "用于为你推荐附近优惠门店、影院和本地好物" } },
         "requiredPrivateInfos": ["getLocation", "chooseLocation"],
         "appid": "wx63febce51396b8b5",
         "setting": {
