@@ -13,7 +13,8 @@
           <text class="nickname">{{ info ? (info.nickname || '的确省用户') : '点击登录' }}</text>
           <view class="uid-row">
             <text class="uid">{{ info ? `UID: ${info.member_no || info.member_id}` : '登录后查看余额、积分和省钱记录' }}</text>
-            <button v-if="info && !info.mobile" class="bind-phone-pill" open-type="getPhoneNumber" @click.stop @getphonenumber="onBindPhone">绑定手机号</button>
+            <button v-if="info && !info.mobile && privacyReady" class="bind-phone-pill" open-type="getPhoneNumber" @click.stop @getphonenumber="onBindPhone">绑定手机号</button>
+            <button v-else-if="info && !info.mobile" class="bind-phone-pill" @click.stop="openPhonePrivacy">绑定手机号</button>
           </view>
         </view>
         <view class="task" @click="go('/app/pages/member/level')">做任务 ›</view>
@@ -97,7 +98,7 @@
   </view>
   <BjTabbar current="mine" />
   <!-- #ifdef MP-WEIXIN -->
-  <wx-privacy-popup ref="wxPrivacyPopupRef" />
+  <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onBindPhone" />
   <!-- #endif -->
 </template>
 
@@ -106,6 +107,7 @@ import { computed, ref, watch } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { buildShareAppPayload } from '@/utils/shareConfig'
 import { explainPhoneError } from '../../lib/wechat-phone.mjs'
+import { checkNeedPrivacyPrompt, clearPrivacyAccepted, isPrivacyDeniedDetail } from '@/utils/privacyConsent'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import { img } from '@/utils/common'
@@ -189,6 +191,7 @@ function onTierSwipe(e) {
 }
 
 onShow(() => {
+  checkNeedPrivacyPrompt((need) => { privacyReady.value = !need })
   if (!memberStore.token) {
     savedTotal.value = 0
     return
@@ -211,7 +214,17 @@ const go = (url) => uni.navigateTo({ url })
 const login = () => useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/mine/index' })
 const need = (url) => (memberStore.token ? go(url) : login())
 const wxPrivacyPopupRef = ref(null)
+const privacyReady = ref(false)
+function openPhonePrivacy() {
+  wxPrivacyPopupRef.value?.openForPhone?.()
+}
 async function onBindPhone(e) {
+  if (isPrivacyDeniedDetail(e?.detail)) {
+    clearPrivacyAccepted()
+    privacyReady.value = false
+    openPhonePrivacy()
+    return
+  }
   const err = explainPhoneError(e.detail, wxPrivacyPopupRef, false)
   if (err) { uni.showToast({ title: err, icon: 'none' }); return }
   uni.showLoading({ title: '绑定中' })
