@@ -75,7 +75,7 @@ import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { HOME_GRID, getService } from '../../lib/services.mjs'
 import { buildShareAppPayload } from '@/utils/shareConfig'
-import { syncWeappPrivacyState } from '@/utils/privacyConsent'
+import { queryWeappNeedAuthorization, syncWeappPrivacyAfterNativeConsent } from '@/utils/privacyConsent'
 import { dailyCopy } from '../../lib/daily-copy.mjs'
 import { openService } from '../../lib/launch.js'
 import request from '@/utils/request'
@@ -84,7 +84,6 @@ const guide = ref(dailyCopy())
 const weather = ref({ temp: null, text: '', icon: '☀️' })
 onShow(() => {
   guide.value = dailyCopy()
-  syncWeappPrivacyState()
 })
 const grid = HOME_GRID.map(getService)
 
@@ -143,28 +142,30 @@ let startupLocRequested = false
 function requestStartupLocation() {
   if (startupLocRequested) return
   startupLocRequested = true
-  uni.getLocation({
-    type: 'gcj02',
-    success: async ({ latitude, longitude }) => {
-      syncWeappPrivacyState()
-      try {
-        uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() })
-      } catch {}
-      if (uni.getStorageSync('baijia_meituan_city')) return
-      try {
-        const { data } = await getAddressByLatlng({ latlng: latitude + ',' + longitude }, false)
-        const match = cityData.find(c => c.name === data?.city && (!data.province || c.province === data.province))
-          || cityData.find(c => c.name === data?.province && c.province === c.name)
-        if (match && !uni.getStorageSync('baijia_meituan_city')) {
-          city.value = match
-          uni.setStorageSync('baijia_meituan_city', match.id)
-          resetPicker()
-        }
-      } catch { /* Manual selection remains available. */ }
-    },
-    fail: () => {
-      // User declined or location unavailable; manual city picker remains available.
-    }
+  queryWeappNeedAuthorization((privacyNeededBefore) => {
+    uni.getLocation({
+      type: 'gcj02',
+      success: async ({ latitude, longitude }) => {
+        syncWeappPrivacyAfterNativeConsent(privacyNeededBefore)
+        try {
+          uni.setStorageSync('baijia_last_location', { latitude, longitude, ts: Date.now() })
+        } catch {}
+        if (uni.getStorageSync('baijia_meituan_city')) return
+        try {
+          const { data } = await getAddressByLatlng({ latlng: latitude + ',' + longitude }, false)
+          const match = cityData.find(c => c.name === data?.city && (!data.province || c.province === data.province))
+            || cityData.find(c => c.name === data?.province && c.province === c.name)
+          if (match && !uni.getStorageSync('baijia_meituan_city')) {
+            city.value = match
+            uni.setStorageSync('baijia_meituan_city', match.id)
+            resetPicker()
+          }
+        } catch { /* Manual selection remains available. */ }
+      },
+      fail: () => {
+        // User declined or location unavailable; manual city picker remains available.
+      }
+    })
   })
 }
 

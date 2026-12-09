@@ -16,15 +16,15 @@ test('wx-privacy-popup uses v-show, scrollable full terms, coupled phone open-ty
   assert.doesNotMatch(src, /uni\.showModal/, 'disagree should close cleanly without intrusive extra modal')
 })
 
-test('privacyConsent splits errno 112 from errno 104, exports copyWithPrivacy, and syncs WeChat native location privacy state', () => {
+test('privacyConsent splits errno 112 from errno 104, exports copyWithPrivacy, and requires explicit local consent before skipping sheet', () => {
   const src = fs.readFileSync(path.resolve('src/utils/privacyConsent.ts'), 'utf8')
   assert.match(src, /export function isPrivacyUndeclaredDetail/)
   assert.match(src, /if \(errno === 112\) return false/)
   assert.match(src, /export function copyWithPrivacy/)
-  assert.match(src, /export function syncWeappPrivacyState/)
-  assert.match(src, /res\?\.needAuthorization === false[\s\S]*?markPrivacyAccepted\(\)/)
+  assert.match(src, /export function syncWeappPrivacyAfterNativeConsent/)
+  assert.match(src, /if \(!isPrivacyAcceptedLocally\(\)\) \{\s*cb\(true\)/)
   const home = fs.readFileSync(path.resolve('src/addon/baijia_tools/pages/home/index.vue'), 'utf8')
-  assert.match(home, /syncWeappPrivacyState\(\)/)
+  assert.match(home, /syncWeappPrivacyAfterNativeConsent\(privacyNeededBefore\)/)
 })
 
 test('sign_in.vue uses Moonvy local assets and fixes legacy Niucloud calendar bugs', () => {
