@@ -181,6 +181,10 @@
         <text v-if="qrcode" class="p-tip">长按店铺码保存到相册</text>
       </view>
     </view>
+
+    <!-- #ifdef MP-WEIXIN -->
+    <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="onPrivacyAgreed" @disagree="pendingCopyWechat = false" />
+    <!-- #endif -->
   </view>
 </template>
 
@@ -188,6 +192,7 @@
 import { computed, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { buildShareAppPayload } from '@/utils/shareConfig'
+import { copyWithPrivacy } from '@/utils/privacyConsent'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
@@ -216,6 +221,8 @@ const income = ref(null)
 const posterOpen = ref(false)
 const qrcode = ref('')
 const qrLoading = ref(false)
+const wxPrivacyPopupRef = ref(null)
+const pendingCopyWechat = ref(false)
 let version = 0
 
 const visibleButtons = computed(() => (shop.value?.buttons || []).filter((b) => Number(b.visible) !== 0))
@@ -234,9 +241,20 @@ function openPoster() {
   if (!qrcode.value) loadQrcode()
 }
 
-function copyWechat() {
+function copyWechat(allowRetry = true) {
   if (!shop.value?.wechat) return go('/addon/baijia_tools/pages/partner/settings')
-  uni.setClipboardData({ data: shop.value.wechat })
+  copyWithPrivacy(shop.value.wechat, {
+    successMsg: '微信号已复制',
+    popupRef: wxPrivacyPopupRef,
+    allowRetry,
+    onNeedPrivacy: () => { pendingCopyWechat.value = true }
+  })
+}
+
+function onPrivacyAgreed() {
+  if (!pendingCopyWechat.value) return
+  pendingCopyWechat.value = false
+  copyWechat(false)
 }
 
 function callPhone() {

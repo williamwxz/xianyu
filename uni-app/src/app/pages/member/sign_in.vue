@@ -1,548 +1,1165 @@
 <template>
     <view :style="themeColor()">
-        <view class="min-h-screen overflow-hidden" v-if="Object.values(info).length" :class="{ 'is-use' : info && info.is_use }">
-            <view v-if="info.is_use">
-                <view class="sigin-header">
-                    <!-- #ifndef H5 -->
-                    <view v-if="info.rule_explain" class="side-tab" :style="{top: topStyle}" @click="signPopup = true">
-                        <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36  icon"></text>
-                        <text class="desc">签到规则</text>
+        <view v-if="Object.values(info).length" class="signin-page">
+            <!-- #ifdef MP-WEIXIN || APP-PLUS -->
+            <view class="nav-band" :class="{ 'nav-band-solid': !info.is_use }" :style="{ paddingTop: `${navTop}px` }">
+                <view class="nav-bar" :style="{ height: `${navHeight}px` }">
+                    <view class="nav-back" @click="goBack">
+                        <view class="chevron-left"></view>
                     </view>
-                    <view :style="{height: headStyle, backgroundImage: 'url(' + img('static/resource/images/app/sigin_uniapp.png') + ')',backgroundSize: '100% 100%', backgroundRepeat: 'no-repeat'}">
-                        <top-tabbar :data="topTabbarData" :scrollBool="topTabarObj.getScrollBool()" class="top-header" />
-                    </view>
-                    <!-- #endif -->
-                    <!-- #ifdef H5 -->
-                    <view v-if="info.rule_explain" class="side-tab" @click="signPopup = true">
-                        <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 icon"></text>
-                        <text class="desc">签到规则</text>
-                    </view>
-                    <view class="h-[382rpx]" :style="{ backgroundImage: 'url(' + img('static/resource/images/app/sigin_h5.png') + ')',backgroundSize: '100%', backgroundRepeat: 'no-repeat'}"></view>
-                    <!-- #endif -->
+                    <text class="nav-title">我的签到</text>
+                    <view class="nav-back"></view>
                 </view>
-                <view>
-                    <view class="sidebar-margin bg-[#fff] rounded-[16rpx] -mt-[85rpx]">
-                        <view class="card-template">
-                            <view class="mb-[30rpx] flex justify-between items-center" v-if="flag">
-                                <view class="flex items-center">
-                                    <text class="iconfont iconshangyibu text-[#303133] text-[20rpx]" @click="changeMonth('prev')"></text>
-                                    <view class="mx-[24rpx] text-[30rpx] font-500 text-[#303133] leading-[45rpx]">{{ state.curYear }}年{{ state.curMonth + 1 }}月</view>
-                                    <text class="iconfont iconxiayibu1 text-[#303133] text-[20rpx]" @click="changeMonth('next')"></text>
-                                </view>
-                                <view class="flex items-center">
-                                    <text class="nc-iconfont nc-icon-shangV6xx-1 text-[var(--text-color-light9)] pt-[4rpx] px-[6rpx] text-[24rpx]" @click="handleChange"></text>
-                                </view>
+            </view>
+            <!-- #endif -->
+
+            <template v-if="info.is_use">
+                <!-- Hero area matching Moonvy 我的签到 (df616eef) -->
+                <view class="hero-wrap">
+                    <image
+                        class="hero-art"
+                        src="/app/pages/member/static/signin-hero.png"
+                        mode="widthFix"
+                    />
+                    <view class="hero-copy">
+                        <text class="hero-title">每日签到</text>
+                        <text class="hero-title">领好礼</text>
+                        <view class="rule-pill" @click="signPopup = true">
+                            <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 rule-ico"></text>
+                            <text class="rule-txt">签到规则</text>
+                            <view class="rule-arrow"></view>
+                        </view>
+                    </view>
+                </view>
+
+                <!-- White content body -->
+                <view class="content-body">
+                    <!-- Streak bar / Month switcher -->
+                    <view v-if="flag" class="streak-row">
+                        <view class="month-nav">
+                            <view class="month-btn" @click="changeMonth('prev')">
+                                <view class="mini-arrow mini-left"></view>
                             </view>
-                            <view class="mb-[30rpx] flex justify-between items-center" v-else>
-                                <view class="font-500 text-[30rpx]">已连续签到<text class="text-[#EF000C] mx-[4rpx]">{{ info.days }}</text>天</view>
-                                <text class="nc-iconfont nc-icon-xiaV6xx pt-[4rpx] px-[6rpx] text-[var(--text-color-light9)] text-[24rpx]" v-if="!flag" @click="flag = !flag"></text>
+                            <text class="month-label">{{ state.curYear }}年{{ state.curMonth + 1 }}月</text>
+                            <view class="month-btn" @click="changeMonth('next')">
+                                <view class="mini-arrow mini-right"></view>
                             </view>
-                            <view class="relative z-9 bg-[#fff] rounded-[18rpx]">
-                                <view>
-                                    <view class="flex items-center justify-between text-[var(--text-color-light9)] text-[24rpx] mb-[16rpx]">
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周一</text>
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周二</text>
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周三</text>
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周四</text>
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周五</text>
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周六</text>
-                                        <text class="w-[14.28%] leading-[36rpx] text-center">周日</text>
-                                    </view>
-                                    <view class="flex flex-wrap items-center justify-start" v-if="!flag">
-                                        <template v-for="(item,index) in state.weekCount" :key="index">
-                                            <view class="w-[14.28%] flex flex-col justify-center items-center">
-                                                <view v-if="filteredDate(item)" class="filtered-date-wrap"
-                                                      :class="{'sign-bg': isVerDate(item),'week-normal': !isVerDate(item) && item < state.curDate && (state.curMonth + 1) == (new Date().getMonth() + 1) ,'mb20':isCurrentDate(item),'mb30':!isCurrentDate(item)}"
-                                                      @click="getDayPackFn(item)">
-                                                    <text class="text-[24rpx] leading-[28rpx] mb-[6rpx]">{{ filteredDate(item) }}</text>
-                                                    <view v-if="filteredDate(item)" class="flex items-center justufy-center">
-                                                        <image v-if="isPackDate(item)" :src="img('static/resource/images/app/package.png')" class="w-[40rpx] h-[40rpx]"/>
-                                                        <image v-else-if="isVerDate(item)" :src="img('static/resource/images/app/hassigin.png')" class="w-[34rpx] h-[34rpx]"/>
-                                                        <template v-else>
-                                                            <image v-if="!isVerDate(item) && item < state.curDate && (state.curMonth + 1) == (new Date().getMonth() + 1)"
-                                                                :src="img('static/resource/images/app/nosigin.png')" class="w-[34rpx] h-[34rpx]"/>
-                                                            <image v-else :src="img('static/resource/images/app/nosigin1.png')"
-                                                                   class="w-[34rpx] h-[34rpx]"/>
-                                                        </template>
-                                                    </view>
-                                                </view>
-                                                <view class="w-[10rpx] h-[10rpx] rounded-[50%] bg-[var(--primary-color)]" v-if="isCurrentDate(item)"></view>
-                                            </view>
-                                        </template>
-                                    </view>
-                                    <view class="flex flex-wrap items-center justify-start" v-else>
-                                        <template v-for="(item,index) in state.dataCount">
-                                            <view class="w-[14.28%] flex flex-col justify-center items-center mb-[30rpx]">
-                                                <view v-if="filteredDate(item)"
-                                                      class="filtered-date-wrap"
-                                                      :class="{'sign-bg': isVerDate(item) && active ,'day-normal': !isVerDate(item) && item < state.curDate && (state.curMonth + 1) == (new Date().getMonth() + 1) && state.curYear == new Date().getFullYear() ,'mb20':isCurrentDate(item),'mb30':!isCurrentDate(item)}"
-                                                      @click="getDayPackFn(item)">
-                                                    <text class="text-[24rpx] leading-[28rpx] mb-[6rpx]">{{ filteredDate(item) }}</text>
-                                                    <view v-if="filteredDate(item)" class="flex items-center justufy-center">
-                                                        <image v-if="isPackDate(item)" :src="img('static/resource/images/app/package.png')" class="w-[40rpx] h-[40rpx]" />
-                                                        <image v-else-if="isVerDate(item) && active " :src="img('static/resource/images/app/hassigin.png')" class="w-[34rpx] h-[34rpx]"/>
-                                                        <template v-else>
-                                                            <image v-if="!isVerDate(item) && item < state.curDate && (state.curMonth + 1) == (new Date().getMonth() + 1)"
-                                                                :src="img('static/resource/images/app/nosigin.png')" class="w-[34rpx] h-[34rpx]"/>
-                                                            <image v-else :src="img('static/resource/images/app/nosigin1.png')" class="w-[34rpx] h-[34rpx]"/>
-                                                        </template>
-                                                    </view>
-                                                </view>
-                                                <view class="w-[10rpx] h-[10rpx] rounded-[50%] bg-[var(--primary-color)]" v-if="isCurrentDate(item)"></view>
-                                            </view>
-                                        </template>
-                                    </view>
-                                    <view class="mt-[40rpx] flex justify-center" v-if="state.curMonth + 1 == (new Date().getMonth() + 1) && state.curYear == new Date().getFullYear() ">
-                                        <button v-if="!info.is_sign"
-                                                class="rounded-[40rpx] flex-center !bg-transparent text-[26rpx] font-500"
-                                                :style="{width:'490rpx',height:'80rpx',border:'none', color:'#fff',backgroundImage: `url(${img('static/resource/images/app/button_bg2.png')})`,backgroundSize: '100%', backgroundRepeat: 'no-repeat'}"
-                                                shape="circle" @click="setSignFn">
-                                            <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 text-[26rpx] text-[#fff] mr-[8rpx]"></text>
-                                            <text>立即签到</text>
-                                        </button>
-                                        <button v-else class="rounded-[40rpx] flex-center !bg-transparent text-[26rpx] font-500"
-                                                :style="{width:'490rpx',height:'80rpx',border:'none',color:'#fff', backgroundImage: `url(${img('static/resource/images/app/button_bg1.png')})`,backgroundSize: '100%', backgroundRepeat: 'no-repeat'}"
-                                                shape="circle">
-                                            <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 text-[26rpx] text-[#fff] mr-[8rpx]"></text>
-                                            <text>已签到</text>
-                                        </button>
-                                    </view>
-                                </view>
-                            </view>
+                        </view>
+                        <view class="toggle-btn" @click="handleChange">
+                            <text class="nc-iconfont nc-icon-shangV6xx-1 toggle-ico"></text>
+                        </view>
+                    </view>
+                    <view v-else class="streak-row">
+                        <view class="streak-text">
+                            <text class="streak-label">已连续签到</text>
+                            <text class="streak-num">{{ info.days || 0 }}</text>
+                            <text class="streak-label">天</text>
+                        </view>
+                        <view class="toggle-btn" @click="flag = true">
+                            <text class="nc-iconfont nc-icon-xiaV6xx toggle-ico"></text>
                         </view>
                     </view>
 
-                    <view class="mt-[20rpx] mb-[30rpx] sidebar-margin card-template" v-if="info && info.continue_award && Object.keys(info.continue_award).length">
-                        <view class="mb-[30rpx] flex items-center">
-                            <view class="font-500 text-[30rpx] text-[#303133]">签到奖励</view>
-                            <!-- <view class="text-[var(--text-color-light6)] text-[26rpx] leading-[30rpx]">
-                                <text>签到记录</text>
-                                <image :src="img('static/resource/images/app/more.png')" class="w-[12rpx] h-[18rpx] ml-[8rpx]" />
-                            </view> -->
+                    <!-- Weekday headers -->
+                    <view class="weekday-row">
+                        <text v-for="w in WEEKDAYS" :key="w" class="weekday-cell">{{ w }}</text>
+                    </view>
+
+                    <!-- 7-day week view -->
+                    <view v-if="!flag" class="days-grid">
+                        <view v-for="cell in state.weekCells" :key="cell.iso" class="day-col">
+                            <view
+                                class="day-capsule"
+                                :class="{
+                                    'is-today': isToday(cell),
+                                    'is-signed': isSigned(cell),
+                                    'is-other': !cell.inMonth
+                                }"
+                                @click="getDayPackFn(cell)"
+                            >
+                                <text class="day-num" :class="{ 'is-muted-num': !cell.inMonth }">{{ cell.day }}</text>
+                                <view class="coin-wrap">
+                                    <image
+                                        class="coin-img"
+                                        :class="{ 'is-dim': isPastUnsigned(cell) }"
+                                        src="/app/pages/member/static/signin-star.png"
+                                        mode="aspectFit"
+                                    />
+                                    <view v-if="isSigned(cell)" class="signed-badge">
+                                        <text class="nc-iconfont nc-icon-duihaoV6mm signed-check"></text>
+                                    </view>
+                                    <view v-else-if="isPackDate(cell)" class="pack-dot"></view>
+                                </view>
+                            </view>
+                            <view v-if="isToday(cell)" class="today-dot"></view>
+                            <view v-else class="today-dot-spacer"></view>
                         </view>
-                        <view>
-                            <view v-for="(item,index) in info.continue_award" :key="index" class="flex items-center border-box" :class="{'mt40':index}">
-                                <view class="w-[90rpx] h-[90rpx] rounded-[50%] bg-[#E7F6FF] flex items-center justify-center  flex-shrink-0" v-if="(index + 1) % 4 == 1">
-                                    <image :src="img('static/resource/images/app/icon_02.png')" class="w-[40rpx] h-[40rpx]"/>
-                                </view>
-                                <view class="w-[90rpx] h-[90rpx] rounded-[50%] bg-[#ffefef] flex items-center justify-center flex-shrink-0" v-else-if="(index + 1) % 4 == 2">
-                                    <image :src="img('static/resource/images/app/icon_03.png')" class="w-[40rpx] h-[40rpx]"/>
-                                </view>
-                                <view class="w-[90rpx] h-[90rpx] rounded-[50%] bg-[#d3feeb] flex items-center justify-center flex-shrink-0" v-else-if="(index + 1) % 4 == 3">
-                                    <image :src="img('static/resource/images/app/icon_04.png')" class="w-[40rpx] h-[40rpx]"/>
-                                </view>
-                                <view class="w-[90rpx] h-[90rpx] rounded-[50%] bg-[#ffeddd] flex items-center justify-center flex-shrink-0" v-else-if="(index + 1) % 4 == 0">
-                                    <image :src="img('static/resource/images/app/icon_05.png')" class="w-[40rpx] h-[40rpx]"/>
-                                </view>
-                                <view class="flex-1 mx-[20rpx]">
-                                    <view class="font-400 text-[28rpx] text-[#303133] leading-[38rpx] mb-[10rpx]">连续签到{{ item.continue_sign }}天</view>
-                                    <view class="flex flex-wrap" v-if="item.gift && item.gift.total">
-                                        <view class="flex">
-                                            <image :src="img(item.gift.total.icon)" class="w-[30rpx] h-[30rpx] flex-shrink-0"/>
-                                            <view class="text-[24rpx] ml-[8rpx] text-[#FF9000] leading-[34rpx] max-w-[330rpx]">{{ item.gift.total.text }}</view>
+                    </view>
+
+                    <!-- Expanded month view -->
+                    <view v-else class="days-grid is-month">
+                        <view v-for="(cell, index) in state.monthCells" :key="cell ? cell.iso : `pad-${index}`" class="day-col month-col">
+                            <template v-if="cell">
+                                <view
+                                    class="day-capsule"
+                                    :class="{
+                                        'is-today': isToday(cell),
+                                        'is-signed': active && isSigned(cell)
+                                    }"
+                                    @click="getDayPackFn(cell)"
+                                >
+                                    <text class="day-num">{{ cell.day }}</text>
+                                    <view class="coin-wrap">
+                                        <image
+                                            class="coin-img"
+                                            :class="{ 'is-dim': isPastUnsigned(cell) }"
+                                            src="/app/pages/member/static/signin-star.png"
+                                            mode="aspectFit"
+                                        />
+                                        <view v-if="active && isSigned(cell)" class="signed-badge">
+                                            <text class="nc-iconfont nc-icon-duihaoV6mm signed-check"></text>
                                         </view>
+                                        <view v-else-if="isPackDate(cell)" class="pack-dot"></view>
                                     </view>
                                 </view>
-                                <view class="flex-shrink-0">
-                                    <view v-if="Number(info.days) < Number(item.continue_sign) " class="w-[130rpx] h-[54rpx] text-center bg-primary-light rounded-[28rpx] text-[22rpx] text-[var(--primary-color)] flex-center font-500">待完成</view>
-                                    <view v-else class="primary-btn-bg w-[130rpx] h-[54rpx] text-center rounded-[27rpx] text-[22rpx] text-[#fff] flex-center font-500">已完成</view>
+                                <view v-if="isToday(cell)" class="today-dot"></view>
+                                <view v-else class="today-dot-spacer"></view>
+                            </template>
+                        </view>
+                    </view>
+
+                    <!-- Primary CTA button -->
+                    <view v-if="isViewingCurrentMonth" class="cta-wrap">
+                        <button
+                            v-if="!info.is_sign"
+                            class="cta-btn"
+                            :disabled="signing"
+                            @click="setSignFn"
+                        >
+                            <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 cta-ico"></text>
+                            <text>{{ signing ? '签到中…' : '立即签到' }}</text>
+                        </button>
+                        <button v-else class="cta-btn is-done" disabled>
+                            <text class="nc-iconfont nc-icon-duihaoV6mm cta-ico"></text>
+                            <text>今日已签到</text>
+                        </button>
+                    </view>
+
+                    <!-- Subtle divider -->
+                    <view v-if="continueAwards.length" class="section-divider"></view>
+
+                    <!-- 签到奖励 list -->
+                    <view v-if="continueAwards.length" class="reward-section">
+                        <text class="section-title">签到奖励</text>
+                        <view
+                            v-for="(item, index) in continueAwards"
+                            :key="item.continue_sign || index"
+                            class="reward-row"
+                        >
+                            <view class="reward-icon-box">
+                                <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 reward-ico"></text>
+                            </view>
+                            <view class="reward-info">
+                                <text class="reward-name">连续签到{{ item.continue_sign }}天</text>
+                                <view v-if="item.gift && item.gift.total" class="reward-sub">
+                                    <image
+                                        class="reward-star"
+                                        src="/app/pages/member/static/signin-star.png"
+                                        mode="aspectFit"
+                                    />
+                                    <text class="reward-pts">{{ item.gift.total.text }}</text>
                                 </view>
                             </view>
+                            <view
+                                class="reward-badge"
+                                :class="{ 'is-complete': Number(info.days || 0) >= Number(item.continue_sign || 0) }"
+                            >
+                                {{ Number(info.days || 0) >= Number(item.continue_sign || 0) ? '已完成' : '待完成' }}
+                            </view>
                         </view>
                     </view>
                 </view>
+            </template>
+
+            <view v-else class="disabled-wrap">
+                <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 disabled-ico"></text>
+                <text class="disabled-txt">签到功能暂未开启</text>
             </view>
-            <view class="h-[100vh] w-[100vw] flex justify-center items-center" v-else>
-                <!-- #ifdef MP-WEIXIN || APP-PLUS -->
-                <top-tabbar :data="topTabbarData" :scrollBool="topTabarObj.getScrollBool()" class="top-header" />
-                <!-- #endif -->
-                <u-empty text="签到未开启" width="347rpx" height="265rpx" :icon="img('static/resource/images/system/empty.png')" />
-            </view>
-            <!-- 签到规则-->
-            <u-popup :show="signPopup" :round="16" mode="bottom" @close="signPopup = false">
-                <view class="popup-common">
-                    <view class="title">签到规则</view>
-                    <scroll-view :scroll-y="true" class="px-[30rpx] box-border h-[360rpx] overflow-auto">
-                        <template v-for="(item) in info.rule_explain.split('\n')">
-                            <view class="text-[28rpx] leading-[40rpx] mb-[20rpx]">{{ item }}</view>
-                        </template>
+
+            <!-- 签到规则 bottom sheet -->
+            <view v-if="signPopup" class="modal-overlay" @click="signPopup = false">
+                <view class="rule-sheet" @click.stop>
+                    <view class="sheet-handle"></view>
+                    <view class="sheet-head">
+                        <text class="sheet-title">签到规则</text>
+                        <view class="sheet-close" @click="signPopup = false">
+                            <text class="nc-iconfont nc-icon-cuohaoV6xx1 close-ico"></text>
+                        </view>
+                    </view>
+                    <scroll-view scroll-y class="rule-scroll">
+                        <view v-for="(line, idx) in ruleLines" :key="idx" class="rule-line">{{ line }}</view>
                     </scroll-view>
-                    <view class="btn-wrap">
-                        <button class="primary-btn-bg btn" @click="signPopup = false">知道了</button>
+                    <view class="sheet-foot">
+                        <button class="sheet-btn" @click="signPopup = false">我知道了</button>
                     </view>
                 </view>
-            </u-popup>
-            <!-- 签到奖励 -->
-            <u-popup :show="awardShow" class="award-popup overflow-hidden"
-                     :customStyle="{backgroundColor:'transparent'}" @close="awardShow = false" mode="center"
-                     round="var(--rounded-big)" :safeAreaInsetBottom="false">
-                <view class="w-[550rpx] -mt-[124rpx]" v-if="Object.values(signAward).length">
-                    <view class="flex justify-center">
-                        <image :src="img('static/resource/images/app/award.png')" class="w-[484rpx] h-[480rpx] z-10" mode="aspectFill"/>
+            </view>
+
+            <!-- 签到成功奖励 card -->
+            <view v-if="awardShow && Object.values(signAward).length" class="modal-overlay is-center" @click="awardShow = false">
+                <view class="award-card" @click.stop>
+                    <view class="award-badge-ring">
+                        <image class="award-star" src="/app/pages/member/static/signin-star.png" mode="aspectFit" />
                     </view>
-                    <view class="-mt-[265rpx] bg-award rounded-[40rpx] pt-[100rpx] pb-[50rpx] mb-[50rpx] relative">
-                        <view class="px-[32rpx]">
-                            <view class="text-[36rpx] text-[#EF000C] font-500 mb-[10rpx] text-center">{{ signAward.title }}</view>
-                            <view class="text-[24rpx] text-[#333] leading-[34rpx] text-center mb-[60rpx]" v-if="signAward.info">{{ signAward.info }}</view>
-                            <view class="px-[68rpx] mb-[100rpx]">
-                                <template v-for="(item,index) in signAward.awards">
-                                    <template v-if="item.content" v-for="(subItem,subIndex) in item.content">
-                                        <view class="flex items-center mb-[30rpx]">
-                                            <image :src="img(subItem.icon)" class="w-[42rpx] h-[42rpx]" />
-                                            <view class="ml-[20rpx] text-[28rpx] text-[#303133] leading-[38rpx]">{{ subItem.text }}</view>
-                                        </view>
-                                    </template>
-                                </template>
-                            </view>
-                            <view class="flex justify-center relative z-30">
-                                <view class="w-[370rpx] h-[80rpx] primary-btn-bg font-500 rounded-[100rpx] text-[#ffffff] text-center leading-[80rpx] text-[26rpx]" @click="awardShow = false">我知道了</view>
-                            </view>
+                    <text class="award-title">{{ signAward.title || '签到成功' }}</text>
+                    <text v-if="signAward.info" class="award-info">{{ signAward.info }}</text>
+                    <view v-if="awardItems.length" class="award-list">
+                        <view v-for="(sub, idx) in awardItems" :key="idx" class="award-item">
+                            <image class="award-item-star" src="/app/pages/member/static/signin-star.png" mode="aspectFit" />
+                            <text class="award-item-txt">{{ sub.text }}</text>
                         </view>
                     </view>
-                    <view class="flex justify-center">
-                        <text class="nc-iconfont nc-icon-cuohaoV6xx1 text-[#fff] text-[50rpx]" @click="awardShow = false"></text>
-                    </view>
+                    <button class="sheet-btn" @click="awardShow = false">开心收下</button>
                 </view>
-            </u-popup>
-            <!-- 查看当日或连续签到奖励 -->
-            <u-popup :show="packShow" class="award-popup overflow-hidden" :customStyle="{backgroundColor:'transparent'}" @close="packShow = false" mode="center" round="var(--rounded-big)" :safeAreaInsetBottom="false">
-                <view class="w-[550rpx] -mt-[124rpx]" v-if="Object.values(packInfo).length">
-                    <view class="flex justify-center">
-                        <image :src="img('static/resource/images/app/award.png')" class="w-[484rpx] h-[480rpx] z-10" mode="aspectFill"/>
+            </view>
+
+            <!-- 查看当日/连签礼包 card -->
+            <view v-if="packShow && Object.values(packInfo).length" class="modal-overlay is-center" @click="packShow = false">
+                <view class="award-card" @click.stop>
+                    <view class="award-badge-ring">
+                        <text class="nc-iconfont nc-icon-liwuV6xx award-gift-ico"></text>
                     </view>
-                    <view class="-mt-[265rpx] bg-award rounded-[40rpx] pt-[100rpx] pb-[50rpx] mb-[50rpx] relative">
-                        <view class="px-[32rpx]">
-                            <view class="text-[36rpx] text-[#303133] font-500 mb-[10rpx] text-center relative z-20">{{ packInfo.title }}</view>
-                            <view class="text-[24rpx] text-[#333] leading-[34rpx] text-center mb-[60rpx]">{{ packInfo.info }}</view>
-                            <view class="px-[68rpx] mb-[100rpx]">
-                                <template v-for="(item,index) in packInfo.awards">
-                                    <template v-if="item.content">
-                                        <view class="flex items-center mb-[32rpx]" v-for="(subItem,subIndex)  in item.content" :key="subIndex">
-                                            <image :src="img(subItem.icon)" class="w-[42rpx] h-[42rpx]" />
-                                            <view class="ml-[20rpx] text-[28rpx] text-[#303133] leading-[38rpx]">{{ subItem.text }}</view>
-                                        </view>
-                                    </template>
-                                </template>
-                            </view>
-                            <view class="flex justify-center  relative z-30">
-                                <view class="w-[370rpx] h-[80rpx] border-[2rpx] text-[var(--primary-color)] border-solid rounded-[40rpx] border-[var(--primary-color)] text-center flex-center text-[26rpx] box-border" @click="packShow = false">我知道了</view>
-                            </view>
+                    <text class="award-title">{{ packInfo.title || '连签礼包' }}</text>
+                    <text v-if="packInfo.info" class="award-info">{{ packInfo.info }}</text>
+                    <view v-if="packItems.length" class="award-list">
+                        <view v-for="(sub, idx) in packItems" :key="idx" class="award-item">
+                            <image class="award-item-star" src="/app/pages/member/static/signin-star.png" mode="aspectFit" />
+                            <text class="award-item-txt">{{ sub.text }}</text>
                         </view>
                     </view>
-                    <view class="flex justify-center">
-                        <text class="nc-iconfont nc-icon-cuohaoV6xx1 text-[#fff] text-[50rpx]" @click="packShow = false"></text>
-                    </view>
+                    <button class="sheet-btn" @click="packShow = false">我知道了</button>
                 </view>
-            </u-popup>
+            </view>
         </view>
         <loading-page :loading="loading"></loading-page>
     </view>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, toRefs, toRaw, computed } from 'vue'
-import { redirect, img, pxToRpx } from '@/utils/common'
-import { onLoad } from '@dcloudio/uni-app'
+import { computed, reactive, ref } from 'vue'
+import { onLoad, onShareAppMessage } from '@dcloudio/uni-app'
 import { getSignInfo, getSignConfig, setSign, getDayPack } from '@/app/api/member'
 import useMemberStore from '@/stores/member'
-import { topTabar } from '@/utils/topTabbar'
-import useSystemStore from "@/stores/system";
+import { buildShareAppPayload } from '@/utils/shareConfig'
+
+interface DayCell {
+    year: number
+    month: number
+    day: number
+    inMonth: boolean
+    iso: string
+}
+
+const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
+const DEFAULT_RULE = '每日签到可领取积分奖励。\n连续签到达到指定天数后，还可额外解锁连签好礼。'
+
+const pad2 = (n: number) => (n < 10 ? `0${n}` : `${n}`)
+const toIso = (y: number, m: number, d: number) => `${y}-${pad2(m + 1)}-${pad2(d)}`
+
+const sys = uni.getSystemInfoSync()
+const navTop = sys.statusBarHeight || 20
+let navHeight = 44
+// #ifdef MP-WEIXIN
+const capsule = uni.getMenuButtonBoundingClientRect()
+if (capsule && capsule.height) {
+    navHeight = capsule.height + (capsule.top - navTop) * 2
+}
+// #endif
+
+const now = new Date()
+const todayYear = now.getFullYear()
+const todayMonth = now.getMonth()
+const todayDate = now.getDate()
+const todayIso = toIso(todayYear, todayMonth, todayDate)
+const todayStartMs = new Date(todayYear, todayMonth, todayDate).getTime()
 
 const state = reactive({
-    dataCount: [], //当月所有天数
-    weekCount: [], //如果签到周期是7天
-    curYear: 0, // 当前年
-    curMonth: 0, //当前月
-    curDate: 0, //当前日
-    curWeek: 0, //当前星期
-    signInList: [], // 签到列表
-    packList: [] //每个小周期内的礼包
+    monthCells: [] as Array<DayCell | null>,
+    weekCells: [] as DayCell[],
+    curYear: todayYear,
+    curMonth: todayMonth,
+    signedSet: {} as Record<string, boolean>,
+    packList: [] as any[],
 })
-const week = reactive({
-    weekDay: 0, //当前天
-    week: 0 //当前星期
-})
+
 const loading = ref(false)
+const signing = ref(false)
 const flag = ref(false)
-const info: any = ref({}) //签到配置
-const signPopup = ref(false)//签到规则弹框
-const signAward: any = ref({}) //当日签到奖励
-const awardShow = ref(false) // 每日签到弹框
-const packShow = ref(false) //查看每天礼包
-const packInfo = ref({}) //礼包奖励
 const active = ref(false)
-let currentYear: any = null
-let currentMonth: any = null
-onLoad(() => {
-    let date = new Date()
-    state.curYear = date.getFullYear()
-    state.curMonth = date.getMonth()
-    state.curDate = date.getDate()
-    state.curWeek = date.getDay()
-    if (state.curWeek == 0) state.curWeek = 7
+const info: any = ref({})
+const signPopup = ref(false)
+const signAward: any = ref({})
+const awardShow = ref(false)
+const packShow = ref(false)
+const packInfo: any = ref({})
+const memberStore = useMemberStore()
 
-    currentYear = toRaw(state.curYear)
-    currentMonth = toRaw(state.curMonth)
+const isViewingCurrentMonth = computed(() => state.curYear === todayYear && state.curMonth === todayMonth)
 
-    //初始化执行
-    getDayCounts()
-    getWeekCounts()
-    getSignInfoFn({ year: state.curYear, month: state.curMonth + 1 })
-    getSignConfigFn()
+const continueAwards = computed(() => {
+    const raw = info.value?.continue_award
+    if (!raw) return []
+    return Array.isArray(raw) ? raw : Object.values(raw)
 })
 
-// 获取签到配置
-const getSignConfigFn = () => {
-    loading.value = true
-    getSignConfig().then((res: any) => {
-        info.value = res.data
-        if (!info.value.is_use) {
-            topTabbarData = topTabarObj.setTopTabbarParam({
-                title: '我的签到',
-                topStatusBar: { textColor: '#303133', bgColor: '#fff' }
+const ruleLines = computed(() => {
+    const raw = String(info.value?.rule_explain || '').trim() || DEFAULT_RULE
+    return raw.split('\n').map((s) => s.trim()).filter(Boolean)
+})
+
+const flattenAwards = (awards: any): Array<{ text: string; icon?: string }> => {
+    if (!awards || typeof awards !== 'object') return []
+    const out: Array<{ text: string; icon?: string }> = []
+    Object.values(awards).forEach((item: any) => {
+        if (Array.isArray(item?.content)) {
+            item.content.forEach((sub: any) => {
+                if (sub?.text) out.push(sub)
             })
         }
-        loading.value = false
     })
+    return out
 }
 
-// 每个周期签到日期
-const getSignInfoFn = (data: any) => {
-    getSignInfo(data).then((res: any) => {
-        state.signInList = []
-        state.packList = []
-        state.packList = res.data.period
-        if (res.data.length) {
-            state.signInList = res.data.days.map((el: any) => {
-                return Number(el)
-            })
+const awardItems = computed(() => flattenAwards(signAward.value?.awards))
+const packItems = computed(() => flattenAwards(packInfo.value?.awards))
+
+const buildWeekCells = (y: number, m: number, d: number): DayCell[] => {
+    const base = new Date(y, m, d)
+    const dow = base.getDay() === 0 ? 7 : base.getDay() // Mon=1 .. Sun=7
+    const cells: DayCell[] = []
+    for (let i = 1; i <= 7; i++) {
+        const dt = new Date(y, m, d + (i - dow))
+        const cy = dt.getFullYear()
+        const cm = dt.getMonth()
+        const cd = dt.getDate()
+        cells.push({
+            year: cy,
+            month: cm,
+            day: cd,
+            inMonth: cy === y && cm === m,
+            iso: toIso(cy, cm, cd),
+        })
+    }
+    return cells
+}
+
+const buildMonthCells = (y: number, m: number): Array<DayCell | null> => {
+    const daysInMonth = new Date(y, m + 1, 0).getDate()
+    const rawDow = new Date(y, m, 1).getDay()
+    const firstWeekDay = rawDow === 0 ? 7 : rawDow // Mon=1 .. Sun=7
+    const cells: Array<DayCell | null> = []
+    for (let i = 1; i < firstWeekDay; i++) cells.push(null)
+    for (let d = 1; d <= daysInMonth; d++) {
+        cells.push({ year: y, month: m, day: d, inMonth: true, iso: toIso(y, m, d) })
+    }
+    return cells
+}
+
+const mergeSignInfo = (year: number, monthIndex: number, data: any, replaceMonth: boolean) => {
+    const nextSigned: Record<string, boolean> = replaceMonth ? {} : { ...state.signedSet }
+    const days = Array.isArray(data?.days) ? data.days : []
+    days.forEach((el: any) => {
+        const num = Number(el)
+        if (num > 0) nextSigned[toIso(year, monthIndex, num)] = true
+    })
+    state.signedSet = nextSigned
+    if (replaceMonth) {
+        state.packList = Array.isArray(data?.period) ? data.period : []
+    } else if (Array.isArray(data?.period) && data.period.length) {
+        const seen = new Set(state.packList.map((p: any) => p.day))
+        data.period.forEach((p: any) => {
+            if (p?.day && !seen.has(p.day)) state.packList.push(p)
+        })
+    }
+}
+
+const getSignInfoFn = (year: number, monthIndex: number, replace = true) => {
+    getSignInfo({ year, month: monthIndex + 1 })
+        .then((res: any) => {
+            mergeSignInfo(year, monthIndex, res?.data || {}, replace)
+            active.value = true
+        })
+        .catch(() => {
+            active.value = true
+        })
+}
+
+const loadCurrentWeekMonths = () => {
+    getSignInfoFn(state.curYear, state.curMonth, true)
+    const adjacent = new Map<string, { year: number; month: number }>()
+    state.weekCells.forEach((c) => {
+        if (c.year !== state.curYear || c.month !== state.curMonth) {
+            adjacent.set(`${c.year}-${c.month}`, { year: c.year, month: c.month })
         }
-
-        active.value = true
     })
+    adjacent.forEach(({ year, month }) => getSignInfoFn(year, month, false))
 }
 
-//获取当月总天数
-const getDayCounts = () => {
-    let counts = new Date(state.curYear, state.curMonth + 1, 0).getDate()
-    //获取当前第一天是星期几
-    let firstWeekDay = new Date(state.curYear, state.curMonth, 1).getDay()
-    state.dataCount = []
-    for (let i = 1; i < counts + firstWeekDay; i++) {
-        let val = i - firstWeekDay + 1
-        state.dataCount.push(val)
-    }
-}
-// 获取7天的日期签到
-const getWeekCounts = () => {
-    let now = `${ state.curYear }-${ state.curMonth + 1 > 9 ? state.curMonth + 1 : '0' + (state.curMonth + 1) }-${ state.curDate > 9 ? state.curDate : '0' + state.curDate }`
-    for (let i = state.curWeek - 1; i >= 0; i--) {
-        const day = new Date(now).getDate() - i
-        state.weekCount.push(day)
-    }
-    for (let i = 1; i <= 7 - state.curWeek; i++) {
-        const day = new Date(now).getDate() + i
-        state.weekCount.push(day)
-    }
+const getSignConfigFn = (showLoader = true) => {
+    if (showLoader) loading.value = true
+    getSignConfig()
+        .then((res: any) => {
+            info.value = res?.data || {}
+            loading.value = false
+        })
+        .catch(() => {
+            loading.value = false
+        })
 }
 
-//控制状态
-const handleChange = () => {
-    let nowDate = new Date().getMonth()
+onLoad(() => {
+    state.weekCells = buildWeekCells(todayYear, todayMonth, todayDate)
+    state.monthCells = buildMonthCells(state.curYear, state.curMonth)
+    loadCurrentWeekMonths()
+    getSignConfigFn(true)
+})
 
-    if (state.curMonth == nowDate) {
-        flag.value = !flag.value
+const goBack = () => {
+    const pages = getCurrentPages()
+    if (pages.length > 1) {
+        uni.navigateBack()
     } else {
-        state.curMonth = new Date().getMonth()
-        state.curYear = new Date().getFullYear()
-        getSignInfoFn({ year: state.curYear, month: state.curMonth + 1 })
-        flag.value = !flag.value
+        uni.reLaunch({ url: '/addon/baijia_tools/pages/home/index' })
     }
 }
 
-//更改月份
-const changeMonth = (type: string) => {
-    state.dataCount = []
-    if (type == 'prev') {
+const handleChange = () => {
+    if (state.curYear !== todayYear || state.curMonth !== todayMonth) {
+        state.curYear = todayYear
+        state.curMonth = todayMonth
+        state.monthCells = buildMonthCells(state.curYear, state.curMonth)
+        loadCurrentWeekMonths()
+    }
+    flag.value = false
+}
+
+const changeMonth = (type: 'prev' | 'next') => {
+    if (type === 'prev') {
         state.curMonth--
         if (state.curMonth < 0) {
             state.curMonth = 11
             state.curYear--
         }
-        week.weekDay = 1
-        active.value = false
     } else {
         state.curMonth++
         if (state.curMonth > 11) {
             state.curMonth = 0
             state.curYear++
         }
-        week.weekDay = 1
-        active.value = false
     }
-    let data = { year: state.curYear, month: state.curMonth + 1 }
-    getSignInfoFn(data)
-    getDayCounts()
+    active.value = false
+    state.monthCells = buildMonthCells(state.curYear, state.curMonth)
+    getSignInfoFn(state.curYear, state.curMonth, true)
 }
 
-const memberStore = useMemberStore()
-
-// 点击签到
 const setSignFn = () => {
-    setSign().then((res: any) => {
-        if (Object.values(res.data).length) {
-            signAward.value = res.data
-            // 如果没有奖励内容则不展示描述信息
-            let isShowInfo = 0
-            Object.values(signAward.value.awards).forEach((item: any, index) => {
-                if (!item.content) {
-                    isShowInfo++;
-                }
-            })
-            if (isShowInfo == Object.values(signAward.value.awards).length) {
-                signAward.value.info = "";
+    if (signing.value || info.value?.is_sign) return
+    signing.value = true
+    setSign()
+        .then((res: any) => {
+            const data = res?.data || {}
+            if (Object.values(data).length) {
+                signAward.value = { ...data }
+                const awards = data.awards ? Object.values(data.awards) : []
+                const hasContent = awards.some((item: any) => Array.isArray(item?.content) && item.content.length > 0)
+                if (!hasContent) signAward.value.info = ''
+                awardShow.value = true
             }
-            getSignInfoFn({ year: state.curYear, month: state.curMonth + 1 })
-            getSignConfigFn()
+            loadCurrentWeekMonths()
+            getSignConfigFn(false)
             memberStore.getMemberInfo()
-            awardShow.value = true
-        }
-    })
-}
-// 查看每日礼包
-const curPickDay: any = ref(null)
-const getDayPackFn = (date: number) => {
-    let { curYear, curMonth } = toRefs(state)
-    let itemDate = `${ curYear.value }-${ (curMonth.value + 1) < 10 ? '0' + (curMonth.value + 1) : (curMonth.value + 1) }-${ date < 10 ? '0' + date : date }`
-    let flag = state.packList.some(el => {
-        return el.day == itemDate
-    })
-    if (!flag) return
-    curPickDay.value = date
-    let obj = {
-        year: state.curYear,
-        month: state.curMonth + 1,
-        day: date
-    }
-    getDayPack(obj).then((res: any) => {
-        if (JSON.stringify(res.data) != '[]') {
-            packInfo.value = res.data
-            packShow.value = true
-        }
-    })
+        })
+        .catch(() => {})
+        .finally(() => {
+            signing.value = false
+        })
 }
 
-// 判断是否签到
-const isVerDate = (val: any) => {
-    return state.signInList.includes(val)
+const getDayPackFn = (cell: DayCell) => {
+    const hasPack = state.packList.some((el: any) => el?.day === cell.iso)
+    if (!hasPack) return
+    getDayPack({ year: cell.year, month: cell.month + 1, day: cell.day })
+        .then((res: any) => {
+            if (res?.data && JSON.stringify(res.data) !== '[]') {
+                packInfo.value = res.data
+                packShow.value = true
+            }
+        })
+        .catch(() => {})
 }
 
-//判断是否是当前日期
-const isCurrentDate = (date: any) => {
-    if (date > 0 && date <= state.dataCount.length) {
-        if (date == state.curDate && currentYear == state.curYear && currentMonth == state.curMonth) {
-            return true
-        }
-    } else {
-        return false
-    }
-}
+const isToday = (cell: DayCell) => cell.iso === todayIso
+const isSigned = (cell: DayCell) => Boolean(state.signedSet[cell.iso])
+const isPastUnsigned = (cell: DayCell) =>
+    new Date(cell.year, cell.month, cell.day).getTime() < todayStartMs && !isSigned(cell)
+const isPackDate = (cell: DayCell) =>
+    state.packList.some((el: any) => el?.day === cell.iso && el?.award)
 
-const isPackDate = (date: any) => {
-    let { curYear, curMonth } = toRefs(state)
-    let itemDate = `${ curYear.value }-${ (curMonth.value + 1) < 10 ? '0' + (curMonth.value + 1) : (curMonth.value + 1) }-${ date < 10 ? '0' + date : date }`
-    let flag = state.packList.some((el: any) => {
-        return el.day == itemDate && el.award
-    })
-    return flag
-}
-
-// 过滤日期
-const filteredDate = (date: any) => {
-    return date > 0 ? date : ''
-}
-
-const systemStore = useSystemStore()
-/********* 自定义头部 - start ***********/
-const topTabarObj = topTabar()
-let topTabbarData = topTabarObj.setTopTabbarParam({ title: '我的签到' })
-/********* 自定义头部 - end ***********/
-
-const headStyle = computed(() => {
-    // #ifdef MP
-    let style = pxToRpx(Number(systemStore.menuButtonInfo.height) + systemStore.menuButtonInfo.top + 8) + 382 + 'rpx;'
-    // #endif
-    // #ifdef APP-PLUS
-    let style = pxToRpx(systemStore.systemInfo.statusBarHeight + 8) + 382 + 'rpx'
-    // #endif
-    return style
-})
-const topStyle = computed(() => {
-    // #ifdef MP
-    let style = pxToRpx(Number(systemStore.menuButtonInfo.height) + systemStore.menuButtonInfo.top + 8) + 50 + 'rpx;'
-    // #endif
-    // #ifdef APP-PLUS
-    let style = pxToRpx(systemStore.systemInfo.statusBarHeight + 8) + 50 + 'rpx'
-    // #endif
-    console.log(style)
-    return style
-})
+onShareAppMessage(() => buildShareAppPayload('/app/pages/member/sign_in'))
 </script>
 
 <style lang="scss" scoped>
-.bg-color {
-    background-color: rgba(102, 102, 102, 0.4);
+.signin-page {
+    min-height: 100vh;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    color: #161716;
 }
 
-.sign-bg {
-    background: linear-gradient(90deg, #FFA359 0%, #FF5426 100%), #F2F2F2;
-    color: #fff !important;
-}
-
-:deep(.award-popup .u-popup__content) {
-    background-color: transparent;
-}
-
-.bg-award {
-    background: linear-gradient(51deg, #FFFBFC 0%, #FFFCF9 59%, #FFE7E7 100%);
-}
-
-.bg-button {
-    background: linear-gradient(180deg, #FFEAE1 0%, #FFCDD0 34%, #E0052C 100%);
-    border-radius: 40rpx;
-}
-.is-use {
-    background-color: #F6F6F6;
-}
-.mb20{
-    margin-bottom: 20rpx;
-}
-.mb30 {
-    margin-bottom: 30rpx;
-}
-.mt40 {
-    margin-top: 40rpx;
-}
-.filtered-date-wrap {
-    width: 74rpx;
-    height: 92rpx;
-    background-color: #f4f4f4;
-    color: var(--text-color-light6);
+.nav-band {
+    width: 100%;
     box-sizing: border-box;
-    padding-top: 10rpx;
-    padding-bottom: 10rpx;
-    border-radius: 8rpx;
+    background: linear-gradient(180deg, #d7fa63 0%, #e7fca3 100%);
+    flex-shrink: 0;
+}
+
+.nav-band-solid {
+    background: #ffffff;
+}
+
+.nav-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28rpx;
+}
+
+.nav-back {
+    width: 68rpx;
+    height: 68rpx;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+}
+
+.chevron-left {
+    width: 20rpx;
+    height: 20rpx;
+    margin-left: 8rpx;
+    border-left: 4rpx solid #161716;
+    border-bottom: 4rpx solid #161716;
+    transform: rotate(45deg);
+    border-radius: 2rpx;
+}
+
+.nav-title {
+    flex: 1;
+    text-align: center;
+    font-size: 34rpx;
+    font-weight: 700;
+    color: #161716;
+}
+
+.hero-wrap {
+    position: relative;
+    width: 750rpx;
+    background: #e7fca3;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.hero-art {
+    display: block;
+    width: 750rpx;
+    height: 302rpx;
+}
+
+.hero-copy {
+    position: absolute;
+    left: 48rpx;
+    top: 34rpx;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+.hero-title {
+    font-size: 56rpx;
+    font-weight: 800;
+    color: #161716;
+    line-height: 1.24;
+    letter-spacing: 1rpx;
+}
+
+.rule-pill {
+    margin-top: 24rpx;
+    height: 48rpx;
+    padding: 0 20rpx 0 16rpx;
+    border-radius: 999rpx;
+    background: #e2f65a;
+    box-shadow: 0 2rpx 0 rgba(255, 255, 255, 0.85);
+    display: inline-flex;
+    align-items: center;
+    gap: 8rpx;
+}
+
+.rule-ico {
+    font-size: 24rpx;
+    color: #1d1e1d;
+    line-height: 1;
+}
+
+.rule-txt {
+    font-size: 22rpx;
+    font-weight: 600;
+    color: #1d1e1d;
+    line-height: 1;
+}
+
+.rule-arrow {
+    width: 10rpx;
+    height: 10rpx;
+    margin-left: 2rpx;
+    border-top: 2.5rpx solid #1d1e1d;
+    border-right: 2.5rpx solid #1d1e1d;
+    transform: rotate(45deg);
+}
+
+.content-body {
+    flex: 1;
+    background: #ffffff;
+    padding: 46rpx 0 calc(60rpx + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+}
+
+.streak-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 46rpx 36rpx;
+}
+
+.streak-text {
+    display: flex;
+    align-items: baseline;
+}
+
+.streak-label {
+    font-size: 32rpx;
+    font-weight: 700;
+    color: #161716;
+    line-height: 1.3;
+}
+
+.streak-num {
+    margin: 0 10rpx;
+    font-size: 48rpx;
+    font-weight: 800;
+    color: #bed411;
+    line-height: 1;
+}
+
+.month-nav {
+    display: flex;
+    align-items: center;
+    gap: 20rpx;
+}
+
+.month-btn {
+    width: 48rpx;
+    height: 48rpx;
+    border-radius: 50%;
+    background: #f4f5f3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.mini-arrow {
+    width: 12rpx;
+    height: 12rpx;
+    border-top: 3rpx solid #1d1e1d;
+    border-right: 3rpx solid #1d1e1d;
+}
+
+.mini-left {
+    margin-left: 4rpx;
+    transform: rotate(-135deg);
+}
+
+.mini-right {
+    margin-right: 4rpx;
+    transform: rotate(45deg);
+}
+
+.month-label {
+    font-size: 32rpx;
+    font-weight: 700;
+    color: #161716;
+}
+
+.toggle-btn {
+    width: 56rpx;
+    height: 56rpx;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.toggle-ico {
+    font-size: 26rpx;
+    color: #6e706b;
+}
+
+.weekday-row {
+    display: flex;
+    align-items: center;
+    padding: 0 32rpx;
+    margin-bottom: 18rpx;
+}
+
+.weekday-cell {
+    width: 14.2857%;
+    text-align: center;
+    font-size: 24rpx;
+    color: #8c8f88;
+    line-height: 34rpx;
+}
+
+.days-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    padding: 0 32rpx;
+}
+
+.day-col {
+    width: 14.2857%;
     display: flex;
     flex-direction: column;
     align-items: center;
-    &.week-normal{
-        background-color: #f9f9f9 !important;
-        border: 1rpx solid #f5f5f5;
-        color: var(--text-color-light9) !important;
-    }
-    &.day-normal{
-        background-color: #FDFDFD !important;
-        border: 1rpx solid #F0F4FA;
-    }
+}
+
+.month-col {
+    margin-bottom: 14rpx;
+}
+
+.day-capsule {
+    width: 72rpx;
+    height: 112rpx;
+    border-radius: 18rpx;
+    padding: 14rpx 0 12rpx;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+}
+
+.day-capsule.is-today {
+    background: #f5ffce;
+}
+
+.day-capsule.is-signed:not(.is-today) {
+    background: #fafcf2;
+}
+
+.day-num {
+    font-size: 28rpx;
+    font-weight: 500;
+    color: #1b1c1b;
+    line-height: 32rpx;
+}
+
+.day-num.is-muted-num {
+    color: #b4b7b0;
+}
+
+.coin-wrap {
+    position: relative;
+    width: 42rpx;
+    height: 42rpx;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.coin-img {
+    width: 42rpx;
+    height: 42rpx;
+    display: block;
+}
+
+.coin-img.is-dim {
+    opacity: 0.45;
+}
+
+.signed-badge {
+    position: absolute;
+    right: -4rpx;
+    bottom: -4rpx;
+    width: 22rpx;
+    height: 22rpx;
+    border-radius: 50%;
+    background: #1d1e1d;
+    border: 2rpx solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+}
+
+.signed-check {
+    font-size: 13rpx;
+    color: #d7fa63;
+    line-height: 1;
+}
+
+.pack-dot {
+    position: absolute;
+    right: -2rpx;
+    top: -2rpx;
+    width: 12rpx;
+    height: 12rpx;
+    border-radius: 50%;
+    background: #bed411;
+    border: 2rpx solid #ffffff;
+}
+
+.today-dot {
+    width: 9rpx;
+    height: 9rpx;
+    border-radius: 50%;
+    background: #1d1e1d;
+    margin-top: 10rpx;
+}
+
+.today-dot-spacer {
+    height: 19rpx;
+}
+
+.cta-wrap {
+    padding: 40rpx 46rpx 0;
+}
+
+.cta-btn {
+    width: 100%;
+    height: 98rpx;
+    border-radius: 999rpx;
+    background: #1d1e1d;
+    color: #ffffff;
+    font-size: 30rpx;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14rpx;
+    border: none;
+    margin: 0;
+    padding: 0;
+    line-height: 1;
+}
+
+.cta-btn::after {
+    border: none;
+}
+
+.cta-btn.is-done {
+    background: #f2f3ef;
+    color: #8c8f88;
+}
+
+.cta-ico {
+    font-size: 32rpx;
+    line-height: 1;
+}
+
+.section-divider {
+    height: 1rpx;
+    background: #f0f1ee;
+    margin: 52rpx 46rpx 44rpx;
+}
+
+.reward-section {
+    padding: 0 46rpx;
+}
+
+.section-title {
+    display: block;
+    font-size: 32rpx;
+    font-weight: 700;
+    color: #161716;
+    margin-bottom: 24rpx;
+}
+
+.reward-row {
+    display: flex;
+    align-items: center;
+    padding: 24rpx 0;
+    border-bottom: 1rpx solid #f3f4f1;
+}
+
+.reward-icon-box {
+    width: 84rpx;
+    height: 84rpx;
+    border-radius: 50%;
+    background: #f4f5f3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.reward-ico {
+    font-size: 38rpx;
+    color: #1d1e1d;
+    line-height: 1;
+}
+
+.reward-info {
+    flex: 1;
+    min-width: 0;
+    margin: 0 22rpx;
+}
+
+.reward-name {
+    display: block;
+    font-size: 29rpx;
+    font-weight: 600;
+    color: #161716;
+    line-height: 1.35;
+}
+
+.reward-sub {
+    display: flex;
+    align-items: center;
+    gap: 8rpx;
+    margin-top: 8rpx;
+}
+
+.reward-star {
+    width: 26rpx;
+    height: 26rpx;
+    flex-shrink: 0;
+}
+
+.reward-pts {
+    font-size: 24rpx;
+    color: #8c8f88;
+    line-height: 1.3;
+}
+
+.reward-badge {
+    min-width: 136rpx;
+    height: 58rpx;
+    padding: 0 24rpx;
+    border-radius: 999rpx;
+    background: #f4f5f3;
+    color: #8c8f88;
+    font-size: 24rpx;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-sizing: border-box;
+}
+
+.reward-badge.is-complete {
+    background: #1d1e1d;
+    color: #eafb9d;
+    font-weight: 600;
+}
+
+.disabled-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20rpx;
+    padding-bottom: 120rpx;
+}
+
+.disabled-ico {
+    font-size: 88rpx;
+    color: #d4d7cf;
+}
+
+.disabled-txt {
+    font-size: 28rpx;
+    color: #8c8f88;
+}
+
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10020;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+}
+
+.modal-overlay.is-center {
+    justify-content: center;
+    align-items: center;
+    padding: 0 64rpx;
+}
+
+.rule-sheet {
+    width: 100%;
+    background: #ffffff;
+    border-radius: 36rpx 36rpx 0 0;
+    padding: 0 36rpx calc(32rpx + env(safe-area-inset-bottom));
+    box-sizing: border-box;
+}
+
+.sheet-handle {
+    width: 72rpx;
+    height: 8rpx;
+    border-radius: 999rpx;
+    background: #e1e3dc;
+    margin: 18rpx auto 10rpx;
+}
+
+.sheet-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12rpx 0 20rpx;
+    border-bottom: 1rpx solid #f1f2ee;
+}
+
+.sheet-title {
+    font-size: 32rpx;
+    font-weight: 800;
+    color: #161716;
+}
+
+.sheet-close {
+    padding: 6rpx;
+}
+
+.close-ico {
+    font-size: 36rpx;
+    color: #8c8f88;
+}
+
+.rule-scroll {
+    max-height: 420rpx;
+    padding: 24rpx 0;
+    box-sizing: border-box;
+}
+
+.rule-line {
+    font-size: 26rpx;
+    color: #4a4d46;
+    line-height: 1.7;
+    margin-bottom: 14rpx;
+}
+
+.sheet-foot {
+    padding-top: 12rpx;
+}
+
+.sheet-btn {
+    width: 100%;
+    height: 86rpx;
+    line-height: 86rpx;
+    border-radius: 999rpx;
+    background: #1d1e1d;
+    color: #eafb9d;
+    font-size: 28rpx;
+    font-weight: 700;
+    border: none;
+    margin: 0;
+    padding: 0;
+}
+
+.sheet-btn::after {
+    border: none;
+}
+
+.award-card {
+    width: 100%;
+    max-width: 580rpx;
+    background: #ffffff;
+    border-radius: 36rpx;
+    padding: 44rpx 40rpx 38rpx;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.award-badge-ring {
+    width: 112rpx;
+    height: 112rpx;
+    border-radius: 50%;
+    background: #f5ffce;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 22rpx;
+}
+
+.award-star {
+    width: 60rpx;
+    height: 60rpx;
+}
+
+.award-gift-ico {
+    font-size: 52rpx;
+    color: #1d1e1d;
+}
+
+.award-title {
+    font-size: 36rpx;
+    font-weight: 800;
+    color: #161716;
+    line-height: 1.3;
+}
+
+.award-info {
+    margin-top: 10rpx;
+    font-size: 24rpx;
+    color: #7c8077;
+    line-height: 1.5;
+}
+
+.award-list {
+    width: 100%;
+    margin: 28rpx 0 32rpx;
+    padding: 20rpx 24rpx;
+    border-radius: 22rpx;
+    background: #fafbf7;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 16rpx;
+}
+
+.award-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12rpx;
+}
+
+.award-item-star {
+    width: 32rpx;
+    height: 32rpx;
+    flex-shrink: 0;
+}
+
+.award-item-txt {
+    font-size: 28rpx;
+    font-weight: 600;
+    color: #161716;
 }
 </style>
