@@ -75,6 +75,10 @@
 
       <button class="save-btn" :loading="saving" @click="save">保存设置</button>
     </view>
+
+    <!-- #ifdef MP-WEIXIN -->
+    <wx-privacy-popup ref="wxPrivacyPopupRef" />
+    <!-- #endif -->
   </view>
 </template>
 
@@ -87,6 +91,7 @@ import { uploadImage } from '@/app/api/system'
 import BjNav from '../../components/bj-nav.vue'
 
 const saving = ref(false)
+const wxPrivacyPopupRef = ref(null)
 const buttonCount = ref(0)
 const goodsCount = ref(0)
 const form = reactive({

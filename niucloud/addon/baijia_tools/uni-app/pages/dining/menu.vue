@@ -81,6 +81,7 @@
           @clear-search="closeSearch"
         />
       </view>
+      <view v-else class="state-box">当前品牌暂不支持在线点餐</view>
     </template>
     <!-- #ifdef MP-WEIXIN -->
     <wx-privacy-popup ref="wxPrivacyPopupRef" @agree="privacyReady = true" @disagree="privacyReady = false" @phone="onPrivacyPhone" />
@@ -92,9 +93,10 @@
 import KfcCart from '../../components/kfc-cart.vue'
 import DiningCart from '../../components/dining-cart.vue'
 import { getCurrentInstance, nextTick, ref } from 'vue'
-import { onLoad, onShow } from '@dcloudio/uni-app'
+import { onLoad, onResize, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { getService } from '../../lib/services.mjs'
+import { markReopenStoreSheet } from '../../lib/dining-ui.mjs'
 import { checkNeedPrivacyPrompt, clearPrivacyAccepted } from '@/utils/privacyConsent'
 
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
@@ -170,6 +172,10 @@ onShow(() => {
   checkNeedPrivacyPrompt((need) => { privacyReady.value = !need })
 })
 
+onResize(() => {
+  measurePaneHeight()
+})
+
 async function load() {
   loading.value = true
   error.value = false
@@ -190,8 +196,16 @@ async function load() {
 
 function changeStore() {
   const pages = getCurrentPages()
-  if (pages.length > 1) uni.navigateBack()
-  else uni.redirectTo({ url: `/addon/baijia_tools/pages/dining/brand?brand=${params.brand || 'mcdonalds'}&choose=1` })
+  const prev = pages.length > 1 ? pages[pages.length - 2] : null
+  const prevRoute = String(prev?.route || prev?.$page?.fullPath || '')
+  if (prevRoute.includes('pages/dining/brand')) {
+    markReopenStoreSheet(params.brand || '')
+    uni.navigateBack()
+  } else if (pages.length > 1) {
+    uni.navigateBack()
+  } else {
+    uni.redirectTo({ url: `/addon/baijia_tools/pages/dining/brand?brand=${params.brand || 'mcdonalds'}&choose=1` })
+  }
 }
 
 onLoad(query => {

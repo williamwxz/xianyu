@@ -1,8 +1,8 @@
-// Unified WeChat getPhoneNumber event validation & error feedback.
+// Unified WeChat getPhoneNumber event validation & error feedback (Chinese-only).
 export function explainPhoneError(detail, privacyPopupRef = null, allowManual = false) {
   const errno = detail?.errno
   const errMsg = String(detail?.errMsg || '')
-  if (errno === 112) {
+  if (errno === 112 || /not\s+declared/i.test(errMsg)) {
     return allowManual
       ? '小程序后台隐私指引尚未声明「手机号」权限（错误码 112），请在公众平台补充后生效，可先手动输入'
       : '小程序后台隐私指引尚未声明「手机号」权限（错误码 112），请在公众平台补充后生效'
@@ -25,8 +25,7 @@ export function explainPhoneError(detail, privacyPopupRef = null, allowManual = 
     return allowManual ? '当前小程序暂无获取手机号权限，请手动输入' : '当前小程序暂未开通微信手机号权限'
   }
   if (!detail?.code) {
-    const suffix = errMsg && !errMsg.includes('ok') ? `（${errMsg.replace('getPhoneNumber:fail ', '')}）` : ''
-    return (allowManual ? '未能获取微信手机号，请手动输入' : '未能获取微信手机号，请重试') + suffix
+    return allowManual ? '未能获取微信手机号，请手动输入' : '未能获取微信手机号，请重试'
   }
   return ''
 }

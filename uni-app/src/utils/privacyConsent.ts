@@ -57,12 +57,14 @@ export const PRIVACY_UNDECLARED_PHONE_MSG =
   '小程序后台隐私指引尚未声明「手机号」权限（错误码 112），请在公众平台补充后生效'
 
 export function isPrivacyUndeclaredDetail(detail: any): boolean {
-  return detail?.errno === 112
+  if (detail?.errno === 112) return true
+  const errMsg = String(detail?.errMsg || '')
+  return /not\s+declared/i.test(errMsg)
 }
 
 export function isPrivacyDeniedDetail(detail: any): boolean {
+  if (isPrivacyUndeclaredDetail(detail)) return false
   const errno = detail?.errno
-  if (errno === 112) return false
   const errMsg = String(detail?.errMsg || '')
   return errno === 104 || errMsg.includes('privacy')
 }
@@ -227,24 +229,62 @@ export function checkNeedPrivacyPrompt(cb: (need: boolean) => void): void {
   })
 }
 
-// Module-level singleton routing for wx.onNeedPrivacyAuthorization across pages.
+// Route-aware singleton routing for wx.onNeedPrivacyAuthorization across pages.
 type PrivacyHandler = () => void
-const pendingResolves = new Set<(payload: any) => void>()
-const handlerStack: PrivacyHandler[] = []
+interface RegisteredPrivacyHandler {
+  route: string
+  handler: PrivacyHandler
+}
+interface PendingPrivacyResolve {
+  route: string
+  resolve: (payload: any) => void
+}
+
+const pendingResolves = new Set<PendingPrivacyResolve>()
+const handlerStack: RegisteredPrivacyHandler[] = []
 let listenerRegistered = false
 
-export function registerPrivacyHandler(handler: PrivacyHandler): void {
-  const idx = handlerStack.indexOf(handler)
+export function getCurrentPageRoute(): string {
+  try {
+    const pages = typeof getCurrentPages === 'function' ? getCurrentPages() : []
+    const top: any = pages[pages.length - 1]
+    return String(top?.route || top?.$page?.fullPath || '').replace(/^\//, '').split('?')[0]
+  } catch {
+    return ''
+  }
+}
+
+export function registerPrivacyHandler(handler: PrivacyHandler, route?: string): void {
+  const resolvedRoute = route || getCurrentPageRoute()
+  const idx = handlerStack.findIndex((item) => item.handler === handler)
   if (idx !== -1) handlerStack.splice(idx, 1)
-  handlerStack.push(handler)
+  handlerStack.push({ route: resolvedRoute, handler })
   // #ifdef MP-WEIXIN
   if (!listenerRegistered && typeof wx !== 'undefined' && typeof wx.onNeedPrivacyAuthorization === 'function') {
     listenerRegistered = true
     try {
       wx.onNeedPrivacyAuthorization((resolve: any) => {
-        pendingResolves.add(resolve)
-        const active = handlerStack[handlerStack.length - 1]
-        if (active) active()
+        const topRoute = getCurrentPageRoute()
+        let target: RegisteredPrivacyHandler | undefined
+        if (topRoute) {
+          for (let i = handlerStack.length - 1; i >= 0; i--) {
+            if (handlerStack[i].route === topRoute) {
+              target = handlerStack[i]
+              break
+            }
+          }
+        } else {
+          target = handlerStack[handlerStack.length - 1]
+        }
+        // Never leave WeChat's privacy API hanging when no popup is mounted on the active page.
+        if (!target) {
+          try {
+            resolve({ event: 'disagree' })
+          } catch {}
+          return
+        }
+        pendingResolves.add({ route: topRoute, resolve })
+        target.handler()
       })
     } catch {
       listenerRegistered = false
@@ -254,17 +294,35 @@ export function registerPrivacyHandler(handler: PrivacyHandler): void {
 }
 
 export function unregisterPrivacyHandler(handler: PrivacyHandler): void {
-  const idx = handlerStack.indexOf(handler)
-  if (idx !== -1) handlerStack.splice(idx, 1)
+  const idx = handlerStack.findIndex((item) => item.handler === handler)
+  let removedRoute = ''
+  if (idx !== -1) {
+    removedRoute = handlerStack[idx].route
+    handlerStack.splice(idx, 1)
+  }
+  // Reject any pending resolvers belonging to the unmounted page if no other handler owns it.
+  if (removedRoute && !handlerStack.some((item) => item.route === removedRoute)) {
+    pendingResolves.forEach((entry) => {
+      if (entry.route === removedRoute) {
+        try {
+          entry.resolve({ event: 'disagree' })
+        } catch {}
+        pendingResolves.delete(entry)
+      }
+    })
+  }
 }
 
-export function resolvePendingPrivacy(event: 'agree' | 'disagree', buttonId = 'agree-btn'): void {
-  pendingResolves.forEach((resolve) => {
-    try {
-      resolve(event === 'agree' ? { event: 'agree', buttonId } : { event: 'disagree' })
-    } catch {}
+export function resolvePendingPrivacy(event: 'agree' | 'disagree', buttonId = 'agree-btn', route?: string): void {
+  const activeRoute = route || getCurrentPageRoute()
+  pendingResolves.forEach((entry) => {
+    if (!activeRoute || !entry.route || entry.route === activeRoute) {
+      try {
+        entry.resolve(event === 'agree' ? { event: 'agree', buttonId } : { event: 'disagree' })
+      } catch {}
+      pendingResolves.delete(entry)
+    }
   })
-  pendingResolves.clear()
 }
 
 let cachedAgreement: { title: string; html: string } | null = null

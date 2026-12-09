@@ -98,7 +98,7 @@
 
         <view v-for="group in groups" :key="group.condimentLinkId" class="spec-group">
           <view class="spec-ghead">
-            <text class="spec-gtitle">{{ localizeDiningText(group.roundNameCn || '套餐搭配') }}</text>
+            <text class="spec-gtitle">{{ group.roundNameCn || '套餐搭配' }}</text>
             <text class="spec-gsub">（选 {{ group.minItemCount }}–{{ group.itemCount }} 份）</text>
           </view>
           <view v-for="option in group.condimentItemList" :key="option.linkId" class="inc-row">
@@ -107,7 +107,7 @@
                 <image v-if="option.imageUrl" :src="option.imageUrl" mode="aspectFit" />
                 <view v-else class="inc-thumb-dot" />
               </view>
-              <text class="inc-name">{{ localizeDiningText(option.showNameCn || option.menuCn) }}</text>
+              <text class="inc-name">{{ option.showNameCn || option.menuCn }}</text>
             </view>
             <view class="stepper">
               <view :class="['step-circ minus', !count(group, option) ? 'is-dis' : '']" @click="change(group, option, -1)">−</view>
@@ -121,7 +121,10 @@
 
       <view class="spec-foot">
         <view class="spec-price-row">
-          <text class="spec-price">¥{{ formatYuan((draft.item.price_fen || 0) * draft.qty) }}</text>
+          <view class="spec-price-wrap">
+            <text class="spec-price">¥{{ formatYuan((draft.item.price_fen || 0) * draft.qty) }}</text>
+            <text v-if="children.length > 1" class="spec-price-tag">起</text>
+          </view>
           <view class="stepper">
             <view :class="['step-circ minus', draft.qty <= 1 ? 'is-dis' : '']" @click="draft.qty > 1 && draft.qty--">−</view>
             <text class="step-val">{{ draft.qty }}</text>
@@ -380,8 +383,8 @@ function cardSub(item) {
 }
 
 function formatPartLine(part) {
-  if (/[×x]\d+$/i.test(part)) {
-    const m = part.match(/^(.*?)\s*[×x](\d+)$/i)
+  if (/×\d+$/.test(part)) {
+    const m = part.match(/^(.*?)\s*×(\d+)$/)
     return m ? `×${m[2]} ${m[1].trim()}` : part
   }
   return `×1 ${part}`
@@ -455,7 +458,7 @@ async function choose(item, forceOpen = false) {
     draft.value = { item, detail: data, desc, qty: 1, choices: {}, child: 0 }
     chooseChild(0)
     if (!forceOpen && !children.value.length && !groups.value.length && String(data.menuFlag) !== '3') {
-      add()
+      if (!add()) draft.value = null
     }
   } finally { busy.value = false }
 }
@@ -463,7 +466,7 @@ function add() {
   const { item, detail, qty } = draft.value
   const goods = { linkId: item.id, quantity: 1, condimentItems: [] }
   const parts = []
-  if (String(detail.menuFlag) === '3' && !variant.value) return toast('暂无可选规格')
+  if (String(detail.menuFlag) === '3' && !variant.value) return toast('暂无可选规格'), false
   if (variant.value) { goods.childLinkId = String(variant.value.linkId); parts.push(variant.value.label) }
   for (const g of groups.value) {
     let total = 0
@@ -472,9 +475,9 @@ function add() {
       if (!n) continue
       total += n
       goods.condimentItems.push({ condimentLinkId: String(g.condimentLinkId), linkId: String(o.linkId), quantity: n })
-      parts.push(localizeDiningText(o.showNameCn || o.menuCn) + '×' + n)
+      parts.push((o.showNameCn || o.menuCn) + '×' + n)
     }
-    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + localizeDiningText(g.roundNameCn))
+    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + (g.roundNameCn || '套餐搭配')), false
   }
   const key = JSON.stringify(goods)
   const existing = cart.value.find(i => i.key === key)
@@ -494,8 +497,9 @@ function add() {
     })
     vibrate()
     toast('已加入购物车')
-  } else return toast('餐品数量已达上限')
+  } else return toast('餐品数量已达上限'), false
   draft.value = null
+  return true
 }
 function stepCart(i, delta) {
   const next = (cart.value[i].goods.quantity || 1) + delta

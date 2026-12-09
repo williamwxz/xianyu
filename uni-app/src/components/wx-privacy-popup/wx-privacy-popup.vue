@@ -2,15 +2,15 @@
     <view v-show="showPop" class="privacy-overlay" :class="{ 'is-hidden': !showPop }">
         <view class="privacy-backdrop" @tap="handleDisagree" @touchmove.stop.prevent></view>
         <view class="privacy-sheet" @tap.stop>
-            <view class="privacy-handle"></view>
-            <view class="privacy-head">
+            <view class="privacy-handle" @touchmove.stop.prevent></view>
+            <view class="privacy-head" @touchmove.stop.prevent>
                 <view class="privacy-title">{{ policyTitle }}</view>
                 <view class="privacy-sub">
                     {{ phoneMode ? '绑定手机号前请阅读以下隐私条款，点击底部「接受」后即可一键授权微信手机号；如拒绝，下次绑定将继续提示。' : '感谢您使用「的确省」，请阅读以下隐私条款，点击底部「接受」后继续使用相关功能。' }}
                 </view>
             </view>
 
-            <scroll-view scroll-y class="privacy-scroll">
+            <scroll-view scroll-y enhanced :bounces="false" class="privacy-scroll">
                 <view class="privacy-content">
                     <rich-text :nodes="policyHtml"></rich-text>
                     <view class="privacy-official-row" @tap="openPrivacyContract">
@@ -19,7 +19,7 @@
                 </view>
             </scroll-view>
 
-            <view class="privacy-footer">
+            <view class="privacy-footer" @touchmove.stop.prevent>
                 <button class="privacy-button-btn bg-disagree" @tap="handleDisagree">拒绝</button>
                 <button
                     v-if="phoneMode && canCouple"
@@ -41,6 +41,7 @@
                     id="agree-btn"
                     class="privacy-button-btn bg-agree"
                     open-type="agreePrivacyAuthorization"
+                    @tap="onAgreeTap"
                     @agreeprivacyauthorization="handleAgreeOnly"
                 >接受</button>
             </view>
@@ -74,6 +75,14 @@ const policyTitle = ref(DEFAULT_PRIVACY_TITLE)
 const policyHtml = ref(stylePrivacyHtml(FALLBACK_PRIVACY_HTML))
 
 const emits = defineEmits(['agree', 'disagree', 'phone'])
+let agreeFallbackTimer: ReturnType<typeof setTimeout> | null = null
+
+const clearAgreeFallbackTimer = () => {
+    if (agreeFallbackTimer) {
+        clearTimeout(agreeFallbackTimer)
+        agreeFallbackTimer = null
+    }
+}
 
 const ensurePolicyLoaded = () => {
     fetchPrivacyPolicy().then((res) => {
@@ -111,6 +120,7 @@ onShow(() => {
 })
 
 onUnmounted(() => {
+    clearAgreeFallbackTimer()
     unregisterPrivacyHandler(onNeedAuth)
 })
 
@@ -124,6 +134,7 @@ const openPrivacyContract = () => {
 
 // 拒绝或点击遮罩关闭：不写入同意状态，下次继续弹出
 const handleDisagree = () => {
+    clearAgreeFallbackTimer()
     resolvePendingPrivacy('disagree')
     clearPrivacyAccepted()
     showPop.value = false
@@ -131,8 +142,19 @@ const handleDisagree = () => {
     emits('disagree')
 }
 
-// 通用模式点击「接受」
+// 通用模式点击「接受」：优先等待微信原生 agreeprivacyauthorization；若微信侧已处于授权态不再触发回调，150ms 后兜底提交
+const onAgreeTap = () => {
+    if (!showPop.value || agreeFallbackTimer) return
+    agreeFallbackTimer = setTimeout(() => {
+        agreeFallbackTimer = null
+        handleAgreeOnly()
+    }, 150)
+}
+
+// 通用模式确认同意（幂等）
 const handleAgreeOnly = () => {
+    clearAgreeFallbackTimer()
+    if (!showPop.value) return
     resolvePendingPrivacy('agree', 'agree-btn')
     markPrivacyAccepted()
     showPop.value = false
@@ -184,6 +206,7 @@ const openForPhone = () => {
 }
 
 const close = () => {
+    clearAgreeFallbackTimer()
     showPop.value = false
     phoneMode.value = false
 }

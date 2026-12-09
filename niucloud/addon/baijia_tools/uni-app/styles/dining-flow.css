@@ -51,7 +51,7 @@
 .step-val { min-width: 28rpx; text-align: center; font-size: 28rpx; font-weight: 700; color: #161716; }
 
 /* Full-screen Spec Sheet (Moonvy 03_nayuki_spec & 04_mcd_spec) */
-.full-sheet { position: fixed; inset: 0; z-index: 30; background: #ffffff; display: flex; flex-direction: column; animation: fadeIn .16s ease-out; }
+.full-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; background: #ffffff; display: flex; flex-direction: column; animation: fadeIn .16s ease-out; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(24rpx); } to { opacity: 1; transform: translateY(0); } }
 .fs-nav { flex-shrink: 0; padding-left: 20rpx; padding-right: 20rpx; background: #ffffff; }
 .fs-nav-inner { display: flex; align-items: center; justify-content: space-between; }
@@ -89,14 +89,16 @@
 
 .spec-foot { flex-shrink: 0; padding: 20rpx 36rpx calc(26rpx + env(safe-area-inset-bottom)); background: #ffffff; border-top: 1rpx solid #f1f2f0; }
 .spec-price-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22rpx; }
+.spec-price-wrap { display: inline-flex; align-items: baseline; gap: 4rpx; }
 .spec-price { font-size: 44rpx; font-weight: 800; color: #161716; line-height: 1; }
+.spec-price-tag { font-size: 22rpx; font-weight: 600; color: #8c8f88; }
 .spec-actions { display: flex; gap: 20rpx; }
 .spec-reset { flex: 0.78; height: 88rpx; line-height: 84rpx; border-radius: 44rpx; background: #ffffff; border: 2rpx solid #d4d6d1; color: #161716; font-size: 28rpx; font-weight: 600; margin: 0; padding: 0; box-sizing: border-box; }
 .spec-add { flex: 1.5; height: 88rpx; line-height: 88rpx; border-radius: 44rpx; background: #0e0f0e; color: #ffffff; font-size: 29rpx; font-weight: 700; margin: 0; padding: 0; }
 
 /* Cart drawer overlay (Moonvy 02_cart) */
-.cart-overlay { position: fixed; inset: 0; z-index: 24; display: flex; flex-direction: column; justify-content: flex-end; }
-.cart-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); }
+.cart-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 24; display: flex; flex-direction: column; justify-content: flex-end; }
+.cart-backdrop { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.5); }
 .cart-drawer { position: relative; z-index: 1; background: #ffffff; border-radius: 36rpx 36rpx 0 0; padding: 34rpx 32rpx calc(156rpx + env(safe-area-inset-bottom)); max-height: 68vh; display: flex; flex-direction: column; box-sizing: border-box; }
 .cd-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 22rpx; flex-shrink: 0; }
 .cd-title { font-size: 32rpx; font-weight: 800; color: #161716; }
@@ -128,7 +130,7 @@
 .dock-arr { font-size: 32rpx; font-weight: 400; color: rgba(255, 255, 255, 0.85); }
 
 /* Confirm Order Full-Screen Sheet (Moonvy 01_confirm_order) */
-.confirm-sheet { position: fixed; inset: 0; z-index: 35; background: linear-gradient(180deg, #d7fa66 0%, #e8fca6 22%, #f4fdd5 32%, #ffffff 32%); display: flex; flex-direction: column; }
+.confirm-sheet { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 35; background: linear-gradient(180deg, #d7fa66 0%, #e8fca6 22%, #f4fdd5 32%, #ffffff 32%); display: flex; flex-direction: column; }
 .co-head { flex-shrink: 0; background: linear-gradient(180deg, #d7fa66 0%, #e8fca6 62%, #f4fdd5 100%); padding: 0 28rpx 34rpx; }
 .co-nav { display: flex; align-items: center; justify-content: space-between; }
 .co-store { margin-top: 26rpx; padding: 0 8rpx; }

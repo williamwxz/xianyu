@@ -1,8 +1,8 @@
 <template>
     <view :style="themeColor()">
-        <view v-if="Object.values(info).length" class="signin-page">
+        <view class="signin-page">
             <!-- #ifdef MP-WEIXIN || APP-PLUS -->
-            <view class="nav-band" :class="{ 'nav-band-solid': !info.is_use }" :style="{ paddingTop: `${navTop}px` }">
+            <view class="nav-band" :class="{ 'nav-band-solid': loadError || (Object.values(info).length && !info.is_use) }" :style="{ paddingTop: `${navTop}px` }">
                 <view class="nav-bar" :style="{ height: `${navHeight}px` }">
                     <view class="nav-back" @click="goBack">
                         <view class="chevron-left"></view>
@@ -13,7 +13,13 @@
             </view>
             <!-- #endif -->
 
-            <template v-if="info.is_use">
+            <view v-if="loadError" class="disabled-wrap">
+                <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 disabled-ico"></text>
+                <text class="disabled-txt">签到信息加载失败，请重试</text>
+                <button class="retry-btn" @click="reloadSign">重新加载</button>
+            </view>
+
+            <template v-else-if="Object.values(info).length && info.is_use">
                 <!-- Hero area matching Moonvy 我的签到 (df616eef) -->
                 <view class="hero-wrap">
                     <image
@@ -181,7 +187,7 @@
                 </view>
             </template>
 
-            <view v-else class="disabled-wrap">
+            <view v-else-if="Object.values(info).length" class="disabled-wrap">
                 <text class="nc-iconfont nc-icon-a-meiriqiandaoV6xx-36 disabled-ico"></text>
                 <text class="disabled-txt">签到功能暂未开启</text>
             </view>
@@ -288,11 +294,15 @@ const state = reactive({
     weekCells: [] as DayCell[],
     curYear: todayYear,
     curMonth: todayMonth,
-    signedSet: {} as Record<string, boolean>,
-    packList: [] as any[],
+    signedByMonth: {} as Record<string, Record<string, boolean>>,
+    packsByMonth: {} as Record<string, any[]>,
 })
 
+const monthReqVer: Record<string, number> = {}
+const monthKeyOf = (y: number, m: number) => `${y}-${m}`
+
 const loading = ref(false)
+const loadError = ref(false)
 const signing = ref(false)
 const flag = ref(false)
 const active = ref(false)
@@ -365,56 +375,69 @@ const buildMonthCells = (y: number, m: number): Array<DayCell | null> => {
     return cells
 }
 
-const mergeSignInfo = (year: number, monthIndex: number, data: any, replaceMonth: boolean) => {
-    const nextSigned: Record<string, boolean> = replaceMonth ? {} : { ...state.signedSet }
+const setMonthSignInfo = (year: number, monthIndex: number, data: any) => {
+    const key = monthKeyOf(year, monthIndex)
+    const monthSigned: Record<string, boolean> = {}
     const days = Array.isArray(data?.days) ? data.days : []
     days.forEach((el: any) => {
         const num = Number(el)
-        if (num > 0) nextSigned[toIso(year, monthIndex, num)] = true
+        if (num > 0) monthSigned[toIso(year, monthIndex, num)] = true
     })
-    state.signedSet = nextSigned
-    if (replaceMonth) {
-        state.packList = Array.isArray(data?.period) ? data.period : []
-    } else if (Array.isArray(data?.period) && data.period.length) {
-        const seen = new Set(state.packList.map((p: any) => p.day))
-        data.period.forEach((p: any) => {
-            if (p?.day && !seen.has(p.day)) state.packList.push(p)
-        })
-    }
+    state.signedByMonth[key] = monthSigned
+    state.packsByMonth[key] = Array.isArray(data?.period) ? data.period : []
 }
 
-const getSignInfoFn = (year: number, monthIndex: number, replace = true) => {
+const getSignInfoFn = (year: number, monthIndex: number) => {
+    const key = monthKeyOf(year, monthIndex)
+    const ver = (monthReqVer[key] || 0) + 1
+    monthReqVer[key] = ver
     getSignInfo({ year, month: monthIndex + 1 })
         .then((res: any) => {
-            mergeSignInfo(year, monthIndex, res?.data || {}, replace)
-            active.value = true
+            if (monthReqVer[key] !== ver) return
+            setMonthSignInfo(year, monthIndex, res?.data || {})
+            if (year === state.curYear && monthIndex === state.curMonth) {
+                active.value = true
+            }
         })
         .catch(() => {
-            active.value = true
+            if (monthReqVer[key] === ver && year === state.curYear && monthIndex === state.curMonth) {
+                active.value = true
+            }
         })
 }
 
 const loadCurrentWeekMonths = () => {
-    getSignInfoFn(state.curYear, state.curMonth, true)
-    const adjacent = new Map<string, { year: number; month: number }>()
+    const months = new Map<string, { year: number; month: number }>()
+    months.set(monthKeyOf(state.curYear, state.curMonth), { year: state.curYear, month: state.curMonth })
     state.weekCells.forEach((c) => {
-        if (c.year !== state.curYear || c.month !== state.curMonth) {
-            adjacent.set(`${c.year}-${c.month}`, { year: c.year, month: c.month })
-        }
+        const k = monthKeyOf(c.year, c.month)
+        if (!months.has(k)) months.set(k, { year: c.year, month: c.month })
     })
-    adjacent.forEach(({ year, month }) => getSignInfoFn(year, month, false))
+    months.forEach(({ year, month }) => getSignInfoFn(year, month))
 }
 
 const getSignConfigFn = (showLoader = true) => {
-    if (showLoader) loading.value = true
+    if (showLoader) {
+        loading.value = true
+        loadError.value = false
+    }
     getSignConfig()
         .then((res: any) => {
             info.value = res?.data || {}
+            loadError.value = false
             loading.value = false
         })
         .catch(() => {
             loading.value = false
+            if (!Object.values(info.value || {}).length) {
+                loadError.value = true
+            }
         })
+}
+
+const reloadSign = () => {
+    loadCurrentWeekMonths()
+    getSignConfigFn(true)
 }
 
 onLoad(() => {
@@ -459,7 +482,7 @@ const changeMonth = (type: 'prev' | 'next') => {
     }
     active.value = false
     state.monthCells = buildMonthCells(state.curYear, state.curMonth)
-    getSignInfoFn(state.curYear, state.curMonth, true)
+    getSignInfoFn(state.curYear, state.curMonth)
 }
 
 const setSignFn = () => {
@@ -474,6 +497,8 @@ const setSignFn = () => {
                 const hasContent = awards.some((item: any) => Array.isArray(item?.content) && item.content.length > 0)
                 if (!hasContent) signAward.value.info = ''
                 awardShow.value = true
+            } else {
+                uni.showToast({ title: '签到成功', icon: 'success' })
             }
             loadCurrentWeekMonths()
             getSignConfigFn(false)
@@ -486,7 +511,8 @@ const setSignFn = () => {
 }
 
 const getDayPackFn = (cell: DayCell) => {
-    const hasPack = state.packList.some((el: any) => el?.day === cell.iso)
+    const packs = state.packsByMonth[monthKeyOf(cell.year, cell.month)] || []
+    const hasPack = packs.some((el: any) => el?.day === cell.iso)
     if (!hasPack) return
     getDayPack({ year: cell.year, month: cell.month + 1, day: cell.day })
         .then((res: any) => {
@@ -499,11 +525,11 @@ const getDayPackFn = (cell: DayCell) => {
 }
 
 const isToday = (cell: DayCell) => cell.iso === todayIso
-const isSigned = (cell: DayCell) => Boolean(state.signedSet[cell.iso])
+const isSigned = (cell: DayCell) => Boolean(state.signedByMonth[monthKeyOf(cell.year, cell.month)]?.[cell.iso])
 const isPastUnsigned = (cell: DayCell) =>
     new Date(cell.year, cell.month, cell.day).getTime() < todayStartMs && !isSigned(cell)
 const isPackDate = (cell: DayCell) =>
-    state.packList.some((el: any) => el?.day === cell.iso && el?.award)
+    (state.packsByMonth[monthKeyOf(cell.year, cell.month)] || []).some((el: any) => el?.day === cell.iso && el?.award)
 
 onShareAppMessage(() => buildShareAppPayload('/app/pages/member/sign_in'))
 </script>
@@ -994,9 +1020,29 @@ onShareAppMessage(() => buildShareAppPayload('/app/pages/member/sign_in'))
     color: #8c8f88;
 }
 
+.retry-btn {
+    margin-top: 12rpx;
+    padding: 0 44rpx;
+    height: 76rpx;
+    line-height: 76rpx;
+    border-radius: 999rpx;
+    background: #1d1e1d;
+    color: #eafb9d;
+    font-size: 26rpx;
+    font-weight: 700;
+    border: none;
+}
+
+.retry-btn::after {
+    border: none;
+}
+
 .modal-overlay {
     position: fixed;
-    inset: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
     z-index: 10020;
     background: rgba(0, 0, 0, 0.45);
     display: flex;

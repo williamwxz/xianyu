@@ -2,7 +2,12 @@
 // (each level: { level_id, level_name, growth, level_benefits }).
 
 // currentId = member.member_level (the level niucloud actually assigned).
-const formatLevelName = (name) => String(name || '').replace(/^lv\s*(\d+)\s*/i, '$1级 ')
+const formatLevelName = (name) =>
+  String(name || '')
+    .replace(/^(?:lv|vip)[.\s_-]*(\d+)\s*/i, '$1级 ')
+    .replace(/\bvip\s*会员/gi, '会员')
+    .replace(/\bvip\b/gi, '会员')
+    .trim()
 
 export function levelProgress(levels, growth, currentId) {
   const list = (levels || []).filter((l) => l && l.level_name).slice().sort((a, b) => Number(a.growth || 0) - Number(b.growth || 0))

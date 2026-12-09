@@ -57,7 +57,7 @@
             </view>
             <view class="top-copy">
               <text class="top-title">去下单</text>
-              <text class="top-sub">营业时间 08:20–22:00</text>
+              <text class="top-sub">选择附近门店，享折扣直连点餐</text>
             </view>
           </view>
           <view class="go-circle">
@@ -159,19 +159,19 @@
           <view class="dock">
             <!-- #ifdef MP-WEIXIN -->
             <button class="dock-btn" open-type="contact">
-              <image class="dock-ico" src="/addon/baijia_tools/static/design/mine/help.png" mode="aspectFit" />
+              <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
               <text>在线客服</text>
             </button>
             <!-- #endif -->
             <!-- #ifndef MP-WEIXIN -->
             <view class="dock-btn" @click="goService">
-              <image class="dock-ico" src="/addon/baijia_tools/static/design/mine/help.png" mode="aspectFit" />
+              <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
               <text>在线客服</text>
             </view>
             <!-- #endif -->
             <view class="dock-div"></view>
             <view class="dock-btn" @click="goOrders">
-              <image class="dock-ico" src="/addon/baijia_tools/static/design/mine/orders.png" mode="aspectFit" />
+              <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-orders.png" mode="aspectFit" />
               <text>我的订单</text>
             </view>
           </view>
@@ -183,11 +183,12 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { onLoad } from '@dcloudio/uni-app'
+import { onLoad, onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
 import cities from '../../lib/meituan-cities.json'
 import { getService } from '../../lib/services.mjs'
+import { consumeReopenStoreSheet } from '../../lib/dining-ui.mjs'
 
 const NATIVE_BRANDS = new Set(['kfc', 'mcdonalds', 'starbucks', 'nayuki', 'pizzahut'])
 const brandId = ref('mcdonalds')
@@ -243,7 +244,11 @@ async function loadStores() {
       : (isNative ? 'baijia_tools/native/dining' : 'baijia_tools/dining/catalog')
     const res = await request.get(endpoint, { brand: id, city: isNative ? city.name : city.id }, { showErrorMessage: false })
     if (reqVersion === current) {
-      stores.value = res.data?.stores || []
+      stores.value = (res.data?.stores || []).map(s => ({
+        ...s,
+        name: String(s?.name || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(),
+        address: String(s?.address || '').replace(/[\r\n]+/g, ' ').replace(/\s{2,}/g, ' ').trim(),
+      }))
       source.value = res.data?.source || ''
       paused.value = res.data?.paused === true
       loadedCityKey = `${id}:${city.id}`
@@ -294,6 +299,12 @@ onLoad((opts) => {
   const saved = uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'
   cityIndex.value = Math.max(0, cities.findIndex(c => c.id === saved))
   if (opts?.choose === '1' && !isComingSoon.value) {
+    openStoreSheet()
+  }
+})
+
+onShow(() => {
+  if (consumeReopenStoreSheet(brandId.value) && !isComingSoon.value) {
     openStoreSheet()
   }
 })
@@ -375,8 +386,8 @@ const goService = () => {
 .disclaimer { display: block; text-align: center; font-size: 22rpx; color: #9c9e98; margin-top: 24rpx; }
 
 /* 半屏选择餐厅弹窗 */
-.sheet-overlay { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
-.sheet-backdrop { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.42); }
+.sheet-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; display: flex; flex-direction: column; justify-content: flex-end; }
+.sheet-backdrop { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0, 0, 0, 0.42); }
 .store-sheet { position: relative; z-index: 1; height: 58vh; min-height: 760rpx; max-height: 78vh; background: #ffffff; border-radius: 40rpx 40rpx 0 0; padding: 34rpx 32rpx 0; box-sizing: border-box; display: flex; flex-direction: column; animation: sheetUp .22s ease-out; }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
@@ -398,7 +409,7 @@ const goService = () => {
 .row-hover { background: #fafbf8; }
 .is-closed { opacity: 0.5; }
 .row-top { display: flex; align-items: center; justify-content: space-between; gap: 16rpx; }
-.store-name { flex: 1; min-width: 0; font-size: 31rpx; font-weight: 700; color: #161716; line-height: 1.38; }
+.store-name { flex: 1; min-width: 0; font-size: 31rpx; font-weight: 700; color: #161716; line-height: 1.38; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-chevron { font-size: 34rpx; color: #b5b7b1; flex-shrink: 0; line-height: 1; }
 .row-bottom { margin-top: 10rpx; display: flex; align-items: center; justify-content: space-between; gap: 20rpx; }
 .store-addr { flex: 1; min-width: 0; font-size: 24rpx; color: #8c8f88; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -411,6 +422,6 @@ const goService = () => {
 .dock-wrap { position: absolute; left: 0; right: 0; bottom: calc(24rpx + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; }
 .dock { pointer-events: auto; display: inline-flex; align-items: center; height: 92rpx; padding: 0 28rpx; border-radius: 999rpx; background: #1c1d1c; box-shadow: 0 12rpx 32rpx rgba(0, 0, 0, 0.22); }
 .dock-btn { display: inline-flex; align-items: center; gap: 10rpx; padding: 0 24rpx; height: 100%; background: transparent; color: #ffffff; font-size: 27rpx; font-weight: 600; line-height: 1; margin: 0; border: none; }
-.dock-ico { width: 34rpx; height: 34rpx; border-radius: 6rpx; }
+.dock-ico { width: 48rpx; height: 48rpx; flex-shrink: 0; }
 .dock-div { width: 1rpx; height: 30rpx; background: rgba(255, 255, 255, 0.2); }
 </style>

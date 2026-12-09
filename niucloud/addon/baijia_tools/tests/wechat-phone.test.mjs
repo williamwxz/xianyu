@@ -13,24 +13,28 @@ test('triggers privacy popup on errno 104 and privacy errMsg', () => {
   assert.equal(openedPhone, 1)
 })
 
-test('does NOT reopen privacy popup on errno 112 (undeclared scope in MP admin)', () => {
+test('does NOT reopen privacy popup on errno 112 or not-declared errMsg', () => {
   let openedPhone = 0
   const phonePopupRef = { value: { openForPhone: () => { openedPhone++ } } }
   const msgNoManual = explainPhoneError({ errno: 112, errMsg: 'getPhoneNumber:fail privacy' }, phonePopupRef, false)
   const msgManual = explainPhoneError({ errno: 112 }, phonePopupRef, true)
-  assert.equal(openedPhone, 0, 'errno 112 must not loop opening privacy popup')
+  const msgNoErrno = explainPhoneError({ errMsg: 'getPhoneNumber:fail api scope is not declared in the privacy agreement' }, phonePopupRef, false)
+  assert.equal(openedPhone, 0, 'errno 112 / not declared must not loop opening privacy popup')
   assert.match(msgNoManual, /112/)
   assert.match(msgNoManual, /手机号/)
   assert.doesNotMatch(msgNoManual, /手动输入/)
   assert.match(msgManual, /112/)
   assert.match(msgManual, /手动输入/)
+  assert.match(msgNoErrno, /112/)
 })
 
-test('reports clear feedback for cancel, quota, permission, and missing code', () => {
+test('reports clear Chinese-only feedback without leaking raw English errMsg', () => {
   assert.match(explainPhoneError({ errMsg: 'getPhoneNumber:fail user deny' }, null, false), /已取消获取手机号/)
   assert.match(explainPhoneError({ errMsg: 'getPhoneNumber:fail user deny' }, null, true), /手动输入/)
   assert.match(explainPhoneError({ errno: 1400001 }, null, true), /额度不足/)
   assert.match(explainPhoneError({ errno: 102, errMsg: 'getPhoneNumber:fail no permission' }, null, false), /权限/)
-  assert.match(explainPhoneError({ errMsg: 'getPhoneNumber:fail backend err' }, null, false), /backend err/)
+  const fallback = explainPhoneError({ errMsg: 'getPhoneNumber:fail backend err' }, null, false)
+  assert.equal(fallback, '未能获取微信手机号，请重试')
+  assert.doesNotMatch(fallback, /[A-Za-z]/)
   assert.equal(explainPhoneError({ errMsg: 'getPhoneNumber:ok', code: 'abc123' }), '')
 })

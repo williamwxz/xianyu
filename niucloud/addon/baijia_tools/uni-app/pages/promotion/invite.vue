@@ -120,42 +120,74 @@ function savePoster(allowRetry = true) {
     wxPrivacyPopupRef.value.open()
     return
   }
-  saving.value = true
-  const base64 = qrcode.value.replace(/^data:image\/\w+;base64,/, '')
-  const filePath = `${wx.env.USER_DATA_PATH}/baijia_invite_${Date.now()}.png`
-  wx.getFileSystemManager().writeFile({
-    filePath,
-    data: base64,
-    encoding: 'base64',
-    success: () => {
-      uni.saveImageToPhotosAlbum({
-        filePath,
-        success: () => uni.showToast({ title: '已保存到相册', icon: 'success' }),
-        fail: (err) => {
-          if (isPrivacyUndeclaredDetail(err)) {
-            uni.showToast({ title: '请长按上方二维码保存（错误码 112）', icon: 'none', duration: 2800 })
+  const saveFileToAlbum = (filePath) => {
+    uni.saveImageToPhotosAlbum({
+      filePath,
+      success: () => uni.showToast({ title: '已保存到相册', icon: 'success' }),
+      fail: (err) => {
+        if (isPrivacyUndeclaredDetail(err)) {
+          uni.showToast({ title: '请长按上方二维码保存（错误码 112）', icon: 'none', duration: 2800 })
+          return
+        }
+        if (isPrivacyDeniedDetail(err)) {
+          clearPrivacyAccepted()
+          if (allowRetry && wxPrivacyPopupRef.value?.open) {
+            pendingAction.value = 'save'
+            wxPrivacyPopupRef.value.open()
             return
           }
-          if (isPrivacyDeniedDetail(err)) {
-            clearPrivacyAccepted()
-            if (allowRetry && wxPrivacyPopupRef.value?.open) {
-              pendingAction.value = 'save'
-              wxPrivacyPopupRef.value.open()
-              return
+          uni.showToast({ title: '请先同意隐私保护指引后再保存', icon: 'none' })
+          return
+        }
+        const msg = String(err?.errMsg || '')
+        if (/auth\s+deny|auth\s+denied|authorize/i.test(msg)) {
+          uni.showModal({
+            title: '需要相册权限',
+            content: '开启相册写入权限后即可直接保存邀请二维码，您也可以直接长按上方二维码保存。',
+            confirmText: '去开启',
+            cancelText: '知道了',
+            success: ({ confirm }) => {
+              if (confirm) uni.openSetting({})
             }
-            uni.showToast({ title: '请先同意隐私保护指引后再保存', icon: 'none' })
-            return
-          }
+          })
+          return
+        }
+        uni.showToast({ title: '请长按二维码保存', icon: 'none' })
+      },
+      complete: () => { saving.value = false }
+    })
+  }
+  saving.value = true
+  const raw = String(qrcode.value || '')
+  if (/^https?:\/\//i.test(raw)) {
+    uni.downloadFile({
+      url: raw,
+      success: (res) => {
+        if (res.statusCode === 200 && res.tempFilePath) saveFileToAlbum(res.tempFilePath)
+        else {
+          saving.value = false
           uni.showToast({ title: '请长按二维码保存', icon: 'none' })
-        },
-        complete: () => { saving.value = false }
-      })
-    },
-    fail: () => {
-      saving.value = false
-      uni.showToast({ title: '请长按二维码保存', icon: 'none' })
-    }
-  })
+        }
+      },
+      fail: () => {
+        saving.value = false
+        uni.showToast({ title: '请长按二维码保存', icon: 'none' })
+      }
+    })
+  } else {
+    const base64 = raw.replace(/^data:image\/\w+;base64,/, '')
+    const filePath = `${wx.env.USER_DATA_PATH}/baijia_invite_qr.png`
+    wx.getFileSystemManager().writeFile({
+      filePath,
+      data: base64,
+      encoding: 'base64',
+      success: () => saveFileToAlbum(filePath),
+      fail: () => {
+        saving.value = false
+        uni.showToast({ title: '请长按二维码保存', icon: 'none' })
+      }
+    })
+  }
   // #endif
   // #ifndef MP-WEIXIN
   uni.showToast({ title: '请长按二维码图片保存', icon: 'none' })
@@ -185,7 +217,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .invite-page { min-height: 100vh; background: linear-gradient(180deg, #dffb63 0%, #ebfca0 55%, #f8f9f5 100%); color: #202120; padding-bottom: calc(44rpx + env(safe-area-inset-bottom)); }
 .poster-wrap { padding: 16rpx 80rpx 28rpx; }
 .poster { position: relative; height: 740rpx; border-radius: 32rpx; overflow: hidden; box-shadow: 0 16rpx 40rpx rgba(0, 0, 0, 0.12); background: #f8f4e6; }
-.poster-bg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.poster-bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; }
 .poster-overlay { position: relative; z-index: 2; height: 100%; padding: 44rpx 32rpx 36rpx; box-sizing: border-box; background: linear-gradient(180deg, rgba(255, 253, 245, 0.92) 0%, rgba(255, 253, 245, 0.45) 45%, rgba(255, 253, 245, 0.18) 100%); display: flex; flex-direction: column; align-items: center; }
 .poster-kicker { font-size: 28rpx; font-weight: 800; color: #202120; }
 .poster-title { font-size: 48rpx; font-weight: 900; color: #202120; margin-top: 6rpx; }
@@ -214,7 +246,7 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 .save-btn { height: 96rpx; line-height: 96rpx; border-radius: 48rpx; background: #1e1f1e; color: #fff; font-size: 30rpx; font-weight: 700; border: none; }
 .save-btn::after { border: none; }
 
-.copy-mask { position: fixed; inset: 0; z-index: 10040; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; }
+.copy-mask { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10040; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; }
 .copy-sheet { width: 100%; background: #fff; border-radius: 36rpx 36rpx 0 0; padding: 36rpx 36rpx calc(36rpx + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .copy-title { display: block; font-size: 32rpx; font-weight: 800; color: #202120; }
 .copy-hint { display: block; margin-top: 8rpx; font-size: 23rpx; color: #7c8077; line-height: 1.5; }
