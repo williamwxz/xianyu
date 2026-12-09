@@ -4,7 +4,7 @@
 
     <view class="poster-wrap">
       <view class="poster">
-        <image class="poster-bg" src="/addon/baijia_tools/static/design/map/street.jpg" mode="aspectFill" />
+        <image class="poster-bg" :src="posterBgUrl" mode="aspectFill" />
         <view class="poster-overlay">
           <text class="poster-kicker">衣食住行 · 全民分销</text>
           <text class="poster-title">邀请您加入</text>
@@ -72,11 +72,13 @@ import {
   isPrivacyUndeclaredDetail
 } from '@/utils/privacyConsent'
 import request from '@/utils/request'
+import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import BjNav from '../../components/bj-nav.vue'
 
 const member = useMemberStore()
+const posterBgUrl = img('static/baijia_tools/map/street.png')
 const qrcode = ref('')
 const qrLoading = ref(false)
 const saving = ref(false)

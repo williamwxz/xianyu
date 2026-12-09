@@ -28,7 +28,7 @@
       :scroll-with-animation="false"
     >
       <view class="canvas">
-        <image class="street-art" src="/addon/baijia_tools/static/design/map/street.jpg" mode="scaleToFill" />
+        <image class="street-art" :src="streetUrl" mode="scaleToFill" />
         <image
           v-for="spot in SPOTS"
           :key="spot.key"
@@ -57,6 +57,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { onLoad, onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { buildShareAppPayload } from '@/utils/shareConfig'
+import { img } from '@/utils/common'
 import BjTabbar from '../../components/bj-tabbar.vue'
 import cityData from '../../lib/meituan-cities.json'
 import { openService } from '../../lib/launch.js'
@@ -64,6 +65,7 @@ import ProductFeed from '../../components/product-feed.vue'
 import { getService } from '../../lib/services.mjs'
 
 const selected = ref(null)
+const streetUrl = img('static/baijia_tools/map/street.png')
 const cityId = ref('')
 const cityIndex = ref(0)
 const scrollTop = ref(0)
