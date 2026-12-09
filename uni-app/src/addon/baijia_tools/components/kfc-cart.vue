@@ -64,7 +64,7 @@
     <view v-if="draft" class="full-sheet">
       <view class="fs-nav" :style="{ paddingTop: `${navTop}px` }">
         <view class="fs-nav-inner" :style="{ height: `${navHeight}px` }">
-          <view class="fs-back" @click="draft = null">
+          <view class="fs-back" @click="closeDraft">
             <text class="nc-iconfont nc-icon-zuoV6xx fs-back-ico"></text>
           </view>
           <view class="fs-spacer"></view>
@@ -81,6 +81,14 @@
         <text class="spec-brand">{{ brandName || '肯德基' }}</text>
         <text v-if="draft.desc" class="spec-desc">{{ draft.desc }}</text>
 
+        <view v-if="draft.loading" class="spec-loading">
+          <text class="spec-loading-txt">正在加载规格选项…</text>
+        </view>
+        <view v-else-if="draft.loadError" class="spec-loading">
+          <text class="spec-loading-txt">规格加载失败，请重试</text>
+          <button class="spec-retry" @click="choose(draft.item, true)">重新加载</button>
+        </view>
+        <template v-else>
         <view v-if="children.length" class="spec-group">
           <view class="spec-ghead">
             <text class="spec-gtitle">规格</text>
@@ -91,7 +99,7 @@
               v-for="(c, idx) in children"
               :key="c.linkId"
               :class="['chip-pill', childrenWide ? 'is-wide' : '', draft.child === idx ? 'on' : '']"
-              @click="chooseChild(idx)"
+              @click="selectChild(idx)"
             >{{ c.label }}</view>
           </view>
         </view>
@@ -135,6 +143,7 @@
             </view>
           </view>
         </template>
+        </template>
         <view style="height: 48rpx;" />
       </scroll-view>
 
@@ -145,14 +154,14 @@
             <text v-if="children.length > 1" class="spec-price-tag">起</text>
           </view>
           <view class="stepper">
-            <view :class="['step-circ minus', draft.qty <= 1 ? 'is-dis' : '']" @click="draft.qty > 1 && draft.qty--">−</view>
+            <view :class="['step-circ minus', draft.qty <= 1 ? 'is-dis' : '']" @click="stepDraftQty(-1)">−</view>
             <text class="step-val">{{ draft.qty }}</text>
-            <view class="step-circ plus" @click="draft.qty < 99 && draft.qty++">+</view>
+            <view class="step-circ plus" @click="stepDraftQty(1)">+</view>
           </view>
         </view>
         <view class="spec-actions">
-          <button class="spec-reset" @click="resetDraft">恢复默认</button>
-          <button class="spec-add" @click="add">加入购物车</button>
+          <button class="spec-reset" :disabled="draft.loading" @click="resetDraft">恢复默认</button>
+          <button :class="['spec-add', draft.loading || draft.loadError ? 'is-disabled' : '']" :disabled="draft.loading || draft.loadError" @click="add">{{ draft.loading ? '加载规格中…' : '加入购物车' }}</button>
         </view>
       </view>
     </view>
@@ -379,6 +388,7 @@ watch(categories, list => {
 }, { immediate: true })
 
 function selectCat(cat) {
+  vibrate()
   if (activeQuery.value) emit('clear-search')
   activeCat.value = cat
   limit.value = 40
@@ -417,7 +427,23 @@ const estOrigFen = computed(() => cart.value.reduce((s, e) => s + (e.goods.quant
 const savedFen = computed(() => Math.max(0, estOrigFen.value - estTotalFen.value))
 
 function vibrate() {
-  try { uni.vibrateShort({ type: 'light' }) } catch {}
+  try { uni.vibrateShort({ type: 'light', fail: () => {} }) } catch {}
+}
+
+const detailCache = new Map()
+let chooseSeq = 0
+watch(() => props.store, () => detailCache.clear())
+
+function closeDraft() {
+  chooseSeq++
+  draft.value = null
+}
+function stepDraftQty(delta) {
+  if (!draft.value) return
+  const next = draft.value.qty + delta
+  if (next < 1 || next > 99) return
+  vibrate()
+  draft.value.qty = next
 }
 
 const children = computed(() => (draft.value?.detail.groupItemList || []).filter(o => !Number(o.disabledStatus)).map(o => ({ ...o, label: localizeDiningText(o.showNameCn || o.nameCn || o.menuCn || o.name || o.linkId) })))
@@ -500,13 +526,19 @@ function chooseChild(i) {
   draft.value.choices = {}
   defaults(roots.value)
 }
+function selectChild(i) {
+  vibrate()
+  chooseChild(i)
+}
 function resetDraft() {
-  if (!draft.value) return
+  if (!draft.value || draft.value.loading) return
+  vibrate()
   draft.value.qty = 1
   chooseChild(0)
   toast('已恢复默认')
 }
 function change(g, o, delta) {
+  vibrate()
   const current = draft.value.choices[g._key] ||= {}
   const total = Object.values(current).reduce((s, n) => s + n, 0)
   if (delta > 0 && total >= Number(g.itemCount)) {
@@ -516,23 +548,47 @@ function change(g, o, delta) {
   if (delta > 0 && !count(g, o)) defaults(o.modifyRoundList || [])
   current[o.linkId] = Math.max(0, count(g, o) + delta)
 }
+function applyKfcDetail(item, rawData, forceOpen) {
+  const data = JSON.parse(JSON.stringify(rawData))
+  const desc = String(data.descCn || data.description || data.desc || '').trim()
+  tagRounds(data.condimentRoundList, 'root')
+  ;(data.groupItemList || []).forEach((c, ci) => tagRounds(c?.condimentRoundList, `child${ci}`))
+  draft.value = { item, detail: data, desc, qty: draft.value?.item?.id === item.id ? (draft.value.qty || 1) : 1, loading: false, loadError: false, choices: {}, child: 0 }
+  chooseChild(0)
+  if (!forceOpen && !children.value.length && !groups.value.length && String(data.menuFlag) !== '3') {
+    if (!add()) draft.value = null
+  }
+}
 async function choose(item, forceOpen = false) {
   if (!member.token) return useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/dining/menu', param: { brand: 'kfc', source: props.source, city: props.city, store: props.store } })
-  busy.value = true
+  vibrate()
+  const cacheKey = `${props.store}:${item.id}`
+  const cached = detailCache.get(cacheKey)
+  if (cached) {
+    applyKfcDetail(item, cached, forceOpen)
+    return
+  }
+  const seq = ++chooseSeq
+  // Open spec sheet immediately at 0ms so user sees hero/title/price while options load
+  draft.value = { item, detail: {}, desc: '', qty: 1, loading: true, loadError: false, choices: {}, child: 0 }
   try {
     const { data } = await request.get('baijia_tools/native/kfc-item', { store: props.store, source: props.source, item: item.id })
-    if (!data || String(data.linkId) !== item.id) return toast('餐品已更新，请刷新')
-    const desc = String(data.descCn || data.description || data.desc || '').trim()
-    tagRounds(data.condimentRoundList, 'root')
-    ;(data.groupItemList || []).forEach((c, ci) => tagRounds(c?.condimentRoundList, `child${ci}`))
-    draft.value = { item, detail: data, desc, qty: 1, choices: {}, child: 0 }
-    chooseChild(0)
-    if (!forceOpen && !children.value.length && !groups.value.length && String(data.menuFlag) !== '3') {
-      if (!add()) draft.value = null
+    if (seq !== chooseSeq || !draft.value) return
+    if (!data || String(data.linkId) !== item.id) {
+      draft.value = null
+      return toast('餐品已更新，请刷新')
     }
-  } finally { busy.value = false }
+    detailCache.set(cacheKey, data)
+    applyKfcDetail(item, data, forceOpen)
+  } catch {
+    if (seq === chooseSeq && draft.value) {
+      draft.value.loading = false
+      draft.value.loadError = true
+    }
+  }
 }
 function add() {
+  if (!draft.value || draft.value.loading || draft.value.loadError) return false
   const { item, detail, qty } = draft.value
   const goods = { linkId: item.id, quantity: 1, condimentItems: [] }
   const parts = []
@@ -549,7 +605,8 @@ function add() {
       if (cid) goods.condimentItems.push({ condimentLinkId: cid, linkId: String(o.linkId), quantity: n })
       parts.push((o.showNameCn || o.menuCn) + '×' + n)
     }
-    if (total < Number(g.minItemCount) || total > Number(g.itemCount)) return toast('请核对' + (g.roundNameCn || '套餐搭配')), false
+    // Only validate selectable rounds (non-empty condimentLinkId); display-only 已包含 rounds never block cart.
+    if (cid && (total < Number(g.minItemCount || 0) || total > Number(g.itemCount || 99))) return toast('请核对' + (g.roundNameCn || '套餐搭配')), false
   }
   const key = JSON.stringify(goods)
   const existing = cart.value.find(i => i.key === key)
@@ -574,6 +631,7 @@ function add() {
   return true
 }
 function stepCart(i, delta) {
+  vibrate()
   const next = (cart.value[i].goods.quantity || 1) + delta
   if (next > 99) return
   if (next <= 0) cart.value.splice(i, 1)

@@ -64,7 +64,7 @@
     <view v-if="draft" class="full-sheet">
       <view class="fs-nav" :style="{ paddingTop: `${navTop}px` }">
         <view class="fs-nav-inner" :style="{ height: `${navHeight}px` }">
-          <view class="fs-back" @click="draft = null">
+          <view class="fs-back" @click="closeDraft">
             <text class="nc-iconfont nc-icon-zuoV6xx fs-back-ico"></text>
           </view>
           <view class="fs-spacer"></view>
@@ -81,8 +81,15 @@
         <text class="spec-brand">{{ brandName || '在线点餐' }}</text>
         <text v-if="draft.desc" class="spec-desc">{{ draft.desc }}</text>
 
+        <view v-if="draft.loading" class="spec-loading">
+          <text class="spec-loading-txt">正在加载规格选项…</text>
+        </view>
+        <view v-else-if="draft.loadError" class="spec-loading">
+          <text class="spec-loading-txt">规格加载失败，请重试</text>
+          <button class="spec-retry" @click="choose(draft.item, true)">重新加载</button>
+        </view>
         <!-- 星巴克规格（3列边框胶囊） -->
-        <template v-if="brand === 'starbucks' && draft.skus.length">
+        <template v-else-if="brand === 'starbucks' && draft.skus.length">
           <view class="spec-group">
             <view class="spec-ghead">
               <text class="spec-gtitle">杯型 / 温度</text>
@@ -93,7 +100,7 @@
                 v-for="(s, idx) in draft.skus"
                 :key="s.skuId"
                 :class="['chip-pill', isWideChipGroup(draft.skus.map(x => x.label)) ? 'is-wide' : '', draft.skuIdx === idx ? 'on' : '']"
-                @click="draft.skuIdx = idx"
+                @click="pickSku(idx)"
               >{{ s.label }}</view>
             </view>
           </view>
@@ -111,7 +118,7 @@
                 v-for="(s, idx) in draft.skus"
                 :key="s.skuCode"
                 :class="['chip-pill', isWideChipGroup(draft.skus.map(x => x.label)) ? 'is-wide' : '', draft.skuIdx === idx ? 'on' : '']"
-                @click="draft.skuIdx = idx"
+                @click="pickSku(idx)"
               >{{ s.label }}</view>
             </view>
           </view>
@@ -125,7 +132,7 @@
                 v-for="v in attr.values"
                 :key="v.code"
                 :class="['chip-pill', isWideChipGroup(attr.values.map(x => x.value)) ? 'is-wide' : '', draft.selectedAttrs[attr.key] === v.code ? 'on' : '']"
-                @click="draft.selectedAttrs[attr.key] = v.code"
+                @click="pickAttr(attr.key, v.code)"
               >{{ v.value }}</view>
             </view>
           </view>
@@ -207,14 +214,14 @@
             <text v-if="draftPriceEstimated" class="spec-price-tag">起</text>
           </view>
           <view class="stepper">
-            <view :class="['step-circ minus', draft.qty <= 1 ? 'is-dis' : '']" @click="draft.qty > 1 && draft.qty--">−</view>
+            <view :class="['step-circ minus', draft.qty <= 1 ? 'is-dis' : '']" @click="stepDraftQty(-1)">−</view>
             <text class="step-val">{{ draft.qty }}</text>
-            <view class="step-circ plus" @click="draft.qty < 99 && draft.qty++">+</view>
+            <view class="step-circ plus" @click="stepDraftQty(1)">+</view>
           </view>
         </view>
         <view class="spec-actions">
-          <button class="spec-reset" @click="resetDraft">恢复默认</button>
-          <button class="spec-add" @click="confirmDraft">加入购物车</button>
+          <button class="spec-reset" :disabled="draft.loading" @click="resetDraft">恢复默认</button>
+          <button :class="['spec-add', draft.loading || draft.loadError ? 'is-disabled' : '']" :disabled="draft.loading || draft.loadError" @click="confirmDraft">{{ draft.loading ? '加载规格中…' : '加入购物车' }}</button>
         </view>
       </view>
     </view>
@@ -442,6 +449,7 @@ watch(categories, list => {
 }, { immediate: true })
 
 function selectCat(cat) {
+  vibrate()
   if (activeQuery.value) emit('clear-search')
   activeCat.value = cat
   limit.value = 40
@@ -528,7 +536,33 @@ const draftPriceEstimated = computed(() => {
 })
 
 function vibrate() {
-  try { uni.vibrateShort({ type: 'light' }) } catch {}
+  try { uni.vibrateShort({ type: 'light', fail: () => {} }) } catch {}
+}
+
+const detailCache = new Map()
+let chooseSeq = 0
+watch(() => `${props.brand}:${props.store}`, () => detailCache.clear())
+
+function closeDraft() {
+  chooseSeq++
+  draft.value = null
+}
+function pickSku(idx) {
+  if (!draft.value) return
+  vibrate()
+  draft.value.skuIdx = idx
+}
+function pickAttr(key, code) {
+  if (!draft.value) return
+  vibrate()
+  draft.value.selectedAttrs[key] = code
+}
+function stepDraftQty(delta) {
+  if (!draft.value) return
+  const next = draft.value.qty + delta
+  if (next < 1 || next > 99) return
+  vibrate()
+  draft.value.qty = next
 }
 
 function pushCart(goods, item, parts = [], addQty = 1) {
@@ -559,6 +593,7 @@ function pushCart(goods, item, parts = [], addQty = 1) {
 }
 
 function stepCart(i, delta) {
+  vibrate()
   const k = qtyKey()
   const next = (cart.value[i].goods[k] || 1) + delta
   if (next > 99) return
@@ -586,6 +621,7 @@ function roundCount(rIdx, code) {
 }
 
 function changeRound(rIdx, code, delta) {
+  vibrate()
   const round = draft.value.rounds[rIdx]
   const cur = round.selected[code] || 0
   const total = Object.values(round.selected).reduce((s, n) => s + n, 0)
@@ -603,7 +639,8 @@ function cloneSnapshot(snap) {
 }
 
 function resetDraft() {
-  if (!draft.value?.defaultSnap) return
+  if (!draft.value?.defaultSnap || draft.value.loading) return
+  vibrate()
   const snap = cloneSnapshot(draft.value.defaultSnap)
   draft.value.qty = 1
   if (snap.skuIdx !== undefined) draft.value.skuIdx = snap.skuIdx
@@ -614,6 +651,174 @@ function resetDraft() {
   toast('已恢复默认')
 }
 
+function applyDetail(item, detail, forceOpen) {
+  const desc = String(detail.description || detail.desc || detail.productDesc || detail.spuDesc || '').trim()
+  const keepQty = draft.value?.item?.id === item.id ? (draft.value.qty || 1) : 1
+
+  if (props.brand === 'mcdonalds') {
+    const rounds = (detail.comboItems || []).map(c => {
+      const options = (c.comboProducts || []).map(p => ({
+        code: String(p.code),
+        name: p.name || String(p.code),
+        image: p.image || p.imageUrl || p.img || '',
+        isDefault: !!Number(p.isDefault)
+      }))
+      const max = Math.max(1, Number(c.maxQuantity || c.quantity || 1))
+      const fixed = Number(c.isChoices) === 0 || options.length === 1
+      const min = fixed ? max : Math.max(0, Math.min(max, Number(c.minQuantity ?? c.quantity ?? 1)))
+      const selected = {}
+      let total = 0
+      for (const o of options) {
+        if (o.isDefault && total < max) {
+          selected[o.code] = 1
+          total += 1
+        }
+      }
+      if (total < min && options.length) {
+        for (const o of options) {
+          if (total >= min) break
+          if (selected[o.code]) continue
+          const take = options.length === 1 ? (min - total) : 1
+          selected[o.code] = take
+          total += take
+        }
+        if (total < min) selected[options[0].code] = (selected[options[0].code] || 0) + (min - total)
+      }
+      return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, fixed, options, selected }
+    }).filter(r => r.options.length > 0)
+    if (!forceOpen && !rounds.length) {
+      draft.value = null
+      pushCart({ code: item.id, quantity: 1 }, item, [])
+      return
+    }
+    if (!forceOpen && rounds.every(r => r.options.length === 1)) {
+      const comboItems = []
+      const parts = []
+      for (const r of rounds) {
+        for (const [code, qty] of Object.entries(r.selected)) {
+          if (!qty) continue
+          const entry = { choicesCode: r.choicesCode, code }
+          if (qty > 1) entry.quantity = qty
+          comboItems.push(entry)
+          const opt = r.options.find(o => o.code === code)
+          parts.push((opt?.name || code) + (qty > 1 ? '×' + qty : ''))
+        }
+      }
+      const goods = { code: item.id, quantity: 1 }
+      if (comboItems.length) goods.comboItems = comboItems
+      draft.value = null
+      pushCart(goods, item, parts)
+      return
+    }
+    draft.value = { item, desc, qty: keepQty, loading: false, loadError: false, rounds, defaultSnap: { rounds: cloneSnapshot(rounds.map(r => r.selected)) } }
+    return
+  }
+
+  if (props.brand === 'starbucks') {
+    const mapping = detail.coffee_sku_mapping && typeof detail.coffee_sku_mapping === 'object' ? detail.coffee_sku_mapping : {}
+    const skus = Object.entries(mapping).map(([k, v]) => ({
+      skuId: String(v?.sku_id || ''),
+      label: localizeDiningText(v?.key || k),
+      priceFen: parseSkuPriceFen(v),
+    })).filter(s => s.skuId)
+    if (!skus.length) {
+      const skuId = item.sku_id || ''
+      if (!skuId) {
+        draft.value = null
+        return toast('该饮品暂缺规格信息，请选择其他饮品')
+      }
+      if (!forceOpen) {
+        draft.value = null
+        pushCart({ productId: item.id, skuId, num: 1 }, item, [])
+        return
+      }
+    }
+    const defIdx = Math.max(0, skus.findIndex(s => s.skuId === item.sku_id))
+    draft.value = { item, desc, qty: keepQty, loading: false, loadError: false, skus, skuIdx: defIdx, defaultSnap: { skuIdx: defIdx } }
+    return
+  }
+
+  if (props.brand === 'nayuki') {
+    const skus = (detail.skuInfos || []).map(s => {
+      const specText = (s.specs || []).map(sp => localizeDiningText(sp.value)).filter(Boolean).join(' ')
+      return {
+        skuCode: String(s.skuCode || ''),
+        label: specText || localizeDiningText(s.skuCode),
+        priceFen: parseSkuPriceFen(s),
+      }
+    }).filter(s => s.skuCode)
+    const attrs = (detail.spuAttrs || [])
+      .filter(a => (Number(a.type) === 2 || Number(a.type) === 4) && Array.isArray(a.values) && a.values.length)
+      .map(a => ({
+        key: Number(a.type) === 2 ? 'spuAttrsType2' : 'spuAttrsType4',
+        name: localizeDiningText(a.attrName || '饮品选项'),
+        values: a.values.filter(v => v.code).map(v => ({ code: String(v.code), value: localizeDiningText(v.value || v.code), checked: !!v.checked }))
+      }))
+    const selectedAttrs = {}
+    for (const a of attrs) {
+      const def = a.values.find(v => v.checked) || a.values[0]
+      if (def) selectedAttrs[a.key] = def.code
+    }
+    if (!forceOpen && skus.length <= 1 && !attrs.length) {
+      const skuCode = skus[0]?.skuCode || String(detail.skuCode || item.sku_code || '')
+      if (!skuCode) {
+        draft.value = null
+        return toast('该饮品暂缺规格信息，请选择其他饮品')
+      }
+      draft.value = null
+      pushCart({ itemId: item.id, count: 1, skuCode }, item, skus[0]?.label ? [skus[0].label] : [])
+      return
+    }
+    draft.value = {
+      item, desc, qty: keepQty, loading: false, loadError: false, skus, skuIdx: 0, attrs, selectedAttrs,
+      fallbackSkuCode: String(detail.skuCode || item.sku_code || ''),
+      defaultSnap: { skuIdx: 0, selectedAttrs: cloneSnapshot(selectedAttrs) }
+    }
+    return
+  }
+
+  if (props.brand === 'pizzahut') {
+    const rounds = (detail.roundList || []).map(r => {
+      const options = (r.itemList || []).map(o => ({
+        id: String(o.linkId || ''),
+        name: o.showNameCn || o.nameCn || String(o.linkId),
+        image: o.imageUrl || o.imgUrl || '',
+        defaultSelected: !!Number(o.defaultSelected),
+        disabled: !!Number(o.disabledStatus)
+      })).filter(o => o.id)
+      const max = Math.max(1, Number(r.itemCount || 1))
+      const min = Math.max(0, Math.min(max, Number(r.minItemCount ?? r.itemCount ?? 1)))
+      const enabled = options.filter(o => !o.disabled)
+      const fixed = enabled.length === 1 && min > 0 && min === max
+      const selected = {}
+      let total = 0
+      for (const o of enabled) {
+        if (o.defaultSelected && total < max) {
+          selected[o.id] = 1
+          total += 1
+        }
+      }
+      if (total < min && enabled.length) {
+        for (const o of enabled) {
+          if (total >= min) break
+          if (selected[o.id]) continue
+          const take = enabled.length === 1 ? (min - total) : 1
+          selected[o.id] = take
+          total += take
+        }
+        if (total < min) selected[enabled[0].id] = (selected[enabled[0].id] || 0) + (min - total)
+      }
+      return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, fixed, options, selected }
+    }).filter(r => r.options.length > 0)
+    if (!forceOpen && !rounds.length) {
+      draft.value = null
+      pushCart({ linkId: item.id, count: 1 }, item, [])
+      return
+    }
+    draft.value = { item, desc, qty: keepQty, loading: false, loadError: false, rounds, defaultSnap: { rounds: cloneSnapshot(rounds.map(r => r.selected)) } }
+  }
+}
+
 async function choose(item, forceOpen = false) {
   if (!member.token) {
     return useLogin().setLoginBack({
@@ -621,179 +826,48 @@ async function choose(item, forceOpen = false) {
       param: { brand: props.brand, source: props.source, city: props.city, store: props.store }
     })
   }
-  busy.value = true
+  vibrate()
+  const cacheKey = `${props.brand}:${props.store}:${item.id}`
+  const cached = detailCache.get(cacheKey)
+  if (cached) {
+    applyDetail(item, cached, forceOpen)
+    return
+  }
+  const seq = ++chooseSeq
+  const openImmediately = forceOpen || item.has_options || props.brand === 'starbucks' || props.brand === 'nayuki'
+  if (openImmediately) {
+    // Open spec sheet at 0ms with hero/title/price while fetching upstream specs
+    draft.value = { item, desc: '', qty: 1, loading: true, loadError: false, skus: [], skuIdx: 0, attrs: [], selectedAttrs: {}, rounds: [] }
+  } else {
+    uni.showLoading({ title: '加载中' })
+  }
   try {
     const { data } = await request.get('baijia_tools/native/dining-item', {
       brand: props.brand, store: props.store, item: item.id
     })
+    if (seq !== chooseSeq || (openImmediately && !draft.value)) return
     const detail = data && typeof data === 'object' ? data : {}
-    const desc = String(detail.description || detail.desc || detail.productDesc || detail.spuDesc || '').trim()
-
-    if (props.brand === 'mcdonalds') {
-      const rounds = (detail.comboItems || []).map(c => {
-        const options = (c.comboProducts || []).map(p => ({
-          code: String(p.code),
-          name: p.name || String(p.code),
-          image: p.image || p.imageUrl || p.img || '',
-          isDefault: !!Number(p.isDefault)
-        }))
-        const max = Math.max(1, Number(c.maxQuantity || c.quantity || 1))
-        const fixed = Number(c.isChoices) === 0 || options.length === 1
-        const min = fixed ? max : Math.max(0, Math.min(max, Number(c.minQuantity ?? c.quantity ?? 1)))
-        const selected = {}
-        let total = 0
-        for (const o of options) {
-          if (o.isDefault && total < max) {
-            selected[o.code] = 1
-            total += 1
-          }
-        }
-        if (total < min && options.length) {
-          for (const o of options) {
-            if (total >= min) break
-            if (selected[o.code]) continue
-            const take = options.length === 1 ? (min - total) : 1
-            selected[o.code] = take
-            total += take
-          }
-          if (total < min) selected[options[0].code] = (selected[options[0].code] || 0) + (min - total)
-        }
-        return { choicesCode: String(c.choicesCode ?? ''), name: c.name || '套餐搭配', min, max, fixed, options, selected }
-      }).filter(r => r.options.length > 0)
-      if (!forceOpen && !rounds.length) {
-        pushCart({ code: item.id, quantity: 1 }, item, [])
-        return
-      }
-      if (!forceOpen && rounds.every(r => r.options.length === 1)) {
-        const comboItems = []
-        const parts = []
-        for (const r of rounds) {
-          for (const [code, qty] of Object.entries(r.selected)) {
-            if (!qty) continue
-            const entry = { choicesCode: r.choicesCode, code }
-            if (qty > 1) entry.quantity = qty
-            comboItems.push(entry)
-            const opt = r.options.find(o => o.code === code)
-            parts.push((opt?.name || code) + (qty > 1 ? '×' + qty : ''))
-          }
-        }
-        const goods = { code: item.id, quantity: 1 }
-        if (comboItems.length) goods.comboItems = comboItems
-        pushCart(goods, item, parts)
-        return
-      }
-      draft.value = { item, desc, qty: 1, rounds, defaultSnap: { rounds: cloneSnapshot(rounds.map(r => r.selected)) } }
-      return
-    }
-
-    if (props.brand === 'starbucks') {
-      const mapping = detail.coffee_sku_mapping && typeof detail.coffee_sku_mapping === 'object' ? detail.coffee_sku_mapping : {}
-      const skus = Object.entries(mapping).map(([k, v]) => ({
-        skuId: String(v?.sku_id || ''),
-        label: localizeDiningText(v?.key || k),
-        priceFen: parseSkuPriceFen(v),
-      })).filter(s => s.skuId)
-      if (!skus.length) {
-        const skuId = item.sku_id || ''
-        if (!skuId) return toast('该饮品暂缺规格信息，请选择其他饮品')
-        if (!forceOpen) {
-          pushCart({ productId: item.id, skuId, num: 1 }, item, [])
-          return
-        }
-      }
-      const defIdx = Math.max(0, skus.findIndex(s => s.skuId === item.sku_id))
-      draft.value = { item, desc, qty: 1, skus, skuIdx: defIdx, defaultSnap: { skuIdx: defIdx } }
-      return
-    }
-
-    if (props.brand === 'nayuki') {
-      const skus = (detail.skuInfos || []).map(s => {
-        const specText = (s.specs || []).map(sp => localizeDiningText(sp.value)).filter(Boolean).join(' ')
-        return {
-          skuCode: String(s.skuCode || ''),
-          label: specText || localizeDiningText(s.skuCode),
-          priceFen: parseSkuPriceFen(s),
-        }
-      }).filter(s => s.skuCode)
-      const attrs = (detail.spuAttrs || [])
-        .filter(a => (Number(a.type) === 2 || Number(a.type) === 4) && Array.isArray(a.values) && a.values.length)
-        .map(a => ({
-          key: Number(a.type) === 2 ? 'spuAttrsType2' : 'spuAttrsType4',
-          name: localizeDiningText(a.attrName || '饮品选项'),
-          values: a.values.filter(v => v.code).map(v => ({ code: String(v.code), value: localizeDiningText(v.value || v.code), checked: !!v.checked }))
-        }))
-      const selectedAttrs = {}
-      for (const a of attrs) {
-        const def = a.values.find(v => v.checked) || a.values[0]
-        if (def) selectedAttrs[a.key] = def.code
-      }
-      if (!forceOpen && skus.length <= 1 && !attrs.length) {
-        const skuCode = skus[0]?.skuCode || String(detail.skuCode || item.sku_code || '')
-        if (!skuCode) return toast('该饮品暂缺规格信息，请选择其他饮品')
-        pushCart({ itemId: item.id, count: 1, skuCode }, item, skus[0]?.label ? [skus[0].label] : [])
-        return
-      }
-      draft.value = {
-        item, desc, qty: 1, skus, skuIdx: 0, attrs, selectedAttrs,
-        fallbackSkuCode: String(detail.skuCode || item.sku_code || ''),
-        defaultSnap: { skuIdx: 0, selectedAttrs: cloneSnapshot(selectedAttrs) }
-      }
-      return
-    }
-
-    if (props.brand === 'pizzahut') {
-      const rounds = (detail.roundList || []).map(r => {
-        const options = (r.itemList || []).map(o => ({
-          id: String(o.linkId || ''),
-          name: o.showNameCn || o.nameCn || String(o.linkId),
-          image: o.imageUrl || o.imgUrl || '',
-          defaultSelected: !!Number(o.defaultSelected),
-          disabled: !!Number(o.disabledStatus)
-        })).filter(o => o.id)
-        const max = Math.max(1, Number(r.itemCount || 1))
-        const min = Math.max(0, Math.min(max, Number(r.minItemCount ?? r.itemCount ?? 1)))
-        const enabled = options.filter(o => !o.disabled)
-        const fixed = enabled.length === 1 && min > 0 && min === max
-        const selected = {}
-        let total = 0
-        for (const o of enabled) {
-          if (o.defaultSelected && total < max) {
-            selected[o.id] = 1
-            total += 1
-          }
-        }
-        if (total < min && enabled.length) {
-          for (const o of enabled) {
-            if (total >= min) break
-            if (selected[o.id]) continue
-            const take = enabled.length === 1 ? (min - total) : 1
-            selected[o.id] = take
-            total += take
-          }
-          if (total < min) selected[enabled[0].id] = (selected[enabled[0].id] || 0) + (min - total)
-        }
-        return { id: String(r.id ?? ''), name: r.name || '套餐搭配', min, max, fixed, options, selected }
-      }).filter(r => r.options.length > 0)
-      if (!forceOpen && !rounds.length) {
-        pushCart({ linkId: item.id, count: 1 }, item, [])
-        return
-      }
-      draft.value = { item, desc, qty: 1, rounds, defaultSnap: { rounds: cloneSnapshot(rounds.map(r => r.selected)) } }
+    detailCache.set(cacheKey, detail)
+    applyDetail(item, detail, forceOpen)
+  } catch {
+    if (openImmediately && seq === chooseSeq && draft.value) {
+      draft.value.loading = false
+      draft.value.loadError = true
     }
   } finally {
-    busy.value = false
+    if (!openImmediately) uni.hideLoading()
   }
 }
 
 function confirmDraft() {
   const d = draft.value
-  if (!d) return
+  if (!d || d.loading || d.loadError) return
   if (props.brand === 'mcdonalds') {
     const comboItems = []
     const parts = []
     for (const r of d.rounds || []) {
       const total = Object.values(r.selected).reduce((s, n) => s + n, 0)
-      if (total < r.min || total > r.max) return toast('请核对' + r.name)
+      if (!r.fixed && (total < r.min || total > r.max)) return toast('请核对' + r.name)
       for (const [code, qty] of Object.entries(r.selected)) {
         if (!qty) continue
         const entry = { choicesCode: r.choicesCode, code }
@@ -844,7 +918,7 @@ function confirmDraft() {
     const parts = []
     for (const r of d.rounds || []) {
       const total = Object.values(r.selected).reduce((s, n) => s + n, 0)
-      if (total < r.min || total > r.max) return toast('请核对' + r.name)
+      if (!r.fixed && (total < r.min || total > r.max)) return toast('请核对' + r.name)
       const mealItemList = []
       for (const [linkId, quantity] of Object.entries(r.selected)) {
         if (!quantity) continue
