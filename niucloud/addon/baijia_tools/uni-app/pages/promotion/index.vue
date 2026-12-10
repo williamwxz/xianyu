@@ -138,17 +138,9 @@
 
         <!-- 推广规则及行为规范 -->
         <view v-if="sheet === 'rules'" class="sheet-body">
-          <view class="qa">
-            <text class="q">问：佣金什么时候到账？</text>
-            <text class="a">答：下级订单完成后进入待结算，上游结算完成后可在「我的佣金」中提现。</text>
-          </view>
-          <view class="qa">
-            <text class="q">问：如何查看下级？</text>
-            <text class="a">答：点击「我的团队」或「数据明细」可查看团队成员和分销订单。</text>
-          </view>
-          <view class="qa">
-            <text class="q">问：返佣比例如何计算？</text>
-            <text class="a">答：好友订单结算后，你得平台佣金的 5%；好友再邀请的人下单，你另得 1%。</text>
+          <view v-for="(item, i) in PROMOTION_RULES" :key="i" class="qa">
+            <text class="q">问：{{ item.q }}</text>
+            <text class="a">答：{{ item.a }}</text>
           </view>
         </view>
 
@@ -204,7 +196,7 @@
           </view>
           <view class="qa">
             <text class="q">2. 邀请好友注册</text>
-            <text class="a">好友通过您的链接注册并下单后，佣金会自动进入待结算，结算后即可提现。</text>
+            <text class="a">好友需通过您的链接新注册（已注册用户无法绑定）。好友下单后显示待结算，订单结算后奖励自动入账，即可提现。</text>
           </view>
         </view>
 
@@ -246,6 +238,7 @@ import { img } from '@/utils/common'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import BjNav from '../../components/bj-nav.vue'
+import { PROMOTION_RULES } from '../../lib/promotion-rules.mjs'
 
 const SHEET_TITLES = {
   rules: '推广规则及行为规范',
