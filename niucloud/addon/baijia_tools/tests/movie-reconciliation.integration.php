@@ -333,4 +333,27 @@ try {
 }
 verify($badBannerRejected, 'invalid banner image scheme is rejected');
 
+// Growth + points on an issued order: credited once, and later checks of the issued order do not repeat it.
+$benefits = new class extends MovieFulfillment {
+    public function grant(array $row): array { $p = json_decode($row['payload'], true); $this->awardOrderBenefits($row, $p); return $p; }
+};
+Db::name('member')->where('member_id', 7)->update(['growth'=>0, 'growth_get'=>0, 'point'=>0, 'point_get'=>0]);
+$benefitId = Db::name('baijia_movie_order')->insertGetId(['site_id'=>$site,'member_id'=>7,'sn'=>'fixture-benefit','request_key'=>'fixture-benefit',
+    'amount_fen'=>3690,'expires_at'=>time()+900,'state'=>'issued','payload'=>json_encode(['growth_points'=>37]),'out_trade_no'=>'fixture-benefit-pay']);
+$benefitRow = fn() => Db::name('baijia_movie_order')->where('id', $benefitId)->find();
+$granted = $benefits->grant($benefitRow());
+$member = Db::name('member')->where('member_id', 7)->find();
+verify((int)$member["growth"] === 37 && (int)$member["point"] === 36 && $granted['point_awarded'] === 36,
+    'issued 36.90 yuan order grants 37 growth and 36 points by default');
+$benefits->grant($benefitRow());
+Db::name('baijia_movie_order')->where('id', $benefitId)->update(['payload'=>json_encode(['growth_points'=>37])]);
+$benefits->grant($benefitRow());
+$member = Db::name('member')->where('member_id', 7)->find();
+verify((int)$member['growth'] === 37 && (int)$member['point'] === 36
+    && Db::name('member_account_log')->where(['related_id'=>$benefitId,'member_id'=>7])->whereIn('from_type',['baijia_movie_order','baijia_movie_point'])->count() === 2,
+    'repeat checks and a lost payload flag do not credit twice');
+(new \app\service\core\sys\CoreConfigService())->setConfig($site, 'POINT_RULE', ['grant'=>['baijia_order_consume'=>['is_use'=>0,'point'=>5]]]);
+verify(MovieFulfillment::calcOrderPoints(3690, 2.5) === 92 && MovieFulfillment::calcOrderPoints(3690, 0.0) === 0,
+    'points follow the configured per-yuan rate and 0 when the rule is off');
+
 echo "PASS all reconciliation fixtures\n";

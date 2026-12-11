@@ -18,7 +18,7 @@
       </view>
     </view>
 
-    <view v-if="loading" class="state-box">正在加载门店菜单…</view>
+    <rabbit-loading v-if="loading" text="正在加载门店菜单…" :size="160" />
     <view v-else-if="error" class="state-box">
       <text>菜单加载失败</text>
       <button class="retry" @click="load">点击重试</button>

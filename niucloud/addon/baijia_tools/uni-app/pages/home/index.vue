@@ -10,17 +10,23 @@
         :duration="450"
         @change="onBannerChange"
       >
-        <swiper-item v-for="b in banners" :key="b.id" class="hero-slide" @click="onTapBanner(b)">
-          <image class="hero-img" :src="bannerImg(b.image)" mode="aspectFill" />
+        <swiper-item v-for="(b, idx) in banners" :key="b.id" class="hero-slide" @click="onTapBanner(b)">
+          <view v-if="isDefaultHero(b.image) && HERO_LAYERS" :class="['hero-layers', heroPlayed && idx === bannerIdx ? 'play' : '']">
+            <image class="hero-layer" :src="HERO_LAYERS.bg" mode="aspectFill" @load="onHeroLayer" />
+            <image class="hero-layer hero-text" :src="HERO_LAYERS.text" mode="aspectFill" @load="onHeroLayer" />
+            <image class="hero-layer hero-rabbit" :src="HERO_LAYERS.rabbit" mode="aspectFill" @load="onHeroLayer" />
+          </view>
+          <image v-else :class="['hero-img', 'hero-fade', loadedSlides[b.id] ? 'shown' : '']" :src="bannerImg(b.image)" mode="aspectFill" @load="loadedSlides[b.id] = true" @error="loadedSlides[b.id] = true" />
         </swiper-item>
       </swiper>
-      <image
-        v-else
-        class="hero"
-        :src="bannerImg(banners[0]?.image || DEFAULT_HERO)"
-        mode="widthFix"
-        @click="banners[0] && onTapBanner(banners[0])"
-      />
+      <view v-else class="hero-single" @click="banners[0] && onTapBanner(banners[0])">
+        <view v-if="isDefaultHero(banners[0]?.image) && HERO_LAYERS" :class="['hero-layers', heroPlayed ? 'play' : '']">
+          <image class="hero-layer" :src="HERO_LAYERS.bg" mode="aspectFill" @load="onHeroLayer" />
+          <image class="hero-layer hero-text" :src="HERO_LAYERS.text" mode="aspectFill" @load="onHeroLayer" />
+          <image class="hero-layer hero-rabbit" :src="HERO_LAYERS.rabbit" mode="aspectFill" @load="onHeroLayer" />
+        </view>
+        <image v-else :class="['hero-img', 'hero-fade', singleLoaded ? 'shown' : '']" :src="bannerImg(banners[0]?.image || DEFAULT_HERO)" mode="aspectFill" @load="singleLoaded = true" @error="singleLoaded = true" />
+      </view>
       <view v-if="banners.length > 1" class="hero-dots">
         <view v-for="(b, idx) in banners" :key="b.id" :class="['hero-dot', idx === bannerIdx ? 'active' : '']" />
       </view>
@@ -111,6 +117,27 @@ import { getSavedCity, markManualCity, readSavedCoords, syncCityFromCoords, isCi
 import request from '@/utils/request'
 
 const DEFAULT_HERO = '/addon/baijia_tools/static/design/hero.png'
+// Layered default banner: the 文案 slides in and the 兔子 fades in over the background.
+// Each layer is a full 750×700 transparent PNG on the same canvas as hero.png, so the layers
+// line up without offsets. Set to null to fall back to the flat hero.png (with a fade-in).
+// Waiting on the designer's export of the three layers from Moonvy 首页 → Frame 5.
+const HERO_LAYERS = null
+// const HERO_LAYERS = {
+//   bg: '/addon/baijia_tools/static/design/hero/bg.png',
+//   text: '/addon/baijia_tools/static/design/hero/text.png',
+//   rabbit: '/addon/baijia_tools/static/design/hero/rabbit.png'
+// }
+const heroPlayed = ref(false)
+const singleLoaded = ref(false)
+const loadedSlides = ref({})
+let heroLayersLoaded = 0
+function onHeroLayer() {
+  // Start the animation once all three layers are decoded, so nothing pops in mid-way.
+  if (++heroLayersLoaded >= 3) heroPlayed.value = true
+}
+function isDefaultHero(src) {
+  return !src || src === DEFAULT_HERO
+}
 const banners = ref([])
 const bannerIdx = ref(0)
 let bannerLoadedAt = 0
@@ -163,18 +190,34 @@ if (capsule && capsule.height) { navHeight = capsule.height + (capsule.top - nav
 // #endif
 
 const city = ref(getSavedCity())
+// Server returns weather + `copy` (AI / rule copy per city, time bucket, festival, weather).
+// dailyCopy() is only the placeholder until the server answers; refresh on show when stale.
+const WEATHER_STALE_MS = 20 * 60 * 1000
 let weatherVersion = 0
+let weatherCity = ''
+let weatherAt = 0
 function loadWeather(cityName) {
   const v = ++weatherVersion
-  weather.value = { temp: null, text: '', icon: '☀️' }
+  if (cityName !== weatherCity) {
+    weather.value = { temp: null, text: '', icon: '☀️' }
+    guide.value = dailyCopy()
+  }
+  weatherCity = cityName
+  weatherAt = Date.now()
   request.get('baijia_tools/weather', { city: cityName }, { showErrorMessage: false })
     .then(({ data }) => {
       if (v !== weatherVersion) return
       if (data && (data.temp !== null || data.text)) {
         weather.value = { temp: data.temp ?? null, text: data.text || '', icon: data.icon || '☀️' }
       }
+      const copy = typeof data?.copy === 'string' ? data.copy.trim() : ''
+      if (copy) guide.value = copy
     })
     .catch(() => {})
+}
+function refreshWeatherIfStale() {
+  const name = city.value?.name
+  if (name && name === weatherCity && Date.now() - weatherAt > WEATHER_STALE_MS) loadWeather(name)
 }
 watch(() => city.value?.name, (name) => { if (name) loadWeather(name) }, { immediate: true })
 const provinces = [...new Set(cityData.map(c => c.province))]
@@ -245,8 +288,8 @@ onLoad(query => {
 })
 
 onShow(() => {
-  guide.value = dailyCopy()
   syncSavedCity()
+  refreshWeatherIfStale()
   loadBanners(false)
 })
 
@@ -257,7 +300,23 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/home/ind
 @import "../../styles/base.css";
 .home { position: relative; min-height: 100vh; background: #fffaf0; color: #202120; font-size: 28rpx; padding-bottom: calc(150rpx + env(safe-area-inset-bottom)); }
 .hero-wrap { position: absolute; top: 0; left: 0; width: 750rpx; height: 700rpx; overflow: hidden; }
-.hero { display: block; width: 750rpx; }
+.hero-single { width: 750rpx; height: 700rpx; }
+/* Fixed 750×700 box (hero.png's size) so the banner never reflows when the image arrives. */
+.hero-fade { opacity: 0; transition: opacity .35s ease-out; }
+.hero-fade.shown { opacity: 1; }
+.hero-layers { position: relative; width: 750rpx; height: 700rpx; }
+.hero-layer { position: absolute; left: 0; top: 0; width: 750rpx; height: 700rpx; }
+.hero-text, .hero-rabbit { opacity: 0; }
+.hero-layers.play .hero-text { animation: heroTextIn .7s cubic-bezier(.22, .9, .32, 1) .1s both; }
+.hero-layers.play .hero-rabbit { animation: heroRabbitIn .9s ease-out .35s both; }
+@keyframes heroTextIn {
+  from { opacity: 0; transform: translateX(-80rpx); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes heroRabbitIn {
+  from { opacity: 0; transform: translateY(16rpx) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .hero-swiper { width: 750rpx; height: 700rpx; }
 .hero-slide { width: 750rpx; height: 700rpx; }
 .hero-img { display: block; width: 750rpx; height: 700rpx; }

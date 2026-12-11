@@ -18,7 +18,7 @@
         </view>
         <u-modal :show="loading" :showCancelButton="true" :confirmText="t('pay.completePay')" :cancelText="t('pay.incompletePay')" @cancel="complete" confirmColor="var(--primary-color)">
             <view class="py-[20rpx]">
-                <u-loading-icon :text="t('pay.getting')" textSize="16" mode="circle" :vertical="true"></u-loading-icon>
+                <rabbit-loading :text="t('pay.getting')" :size="160" />
             </view>
         </u-modal>
     </view>

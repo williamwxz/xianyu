@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\api\controller;
 
+use addon\baijia_tools\app\service\core\HomeCopy;
 use core\base\BaseApiController;
 use GuzzleHttp\Client;
 use think\facade\Cache;
@@ -11,6 +12,7 @@ use think\Response;
  * Lightweight city weather lookup for Home header.
  * Only whitelisted cities from meituan-cities.json are accepted; both hits (30 min)
  * and failures (5 min) are cached with non-null markers to prevent repeated blocking calls.
+ * The response also carries `copy`, the header guide line from HomeCopy (AI via [AI] env, else rules).
  */
 class Weather extends BaseApiController
 {
@@ -86,11 +88,18 @@ class Weather extends BaseApiController
     public function current(): Response
     {
         $city = $this->resolveCity((string)$this->request->param('city', self::DEFAULT_CITY));
-        $cacheKey = 'baijia_weather_v3_' . md5($city);
+        $weather = $this->weather($city);
+        $data = $weather ?? ['city' => $city, 'temp' => null, 'text' => '', 'icon' => '☀️'];
+        $data['copy'] = HomeCopy::forHome($city, $weather);
+        return success($data);
+    }
+
+    private function weather(string $city): ?array
+    {
+        $cacheKey = 'baijia_weather_v4_' . md5($city);
         $cached = Cache::get($cacheKey);
         if (is_array($cached)) {
-            if (!empty($cached['ok'])) return success($cached['data']);
-            return success(['city' => $city, 'temp' => null, 'text' => '', 'icon' => '☀️']);
+            return !empty($cached['ok']) ? $cached['data'] : null;
         }
 
         $result = null;
@@ -116,6 +125,7 @@ class Weather extends BaseApiController
                         'temp' => (int)round((float)$cur['temperature_2m']),
                         'text' => $text,
                         'icon' => $icon,
+                        'code' => $code,
                     ];
                 }
             }
@@ -123,12 +133,7 @@ class Weather extends BaseApiController
             $result = null;
         }
 
-        if ($result !== null) {
-            Cache::set($cacheKey, ['ok' => true, 'data' => $result], 1800);
-            return success($result);
-        }
-
-        Cache::set($cacheKey, ['ok' => false], 300);
-        return success(['city' => $city, 'temp' => null, 'text' => '', 'icon' => '☀️']);
+        Cache::set($cacheKey, $result !== null ? ['ok' => true, 'data' => $result] : ['ok' => false], $result !== null ? 1800 : 300);
+        return $result;
     }
 }

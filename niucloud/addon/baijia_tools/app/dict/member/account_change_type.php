@@ -15,4 +15,8 @@ return [
         'baijia_dining_order' => ['name' => '在线点餐成长值', 'inc' => 1, 'dec' => 0],
         'baijia_movie_order' => ['name' => '电影票购票成长值', 'inc' => 1, 'dec' => 0],
     ],
+    'point' => [
+        'baijia_dining_point' => ['name' => '在线点餐赠送积分', 'inc' => 1, 'dec' => 0],
+        'baijia_movie_point' => ['name' => '电影票购票赠送积分', 'inc' => 1, 'dec' => 0],
+    ],
 ];

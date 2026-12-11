@@ -8,8 +8,16 @@
     </view>
 
     <!-- 品牌全幅主视觉（从服务器远程加载，不占分包体积） -->
+    <!-- 固定 750×944 盒子（与原图同比例）预留高度，避免 widthFix 加载完成后从小突然放大；加载完成再淡入 -->
     <view class="hero-wrap">
-      <image class="hero-img" :src="heroUrl" mode="widthFix" />
+      <image
+        v-if="heroUrl"
+        :class="['hero-img', heroLoaded ? 'is-loaded' : '']"
+        :src="heroUrl"
+        mode="aspectFill"
+        @load="heroLoaded = true"
+        @error="heroLoaded = true"
+      />
       <view class="hero-fade"></view>
     </view>
 
@@ -121,7 +129,7 @@
         </view>
 
         <scroll-view scroll-y class="store-scroll">
-          <view v-if="loading" class="feedback">正在查找周边门店…</view>
+          <rabbit-loading v-if="loading" text="正在查找周边门店…" :size="160" />
           <view v-else-if="loadError" class="feedback">
             <text>门店加载失败</text>
             <button class="retry" @click="loadStores">重新加载</button>
@@ -209,7 +217,10 @@ try {
 const service = computed(() => getService(brandId.value) || getService('mcdonalds'))
 const isComingSoon = computed(() => Boolean(service.value?.comingSoon))
 const isPizzaHut = computed(() => brandId.value === 'pizzahut')
-const heroUrl = computed(() => img(`static/baijia_tools/dining-hero/${brandId.value}.jpg`))
+// 等 onLoad 确定品牌后再请求主视觉，避免先下载默认 mcdonalds 图再切换
+const heroReady = ref(false)
+const heroUrl = computed(() => (heroReady.value ? img(`static/baijia_tools/dining-hero/${brandId.value}.jpg`) : ''))
+const heroLoaded = ref(false)
 
 const showStoreSheet = ref(false)
 const cityIndex = ref(0)
@@ -346,6 +357,7 @@ onLoad((opts) => {
   if (opts?.brand && getService(opts.brand)) {
     brandId.value = opts.brand
   }
+  heroReady.value = true
   ensureUserLocation()
   const saved = uni.getStorageSync('baijia_meituan_city') || 'WKV2HMXUEK634WP64CUCUQGM64'
   cityIndex.value = Math.max(0, cities.findIndex(c => c.id === saved))
@@ -371,7 +383,7 @@ const onComingSoon = () => {
 }
 
 const goOrders = () => {
-  uni.navigateTo({ url: '/addon/baijia_tools/pages/orders/index' })
+  uni.navigateTo({ url: '/addon/baijia_tools/pages/orders/index?tab=dining' })
 }
 
 const goService = () => {
@@ -395,8 +407,10 @@ const goService = () => {
 .nav-back { width: 64rpx; height: 64rpx; display: flex; align-items: center; justify-content: flex-start; }
 .nav-back-ico { font-size: 40rpx; color: #202120; font-weight: 600; }
 
-.hero-wrap { position: relative; width: 100%; flex-shrink: 0; }
-.hero-img { width: 100%; display: block; }
+/* 主视觉原图 750×944px：按 750rpx 宽固定 944rpx 高，首帧即占满最终尺寸，不再回流 */
+.hero-wrap { position: relative; width: 750rpx; height: 944rpx; flex-shrink: 0; overflow: hidden; }
+.hero-img { width: 750rpx; height: 944rpx; display: block; opacity: 0; transition: opacity .28s ease-out; }
+.hero-img.is-loaded { opacity: 1; }
 .hero-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 120rpx; background: linear-gradient(180deg, rgba(251, 250, 235, 0) 0%, #fbfaeb 100%); pointer-events: none; }
 
 .bottom-area { padding: 0 30rpx; margin-top: -36rpx; position: relative; z-index: 4; }

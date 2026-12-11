@@ -7,7 +7,7 @@
         <button class="dark-btn" @click="login">立即登录</button>
       </view>
       <view v-else-if="state === 'loading'" class="center-box">
-        <text class="note">加载中…</text>
+        <rabbit-loading :size="200" />
       </view>
       <view v-else-if="state === 'error'" class="center-box">
         <text class="note">加载失败</text>
@@ -120,7 +120,7 @@
           <text class="o-meta">{{ order.source_name }} · {{ order.pay_time }} · 实付 ¥{{ order.pay_amount }}</text>
           <text v-if="order.reward && order.reward.state !== 'none'" class="o-meta">店铺奖励：{{ order.reward.text }}{{ ['credited', 'pending'].includes(order.reward.state) ? ' ¥' + order.reward.amount : '' }}</text>
         </view>
-        <text v-if="listLoading" class="sub-note center">加载中…</text>
+        <rabbit-loading v-if="listLoading" :size="140" />
         <button v-else-if="listError" class="more-btn" @click="loadOrders">加载失败，点击重试</button>
         <button v-else-if="more" class="more-btn" @click="loadOrders">加载更多</button>
         <text v-else-if="!orders.length" class="sub-note center">暂无店铺订单</text>
@@ -128,7 +128,7 @@
 
       <!-- 店铺收益 -->
       <view v-else class="content">
-        <text v-if="!income" class="sub-note center">加载中…</text>
+        <rabbit-loading v-if="!income" :size="140" />
         <template v-else>
           <view class="income-grid">
             <view class="ic-card"><text class="ic-n">{{ income.pending.orders }}</text><text class="ic-l">待结算 · ¥{{ income.pending.turnover }}</text></view>

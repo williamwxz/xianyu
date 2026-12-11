@@ -23,7 +23,7 @@
         </view>
       </view>
 
-      <text v-if="loading" class="tip">加载商品中…</text>
+      <rabbit-loading v-if="loading" text="加载商品中…" :size="160" />
       <text v-else-if="!items.length" class="tip">暂无可选商品，换个关键词或城市试试</text>
       <button v-else-if="hasMore" class="more-btn" @click="search(false)">加载更多</button>
     </view>

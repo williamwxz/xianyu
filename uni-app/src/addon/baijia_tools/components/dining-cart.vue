@@ -82,7 +82,7 @@
         <text v-if="draft.desc" class="spec-desc">{{ draft.desc }}</text>
 
         <view v-if="draft.loading" class="spec-loading">
-          <text class="spec-loading-txt">正在加载规格选项…</text>
+          <rabbit-loading text="正在加载规格选项…" :size="160" />
         </view>
         <view v-else-if="draft.loadError" class="spec-loading">
           <text class="spec-loading-txt">规格加载失败，请重试</text>
@@ -336,10 +336,10 @@
       <scroll-view scroll-y class="co-body">
         <view class="co-field">
           <text class="co-label">就餐方式</text>
-          <view class="co-mode-val">
+          <view class="co-mode-val" @click="pickDineMode">
             <text class="nc-iconfont nc-icon-gouwudaiV6xx1 co-mode-ico"></text>
-            <text>{{ brand === 'starbucks' ? '到店自取' : '打包带走' }}</text>
-            <text class="co-mode-arr">›</text>
+            <text>{{ brand === 'starbucks' ? '到店自取' : (dineMode === 'dine' ? '店内堂食' : '打包带走') }}</text>
+            <text v-if="brand !== 'starbucks'" class="co-mode-arr">›</text>
           </view>
         </view>
 
@@ -987,6 +987,15 @@ function confirmDraft() {
   }
 }
 
+// 星巴克 has no packFlag in the supplier order, so it stays 到店自取.
+const dineMode = ref('pack')
+function pickDineMode() {
+  if (props.brand === 'starbucks') return
+  uni.showActionSheet({
+    itemList: ['店内堂食', '打包带走'],
+    success: ({ tapIndex }) => { dineMode.value = tapIndex === 0 ? 'dine' : 'pack' }
+  })
+}
 let last = '', requestKey = ''
 async function checkout() {
   if (busy.value) return
@@ -997,7 +1006,8 @@ async function checkout() {
     city: props.city,
     store: props.store,
     phone: phone.value,
-    goods: cart.value.map(e => e.goods)
+    goods: cart.value.map(e => e.goods),
+    dine: props.brand === 'starbucks' ? 'pack' : dineMode.value
   }
   const payload = JSON.stringify(args)
   if (last !== payload) {

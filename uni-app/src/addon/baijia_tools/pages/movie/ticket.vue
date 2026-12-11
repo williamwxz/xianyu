@@ -10,6 +10,9 @@
       <view v-if="Number(order.growth_points) > 0 && order.state !== 'expired' && order.state !== 'refunded'" class="benefit">
         成长值 +{{ order.growth_points }}（{{ order.growth_awarded ? '已到账' : '出票后到账' }}）
       </view>
+      <view v-if="Number(order.point_points) > 0 && order.state !== 'expired' && order.state !== 'refunded'" class="benefit">
+        积分 +{{ order.point_points }}（{{ order.point_awarded ? '已到账' : '出票后到账' }}）
+      </view>
       <view class="serial" selectable>订单号 {{ order.id }}</view>
       <view v-if="order.tickets" class="tickets">
         <view class="title">取票凭证</view>

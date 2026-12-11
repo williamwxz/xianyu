@@ -67,7 +67,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { onShow, onHide } from '@dcloudio/uni-app'
+import { onLoad, onShow, onHide } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
@@ -121,11 +121,16 @@ const load = async (reset) => {
 }
 const switchTab = (key) => { tab.value = key; load(true) }
 
+onLoad((query) => {
+  const tab = String(query?.tab || '')
+  if (sources.some(item => item.id === tab)) source.value = tab
+})
+
 onShow(() => {
   refresh.value++
   const cycle = refresh.value
   summary.value = {}
-  if (!member.token) { useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/orders/index' }); return }
+  if (!member.token) { useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/orders/index', param: source.value === 'all' ? {} : { tab: source.value } }); return }
   request.get('baijia_tools/cps/summary', {}, { showErrorMessage: false }).then((res) => { if (cycle === refresh.value) summary.value = res.data || {} }).catch(() => {})
   load(true)
 })

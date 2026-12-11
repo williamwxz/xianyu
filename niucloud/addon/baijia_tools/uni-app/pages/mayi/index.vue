@@ -21,7 +21,7 @@
         <view v-if="order.pickup">取餐码 {{ order.pickup }}</view>
         <text class="hint">订单号 {{ order.id }}</text>
       </view>
-      <text v-if="loading" class="hint">正在加载…</text>
+      <rabbit-loading v-if="loading" text="正在加载…" :size="160" />
       <button v-else-if="error" @click="load(false)">{{ error }} · 重试</button>
       <text v-else-if="!orders.length" class="hint">暂无关联订单</text>
       <button v-else-if="more" @click="load(false)">加载更多</button>

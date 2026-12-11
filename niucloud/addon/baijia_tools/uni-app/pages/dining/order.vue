@@ -81,6 +81,10 @@
             <text class="meta-lbl">取餐手机</text>
             <text class="meta-val">{{ order.phone }}</text>
           </view>
+          <view v-if="order.dine" class="meta-row">
+            <text class="meta-lbl">就餐方式</text>
+            <text class="meta-val">{{ order.dine === 'dine' ? '店内堂食' : (order.dine === 'pickup' ? '到店自取' : '打包带走') }}</text>
+          </view>
           <view v-if="order.orig_amount" class="meta-row">
             <text class="meta-lbl">门店原价</text>
             <text class="meta-orig">¥{{ order.orig_amount }}</text>
@@ -98,6 +102,13 @@
             <view class="growth-pill-wrap">
               <text class="meta-growth">+{{ order.growth_points }} 成长值</text>
               <text :class="['growth-tag', order.growth_awarded ? 'done' : '']">{{ order.growth_awarded ? '已到账' : '出餐后到账' }}</text>
+            </view>
+          </view>
+          <view v-if="Number(order.point_points) > 0 && order.state !== 'expired' && order.state !== 'refunded'" class="meta-row">
+            <text class="meta-lbl">积分奖励</text>
+            <view class="growth-pill-wrap">
+              <text class="meta-growth">+{{ order.point_points }} 积分</text>
+              <text :class="['growth-tag', order.point_awarded ? 'done' : '']">{{ order.point_awarded ? '已到账' : '出餐后到账' }}</text>
             </view>
           </view>
           <view class="meta-row">

@@ -1,7 +1,7 @@
 <template>
-  <view class="movie-page" :class="{ cinemaMode: !!film }">
-    <view class="top-bg" :class="{ solid: !!film }">
-      <BjNav :title="cinema ? '放映场次' : film ? '影院' : '特惠电影'" />
+  <view class="movie-page" :class="{ cinemaMode: subPage }">
+    <view class="top-bg" :class="{ solid: subPage }">
+      <BjNav :title="film && cinema ? '放映场次' : film ? '影院' : cinema ? '影院影片' : '特惠电影'" />
       <view v-if="!cinema" class="search-bar">
         <picker v-if="!film" :range="cities" range-key="name" :value="cityIndex" @change="changeCity">
           <view class="city-pick">
@@ -12,7 +12,7 @@
         </picker>
         <view class="search-box">
           <image class="search-ico" src="/addon/baijia_tools/static/design/icon-search.png" />
-          <input v-model="keyword" class="search-in" :placeholder="film ? '搜索影院名称或地址' : '请输入搜索关键词'" confirm-type="search" />
+          <input v-model="keyword" class="search-in" :placeholder="mode === 'cinemas' ? '搜索影院名称或地址' : '请输入搜索关键词'" confirm-type="search" />
         </view>
       </view>
 
@@ -24,30 +24,25 @@
         <view class="f-tab active">{{ filmName || '全城影院' }}</view>
       </view>
 
-      <!-- 热门电影快捷卡片 -->
-      <view v-if="!film" class="quick-cards">
-        <view class="q-card q-hot active">
-          <text class="q-title">正在热映</text>
-          <text class="q-sub">{{ list.length ? `共 ${list.length} 部热映` : '热门影片' }}</text>
-          <text class="q-badge">热映</text>
-        </view>
-        <view class="q-card q-near" @click="pickFirstFilm">
-          <text class="q-title">热映排片</text>
-          <text class="q-sub">直接看首部影院</text>
-          <text class="q-badge">去选座</text>
+      <!-- 分类：热映 / 即将上映 / 附近影院 -->
+      <view v-if="!subPage" class="quick-cards">
+        <view v-for="t in TABS" :key="t.key" class="q-card" :class="[t.cls, { active: tab === t.key }]" @click="switchTab(t.key)">
+          <text class="q-title">{{ t.title }}</text>
+          <text class="q-sub">{{ tab === t.key && !loading && list.length ? t.count(list.length) : t.sub }}</text>
+          <text class="q-badge">{{ t.badge }}</text>
         </view>
       </view>
 
-      <!-- 场次面包屑 -->
+      <!-- 场次 / 影院影片 面包屑 -->
       <view v-if="cinema" class="crumb-bar">
-        <text class="crumb-film">{{ filmName }}</text>
-        <text class="crumb-cinema">{{ cinemaName }}</text>
+        <text class="crumb-film">{{ film ? filmName : cinemaName }}</text>
+        <text class="crumb-cinema">{{ film ? cinemaName : '选择影片，查看本影院场次' }}</text>
       </view>
     </view>
 
     <view class="body">
-      <!-- 1. 热映影片列表 -->
-      <template v-if="!film">
+      <!-- 1. 影片列表（热映 / 即将上映 / 影院在映） -->
+      <template v-if="mode === 'films'">
         <view v-for="row in visible" :key="row.id" class="film-card" @click="next(row)">
           <view class="poster-wrap">
             <image v-if="row.poster" class="poster" :src="row.poster" mode="aspectFill" lazy-load />
@@ -57,18 +52,24 @@
           <view class="film-info">
             <text class="film-name">{{ row.name }}</text>
             <view class="film-score">
-              <text class="star">★</text>
-              <text class="score-label">热映推荐</text>
+              <template v-if="row.upcoming">
+                <text class="score-label soon">{{ releaseText(row.release_date) }}</text>
+              </template>
+              <template v-else>
+                <text class="star">★</text>
+                <text class="score-label">热映推荐</text>
+              </template>
               <text v-if="row.duration" class="duration">· {{ row.duration }}分钟</text>
             </view>
             <text v-if="row.genre" class="film-meta">类型：{{ row.genre }}</text>
           </view>
-          <view class="buy-btn">特惠购票</view>
+          <view class="buy-btn">{{ row.upcoming ? '查看排片' : '特惠购票' }}</view>
         </view>
       </template>
 
-      <!-- 2. 影院列表 -->
-      <template v-else-if="!cinema">
+      <!-- 2. 影院列表（某影片的影院 / 附近影院） -->
+      <template v-else-if="mode === 'cinemas'">
+        <view v-if="!film && !located && !loading" class="loc-tip" @click="retryLocation">开启定位后按距离显示附近影院，点击重试</view>
         <view v-for="row in visible" :key="row.id" class="cinema-card" @click="next(row)">
           <view class="c-head">
             <text class="c-name">{{ row.name }}</text>
@@ -83,7 +84,7 @@
               <text class="tag pink">限量特惠</text>
               <text class="tag amber">超低折扣</text>
             </view>
-            <text class="c-price">特惠选座 ›</text>
+            <text class="c-price">{{ film ? '特惠选座 ›' : '查看影片 ›' }}</text>
           </view>
         </view>
       </template>
@@ -99,14 +100,14 @@
         </view>
       </template>
 
-      <view v-if="loading" class="hint">正在加载…</view>
+      <rabbit-loading v-if="loading" text="正在加载…" :size="160" />
       <button v-else-if="error" class="retry-btn" @click="load">加载失败，点击重试</button>
-      <view v-else-if="!visible.length" class="hint">{{ cinema ? '暂无放映场次' : film ? '暂无可选影院' : '暂无匹配影片' }}</view>
-      <button v-if="more && !loading && !error" class="retry-btn" @click="load">{{ cinema ? '加载更多场次' : film ? '加载更多影院' : '加载更多影片' }}</button>
+      <view v-else-if="!visible.length" class="hint">{{ emptyText }}</view>
+      <button v-if="more && !loading && !error" class="retry-btn" @click="load">{{ mode === 'shows' ? '加载更多场次' : mode === 'cinemas' ? '加载更多影院' : '加载更多影片' }}</button>
     </view>
 
     <!-- 底部黑色胶囊栏（特惠电影页） -->
-    <view v-if="!film" class="dock-wrap">
+    <view v-if="!subPage" class="dock-wrap">
       <view class="dock">
         <button class="dock-btn" open-type="contact">
           <image class="dock-ico" src="/addon/baijia_tools/static/design/dining/dock-service.png" mode="aspectFit" />
@@ -141,9 +142,38 @@ const list = ref([])
 const loading = ref(false)
 const more = ref(false)
 const error = ref(false)
+const tab = ref('hot')
+const located = ref(false)
+const TABS = [
+  { key: 'hot', title: '热映', sub: '正在热映影片', badge: '热映', cls: 'q-hot', count: n => `共 ${n} 部热映` },
+  { key: 'soon', title: '即将上映', sub: '新片抢先看', badge: '预售', cls: 'q-soon', count: n => `${n} 部即将上映` },
+  { key: 'cinema', title: '附近影院', sub: '按距离排序', badge: '去选座', cls: 'q-near', count: n => `附近 ${n} 家影院` }
+]
 let locationParams = {}
 let version = 0
 let page = 1
+
+const subPage = computed(() => !!film.value || !!cinema.value)
+const mode = computed(() => {
+  if (film.value && cinema.value) return 'shows'
+  if (film.value) return 'cinemas'
+  if (cinema.value) return 'films'
+  return tab.value === 'cinema' ? 'cinemas' : 'films'
+})
+const emptyText = computed(() => {
+  if (keyword.value.trim() && list.value.length) return '暂无匹配结果'
+  if (mode.value === 'shows') return '暂无放映场次'
+  if (film.value) return '暂无可选影院'
+  if (cinema.value) return '该影院暂无可售影片'
+  if (tab.value === 'soon') return '暂无即将上映影片，敬请期待'
+  if (tab.value === 'cinema') return '附近暂无可售影院，试试切换城市'
+  return '暂无匹配影片'
+})
+
+function releaseText(date) {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(date || '')
+  return m ? `${Number(m[1])}月${Number(m[2])}日上映` : '即将上映'
+}
 
 const visible = computed(() => {
   const kw = keyword.value.trim()
@@ -157,7 +187,7 @@ async function load() {
   loading.value = true
   error.value = false
   try {
-    const { data } = await request.get('baijia_tools/native/movies', { city: city.value.name, film: film.value, cinema: cinema.value, page, ...locationParams }, { showErrorMessage: false })
+    const { data } = await request.get('baijia_tools/native/movies', { city: city.value.name, film: film.value, cinema: cinema.value, tab: tab.value, page, ...locationParams }, { showErrorMessage: false })
     if (current !== version) return
     const ids = new Set(list.value.map(row => row.id))
     list.value.push(...(data.list || []).filter(row => !ids.has(row.id)))
@@ -183,24 +213,37 @@ function reload() {
   load()
 }
 
-function pickFirstFilm() {
-  if (list.value.length) next(list.value[0])
-  else uni.showToast({ title: '影片加载中，请稍候', icon: 'none' })
+function switchTab(key) {
+  if (tab.value === key) return
+  tab.value = key
+  if (key === 'cinema' && !located.value) {
+    version++
+    list.value = []
+    more.value = false
+    error.value = false
+    loading.value = true
+    return locate(true)
+  }
+  reload()
 }
 
 function next(row) {
-  if (cinema.value) {
+  if (mode.value === 'shows') {
     return uni.navigateTo({
       url: './seats?cinema=' + encodeURIComponent(cinema.value) + '&film=' + encodeURIComponent(film.value) + '&show=' + encodeURIComponent(row.id)
     })
   }
-  const args = { city: city.value.id, film: film.value || row.id, filmName: film.value ? filmName.value : row.name }
-  if (film.value) Object.assign(args, { cinema: row.id, cinemaName: row.name })
+  let args
+  if (film.value) args = { film: film.value, filmName: filmName.value, cinema: row.id, cinemaName: row.name }
+  else if (cinema.value) args = { film: row.id, filmName: row.name, cinema: cinema.value, cinemaName: cinemaName.value }
+  else if (mode.value === 'cinemas') args = { cinema: row.id, cinemaName: row.name }
+  else args = { film: row.id, filmName: row.name }
+  args = { city: city.value.id, ...args }
   uni.navigateTo({ url: './index?' + Object.entries(args).map(([key, value]) => key + '=' + encodeURIComponent(value)).join('&') })
 }
 
 function goOrders() {
-  uni.navigateTo({ url: '/addon/baijia_tools/pages/orders/index' })
+  uni.navigateTo({ url: '/addon/baijia_tools/pages/orders/index?tab=movie' })
 }
 
 function queryText(text) {
@@ -223,28 +266,41 @@ onLoad(query => {
   keyword.value = queryText(query?.q)
   filmName.value = queryText(query?.filmName)
   cinemaName.value = queryText(query?.cinemaName)
-  if (film.value && !cinema.value) {
-    const cached = uni.getStorageSync('baijia_last_location')
-    if (validLocation(cached) && Date.now() - cached.ts < 300000) {
-      locationParams = { lat: cached.latitude, lng: cached.longitude }
-    } else {
-      uni.getLocation({
-        type: 'gcj02',
-        success: async point => {
-          if (!validLocation(point)) return
-          locationParams = { lat: point.latitude, lng: point.longitude }
-          const matched = await syncCityFromCoords(point.latitude, point.longitude)
-          if (matched) {
-            const idx = cities.findIndex(c => c.id === matched.id)
-            if (idx >= 0) cityIndex.value = idx
-          }
-          reload()
-        }
-      })
-    }
-  }
+  if (['hot', 'soon', 'cinema'].includes(query?.tab) && !subPage.value) tab.value = query.tab
+  if (mode.value === 'cinemas') locate(false)
   load()
 })
+
+// Uses a fresh cached fix when available; otherwise asks for GPS and reloads once it arrives.
+// `reloadAlways` also reloads when location is unavailable (e.g. user switched to 附近影院 and denied).
+function locate(reloadAlways) {
+  const cached = uni.getStorageSync('baijia_last_location')
+  if (validLocation(cached) && Date.now() - cached.ts < 300000) {
+    locationParams = { lat: cached.latitude, lng: cached.longitude }
+    located.value = true
+    if (reloadAlways) reload()
+    return
+  }
+  uni.getLocation({
+    type: 'gcj02',
+    success: async point => {
+      if (!validLocation(point)) { if (reloadAlways) reload(); return }
+      locationParams = { lat: point.latitude, lng: point.longitude }
+      located.value = true
+      const matched = await syncCityFromCoords(point.latitude, point.longitude)
+      if (matched) {
+        const idx = cities.findIndex(c => c.id === matched.id)
+        if (idx >= 0) cityIndex.value = idx
+      }
+      reload()
+    },
+    fail: () => { if (reloadAlways) reload() }
+  })
+}
+
+function retryLocation() {
+  locate(true)
+}
 </script>
 
 <style scoped>
@@ -267,11 +323,12 @@ onLoad(query => {
 .f-tab.active { color: #202120; font-weight: 700; }
 
 .quick-cards { display: flex; gap: 18rpx; padding: 8rpx 28rpx 16rpx; }
-.q-card { flex: 1; border-radius: 24rpx; padding: 22rpx 24rpx; box-sizing: border-box; position: relative; border: 3rpx solid transparent; }
+.q-card { flex: 1; min-width: 0; border-radius: 24rpx; padding: 20rpx 18rpx; box-sizing: border-box; position: relative; border: 3rpx solid transparent; }
 .q-card.active { border-color: #202120; }
 .q-hot { background: linear-gradient(135deg, #fff1eb 0%, #ffe6dc 100%); }
+.q-soon { background: linear-gradient(135deg, #f3edff 0%, #e8dcff 100%); }
 .q-near { background: linear-gradient(135deg, #e7f6ff 0%, #d8f0ff 100%); }
-.q-title { display: block; font-size: 30rpx; font-weight: 800; }
+.q-title { display: block; font-size: 28rpx; font-weight: 800; }
 .q-sub { display: block; font-size: 22rpx; color: #6e706b; margin-top: 6rpx; }
 .q-badge { display: inline-block; margin-top: 12rpx; padding: 2rpx 14rpx; border-radius: 16rpx; background: #202120; color: #d4fa20; font-size: 18rpx; font-weight: 800; }
 
@@ -290,6 +347,7 @@ onLoad(query => {
 .film-score { display: flex; align-items: center; gap: 6rpx; margin-top: 14rpx; font-size: 24rpx; }
 .star { color: #ff9900; font-size: 26rpx; }
 .score-label { color: #ff7a00; font-weight: 700; }
+.score-label.soon { color: #7a4dff; }
 .duration { color: #8a8c88; }
 .film-meta { display: block; margin-top: 12rpx; font-size: 22rpx; color: #8a8c88; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .buy-btn { flex-shrink: 0; padding: 14rpx 28rpx; border-radius: 34rpx; background: #d4fa20; color: #202120; font-size: 24rpx; font-weight: 800; }
@@ -312,6 +370,7 @@ onLoad(query => {
 .s-time { display: block; font-size: 32rpx; font-weight: 800; }
 .s-meta { display: block; font-size: 24rpx; color: #8a8c88; margin-top: 8rpx; }
 
+.loc-tip { margin-bottom: 18rpx; padding: 18rpx 24rpx; border-radius: 18rpx; background: #fff8e1; color: #8a6d00; font-size: 24rpx; }
 .hint { text-align: center; padding: 60rpx 0; color: #8a8c88; font-size: 26rpx; }
 .retry-btn { margin-top: 16rpx; background: #fff; color: #202120; border-radius: 40rpx; font-size: 26rpx; }
 

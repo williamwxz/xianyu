@@ -26,7 +26,7 @@
       <button :disabled="busy || !selected.length" class="confirm" @click="checkout">确认座位 · ¥{{ money(total) }}</button>
       <view class="caption">确认后可查看报价，付款前座位可能变动。</view>
     </view>
-    <view v-else-if="busy" class="caption">正在读取座位图…</view>
+    <rabbit-loading v-else-if="busy" text="正在读取座位图…" :size="160" />
     <button v-else @click="load">重新加载座位图</button>
     <button v-if="map" class="refresh" :disabled="busy" @click="load">刷新座位</button>
     <!-- #ifdef MP-WEIXIN -->

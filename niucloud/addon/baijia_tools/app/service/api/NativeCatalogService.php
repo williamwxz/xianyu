@@ -1,7 +1,9 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\DiningShare;
 use addon\baijia_tools\app\service\core\KfcCity;
+use addon\baijia_tools\app\service\core\MovieCatalog;
 use core\base\BaseApiService;
 use core\exception\ApiException;
 use GuzzleHttp\Client;
@@ -9,6 +11,18 @@ use think\facade\Cache;
 
 class NativeCatalogService extends BaseApiService
 {
+    /**
+     * Applies 在线点餐让利 when the supplier gives a channel price below the official price.
+     * Returns [member price, original price or null, share per unit]. share_fen is what checkout
+     * subtracts from the supplier's official total; it is removed before the menu is returned.
+     */
+    private function shared(int $officialFen, ?int $channelFen, int $priceFen, ?int $origFen): array
+    {
+        $member = DiningShare::memberFen($officialFen, $channelFen, DiningShare::rate((int)$this->site_id));
+        if ($member >= $officialFen) return [$priceFen, $origFen, 0];
+        return [$member, $officialFen, $officialFen - $member];
+    }
+
     private function read(string $method, array $params): array
     {
         $key = (string)env('HAOJINGKE.APIKEY', '');
@@ -150,9 +164,10 @@ class NativeCatalogService extends BaseApiService
                 $orig = $item['orgPrice'] ?? null;
                 $priceFen = (int)round($price * 100);
                 $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
+                [$priceFen, $origFen, $shareFen] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
                 $img = (string)($item['imageUrl'] ?? $item['imageCnUrl'] ?? '');
                 $items[$id] = ['id' => $id, 'name' => $item['nameCn'], 'spec' => $group['topName'] ?? $group['nameCn'] ?? '',
-                    'price_fen' => $priceFen, 'original_price_fen' => $origFen, 'stock' => null,
+                    'price_fen' => $priceFen, 'original_price_fen' => $origFen, 'share_fen' => $shareFen, 'stock' => null,
                     'image' => str_starts_with($img, 'http') ? $img : '',
                     'available' => empty($item['disabledStatus']) && empty($item['invalidFlag'])];
             }
@@ -266,6 +281,10 @@ class NativeCatalogService extends BaseApiService
                     $orig = $pi['eatInPrice'] ?? $pi['separatePrice'] ?? null;
                     $priceFen = (int)round((float)$price * 100);
                     $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
+                    $shareFen = 0;
+                    if ($origFen !== null && DiningShare::fen($pi['amount'] ?? null) !== null) {
+                        [$priceFen, $origFen, $shareFen] = $this->shared($origFen, DiningShare::fen($pi['amount']), $priceFen, $origFen);
+                    }
                     $sale = $item['saleStatus'] ?? 1;
                     $items[$pid] = [
                         'id' => $pid,
@@ -273,6 +292,7 @@ class NativeCatalogService extends BaseApiService
                         'spec' => (string)($group['categoryName'] ?? ''),
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
+                        'share_fen' => $shareFen ?? 0,
                         'stock' => null,
                         'available' => !in_array($sale, [0, '0', false], true),
                         'has_options' => !empty($item['isChoices']) || !empty($item['supportChoice']) || !empty($item['mulSpec']) || !empty($item['groupList']),
@@ -305,6 +325,7 @@ class NativeCatalogService extends BaseApiService
                         'spec' => (string)($group['name'] ?? ''),
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
+                        'share_fen' => $shareFen ?? 0,
                         'stock' => null,
                         'available' => empty($ps['out_of_shelf']) && empty($ps['unavailable']),
                         'sku_id' => $sku,
@@ -327,6 +348,8 @@ class NativeCatalogService extends BaseApiService
                     $orig = $item['amount'] ?? null;
                     $priceFen = (int)round((float)$price * 100);
                     $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
+                    // discountPrice is the store price; amount is the lower channel price.
+                    [$priceFen, $origFen, $shareFen] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
                     $sku = (string)($item['skuCode'] ?? '');
                     $img = (string)($item['itemImage'] ?? $item['itemCoverImg'] ?? '');
                     $items[$pid] = [
@@ -335,6 +358,7 @@ class NativeCatalogService extends BaseApiService
                         'spec' => (string)($group['name'] ?? ''),
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
+                        'share_fen' => $shareFen ?? 0,
                         'stock' => null,
                         'available' => !in_array($item['itemStatus'] ?? 1, [0, '0', false], true),
                         'sku_code' => $sku,
@@ -361,12 +385,14 @@ class NativeCatalogService extends BaseApiService
                     $orig = $item['orgPrice'] ?? null;
                     $priceFen = (int)round((float)$price * 100);
                     $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
+                    [$priceFen, $origFen, $shareFen] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
                     $items[$pid] = [
                         'id' => $pid,
                         'name' => $name,
                         'spec' => (string)($group['topName'] ?? $group['nameCn'] ?? ''),
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
+                        'share_fen' => $shareFen ?? 0,
                         'stock' => null,
                         'available' => empty($item['disabledStatus']),
                         'has_options' => empty($item['singleFlag']) || (string)($item['menuFlag'] ?? '') === '2',
@@ -395,7 +421,7 @@ class NativeCatalogService extends BaseApiService
         return $this->read($method, $params);
     }
 
-    public function movies(string $city, string $film, string $cinema, int $page, ?float $lat = null, ?float $lng = null): array
+    public function movies(string $city, string $film, string $cinema, int $page, ?float $lat = null, ?float $lng = null, string $tab = 'hot'): array
     {
         $id = $this->cityId($city, true);
         if (!$id) return ['list' => [], 'has_more' => false];
@@ -411,22 +437,91 @@ class NativeCatalogService extends BaseApiService
             }
             return ['list' => $shows, 'has_more' => false];
         }
-        if ($film !== '') {
-            $params = ['cityId' => $id, 'filmId' => $film, 'page' => max(1,min(1000,$page)), 'limit' => 20];
-            $located = $lat !== null && $lng !== null;
-            if ($located) $params += ['latitude' => $lat, 'longitude' => $lng];
-            $data = $this->read('movie/showlist', $params);
-            $rows = [];
-            foreach ($data['list'] ?? [] as $item) if (!empty($item['cinemaId'])) $rows[] = ['id' => (string)$item['cinemaId'],
-                'name' => $item['cinemaName'], 'address' => $item['address'] ?? '',
-                'distance' => $located ? ($item['distance'] ?? '') : ''];
-            return ['list' => $rows, 'has_more' => !empty($data['hasMore'])];
-        }
-        $data = $this->read('movie/hotlist', ['cityId' => $id]);
+        if ($cinema !== '') return ['list' => $this->cinemaFilms($id, $cinema), 'has_more' => false];
+        if ($film !== '') return $this->filmCinemas($id, $film, $page, $lat, $lng);
+        $tab = MovieCatalog::tab($tab);
+        if ($tab === 'cinema') return ['list' => $this->nearbyCinemas($id, $lat, $lng), 'has_more' => false];
+        return ['list' => MovieCatalog::filterFilms($this->hotFilms($id), $tab), 'has_more' => false];
+    }
+
+    private function filmCinemas(int $id, string $film, int $page, ?float $lat, ?float $lng): array
+    {
+        $params = ['cityId' => $id, 'filmId' => $film, 'page' => max(1,min(1000,$page)), 'limit' => 20];
+        $located = $lat !== null && $lng !== null;
+        if ($located) $params += ['latitude' => $lat, 'longitude' => $lng];
+        $data = $this->read('movie/showlist', $params);
         $rows = [];
-        foreach ($data['list'] ?? [] as $item) if (!empty($item['filmId'])) $rows[] = ['id' => (string)$item['filmId'],
-            'name' => $item['name'], 'genre' => $item['filmTypes'] ?? '', 'duration' => $item['duration'] ?? '',
-            'poster' => str_starts_with($item['pic'] ?? '', 'https://') ? $item['pic'] : ''];
-        return ['list' => $rows, 'has_more' => false];
+        foreach ($data['list'] ?? [] as $item) if (!empty($item['cinemaId'])) $rows[] = ['id' => (string)$item['cinemaId'],
+            'name' => $item['cinemaName'], 'address' => $item['address'] ?? '',
+            'distance' => $located ? ($item['distance'] ?? '') : ''];
+        return ['list' => $rows, 'has_more' => !empty($data['hasMore'])];
+    }
+
+    /** movie/hotlist mapped to film rows (incl. release_date / upcoming), cached 5 minutes per city. */
+    private function hotFilms(int $id): array
+    {
+        return Cache::remember('baijia_movie_hot_v1_' . $this->site_id . '_' . $id, function () use ($id) {
+            $data = $this->read('movie/hotlist', ['cityId' => $id]);
+            $today = MovieCatalog::today();
+            $rows = [];
+            foreach ($data['list'] ?? [] as $item) {
+                $row = is_array($item) ? MovieCatalog::filmRow($item, $today) : null;
+                if ($row && $row['name'] !== '') $rows[] = $row;
+            }
+            return $rows;
+        }, 300);
+    }
+
+    /**
+     * 附近影院: no cinema-list endpoint is referenced for this supplier, so aggregate movie/showlist
+     * (sorted by distance when located) across the first few now-showing films.
+     */
+    private function nearbyCinemas(int $id, ?float $lat, ?float $lng): array
+    {
+        $located = $lat !== null && $lng !== null;
+        $key = 'baijia_movie_near_v1_' . $this->site_id . '_' . $id . ($located ? '_' . round($lat, 3) . '_' . round($lng, 3) : '');
+        return Cache::remember($key, function () use ($id, $lat, $lng) {
+            $films = array_slice(MovieCatalog::filterFilms($this->hotFilms($id), 'hot'), 0, 5);
+            $lists = [];
+            $failure = null;
+            foreach ($films as $film) {
+                try {
+                    $lists[] = $this->filmCinemas($id, $film['id'], 1, $lat, $lng)['list'];
+                } catch (ApiException $e) {
+                    $failure = $e;
+                }
+            }
+            if (!$lists && $failure) throw $failure;
+            return MovieCatalog::mergeCinemas($lists);
+        }, 300);
+    }
+
+    /** Films with shows in one cinema: movie/schedulelist is keyed by filmId; names/posters come from the hot list. */
+    private function cinemaFilms(int $id, string $cinema): array
+    {
+        $data = $this->read('movie/schedulelist', ['cinemaId' => $cinema]);
+        $known = [];
+        foreach ($this->hotFilms($id) as $row) $known[$row['id']] = $row;
+        $rows = [];
+        foreach ($data['list'] ?? [] as $filmId => $days) {
+            if (!is_array($days)) continue;
+            $first = null;
+            foreach ($days as $day) {
+                foreach (is_array($day) ? $day : [] as $show) {
+                    if (is_array($show) && !empty($show['showId'])) { $first = $show; break 2; }
+                }
+            }
+            if (!$first) continue;
+            $filmId = (string)$filmId;
+            $row = $known[$filmId] ?? null;
+            if (!$row) {
+                $name = (string)($first['filmName'] ?? $first['name'] ?? '');
+                if ($name === '') continue;
+                $row = ['id' => $filmId, 'name' => $name, 'genre' => '', 'duration' => $first['duration'] ?? '', 'poster' => '',
+                    'release_date' => '', 'upcoming' => false];
+            }
+            $rows[] = $row;
+        }
+        return $rows;
     }
 }
