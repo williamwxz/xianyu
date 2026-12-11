@@ -16,7 +16,7 @@
         <view v-if="order.pickup" class="pickup">取餐码 {{ order.pickup }}</view>
       </view>
     </view>
-    <text v-if="loading" class="detail">加载中…</text>
+    <rabbit-loading v-if="loading" text="加载中…" :size="160" />
     <button v-else-if="failed" @click="load">加载失败，点击重试</button>
     <button v-else-if="more" @click="load">加载更多{{ title }}</button>
     <text v-else-if="!rows.length" class="detail">暂无{{ title }}</text>

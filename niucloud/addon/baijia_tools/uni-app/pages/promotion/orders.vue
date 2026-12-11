@@ -33,7 +33,7 @@
         </view>
       </view>
 
-      <text v-if="loading" class="status-tip">加载中…</text>
+      <rabbit-loading v-if="loading" text="加载中…" :size="160" />
       <view v-else-if="!list.length" class="empty">
         <image class="empty-img" src="/addon/baijia_tools/static/design/empty-order.png" mode="aspectFit" />
         <text class="empty-tip">暂无分销订单</text>

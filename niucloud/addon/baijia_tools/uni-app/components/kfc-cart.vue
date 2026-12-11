@@ -82,7 +82,7 @@
         <text v-if="draft.desc" class="spec-desc">{{ draft.desc }}</text>
 
         <view v-if="draft.loading" class="spec-loading">
-          <text class="spec-loading-txt">正在加载规格选项…</text>
+          <rabbit-loading text="正在加载规格选项…" :size="160" />
         </view>
         <view v-else-if="draft.loadError" class="spec-loading">
           <text class="spec-loading-txt">规格加载失败，请重试</text>
@@ -244,9 +244,9 @@
       <scroll-view scroll-y class="co-body">
         <view class="co-field">
           <text class="co-label">就餐方式</text>
-          <view class="co-mode-val">
+          <view class="co-mode-val" @click="pickDineMode">
             <text class="nc-iconfont nc-icon-gouwudaiV6xx1 co-mode-ico"></text>
-            <text>打包带走</text>
+            <text>{{ dineMode === 'dine' ? '店内堂食' : '打包带走' }}</text>
             <text class="co-mode-arr">›</text>
           </view>
         </view>
@@ -412,7 +412,7 @@ function cardSub(item) {
     const save = ((item.original_price_fen - item.price_fen) / 100).toFixed(2).replace(/\.00$/, '')
     return `限时特价 · 立减 ${save} 元`
   }
-  return '到店打包 · 现点现做'
+  return '到店自取 · 现点现做'
 }
 
 function formatPartLine(part, mult = 1) {
@@ -654,11 +654,18 @@ function openConfirm() {
   showCart.value = false
   showConfirm.value = true
 }
+const dineMode = ref('pack')
+function pickDineMode() {
+  uni.showActionSheet({
+    itemList: ['店内堂食', '打包带走'],
+    success: ({ tapIndex }) => { dineMode.value = tapIndex === 0 ? 'dine' : 'pack' }
+  })
+}
 let last = '', requestKey = ''
 async function checkout() {
   if (busy.value) return
   if (!/^1\d{10}$/.test(phone.value)) return toast('请输入11位取餐手机号')
-  const args = { source: props.source, city: props.city, store: props.store, phone: phone.value, goods: cart.value.map(i => i.goods) }
+  const args = { source: props.source, city: props.city, store: props.store, phone: phone.value, goods: cart.value.map(i => i.goods), dine: dineMode.value }
   const payload = JSON.stringify(args)
   if (last !== payload) {
     last = payload

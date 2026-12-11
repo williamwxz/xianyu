@@ -29,7 +29,7 @@ class KfcGateway extends NativeTradeGateway
         return self::BRAND_PF[$brand];
     }
 
-    public function quoteBrand(string $pfOrBrand, string $store, array $goods): array
+    public function quoteBrand(string $pfOrBrand, string $store, array $goods, bool $dineIn = false): array
     {
         $pf = self::BRAND_PF[$pfOrBrand] ?? $pfOrBrand;
         if ($pf === 'kfc') return $this->quote($store, $goods);
@@ -59,7 +59,7 @@ class KfcGateway extends NativeTradeGateway
             $name = (string)($response['name'] ?? '');
             $address = (string)($response['address'] ?? '');
         } elseif ($pf === 'nx') {
-            $response = $this->call('nxordercheck', ['storeId' => $store, 'goods' => self::encode($goods), 'packFlag' => '1']);
+            $response = $this->call('nxordercheck', ['storeId' => $store, 'goods' => self::encode($goods), 'packFlag' => $dineIn ? '0' : '1']);
             if ((string)($response['storeId'] ?? '') !== $store || !in_array($response['officialStatus'] ?? null, [true, 1, '1'], true))
                 throw new ApiException('门店已暂停接单');
             foreach ($goods as $item) $expected[] = [(string)$item['itemId'], (int)$item['count']];

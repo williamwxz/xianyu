@@ -1,11 +1,9 @@
 <template>
-	<view>
-		<u-loading-page bg-color="props.bgColor" icon-size="props.iconSize" :loading="props.loading" loadingText=""></u-loading-page>
-	</view>
+	<rabbit-loading mode="page" :show="props.loading" :bg-color="props.bgColor" />
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import rabbitLoading from '@/components/rabbit-loading/rabbit-loading.vue'
 
 const props = defineProps({
 	loading: {
@@ -13,7 +11,7 @@ const props = defineProps({
 		default: false
 	},
 	iconSize: {
-		type: String || Number,
+		type: [String, Number],
 		default: 30
 	},
 	bgColor: {
@@ -22,6 +20,3 @@ const props = defineProps({
 	}
 });
 </script>
-
-<style lang="scss" scoped>
-</style>

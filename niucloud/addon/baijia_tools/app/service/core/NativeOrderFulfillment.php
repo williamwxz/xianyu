@@ -5,6 +5,7 @@ use app\dict\member\MemberAccountTypeDict;
 use app\dict\pay\OnlinePayDict;
 use app\dict\pay\PayDict;
 use app\service\core\member\CoreMemberAccountService;
+use app\service\core\member\CoreMemberConfigService;
 use app\service\core\pay\CorePayEventService;
 use app\service\core\pay\CorePayService;
 use core\exception\ApiException;
@@ -19,6 +20,10 @@ abstract class NativeOrderFulfillment
     protected const PENDING_LIMIT = PHP_INT_MAX;
     protected const GROWTH_TYPE = '';
     protected const GROWTH_LABEL = '';
+    protected const POINT_TYPE = '';
+    protected const POINT_LABEL = '';
+    /** Key of the 积分规则 entry declared in app/dict/member/point_rule.php. */
+    public const POINT_RULE_KEY = 'baijia_order_consume';
     public function __construct(protected ?NativeTradeGateway $gateway = null, private ?CorePayEventService $wechat = null) {}
 
     public static function calcGrowthPoints(int $amountFen): int
@@ -26,40 +31,97 @@ abstract class NativeOrderFulfillment
         return $amountFen > 0 ? max(1, (int)round($amountFen / 100)) : 0;
     }
 
-    protected function creditGrowth(int $siteId, int $memberId, int $points, string $fromType, string $memo, int $orderId): bool
+    /**
+     * Points per paid yuan, from 会员 → 积分规则 → 在线点餐/电影消费送积分.
+     * Until an admin saves that rule it is on at 1 point per yuan.
+     */
+    /** Null when the rule could not be read; callers then retry later instead of guessing. */
+    public static function pointsPerYuan(int $siteId): ?float
+    {
+        static $memo = [];
+        if (isset($memo[$siteId])) return $memo[$siteId];
+        $rate = self::readPointsPerYuan($siteId);
+        if ($rate !== null) $memo[$siteId] = $rate;
+        return $rate;
+    }
+
+    private static function readPointsPerYuan(int $siteId): ?float
+    {
+        try {
+            $rules = (new CoreMemberConfigService())->getPointRuleConfig($siteId);
+        } catch (\Throwable $e) {
+            Log::warning(sprintf('Point rule read failed for site %d: %s', $siteId, get_class($e)));
+            return null;
+        }
+        $rule = is_array($rules) ? ($rules['grant'][self::POINT_RULE_KEY] ?? null) : null;
+        if (!is_array($rule)) return 1.0;
+        if (empty($rule['is_use'])) return 0.0;
+        return max(0.0, (float)($rule['point'] ?? 0));
+    }
+
+    public static function calcOrderPoints(int $amountFen, float $perYuan): int
+    {
+        if ($amountFen <= 0 || $perYuan <= 0) return 0;
+        return (int)floor($amountFen * $perYuan / 100);
+    }
+
+    protected function creditAccount(int $siteId, int $memberId, string $accountType, int $amount, string $fromType, string $memo, int $orderId): void
     {
         $exists = Db::name('member_account_log')
             ->where([
                 'site_id' => $siteId,
                 'member_id' => $memberId,
-                'account_type' => MemberAccountTypeDict::GROWTH,
+                'account_type' => $accountType,
                 'from_type' => $fromType,
                 'related_id' => $orderId,
             ])
             ->find();
-        if ($exists) return true;
-        (new CoreMemberAccountService())->addLog($siteId, $memberId, MemberAccountTypeDict::GROWTH, $points, $fromType, $memo, $orderId);
-        return true;
+        if ($exists) return;
+        (new CoreMemberAccountService())->addLog($siteId, $memberId, $accountType, $amount, $fromType, $memo, $orderId);
     }
 
-    protected function awardOrderGrowth(array $row, array &$payload): int
+    /**
+     * Grants growth and points once per issued order. It runs on every check of an issued order,
+     * so orders issued before a benefit existed still receive it; payload flags and the
+     * account-log lookup stop a second credit.
+     */
+    /** Returns true once growth and points have both been decided and recorded on the order. */
+    protected function awardOrderBenefits(array $row, array &$payload): bool
     {
-        $fromType = (string)static::GROWTH_TYPE;
-        if ($fromType === '' || !empty($payload['growth_awarded_at'])) {
-            return (int)($payload['growth_awarded'] ?? 0);
-        }
-        $points = max(0, (int)($payload['growth_points'] ?? self::calcGrowthPoints((int)($row['amount_fen'] ?? 0))));
-        if ($points <= 0) return 0;
-        $memo = (string)(static::GROWTH_LABEL ?: '订单完成成长值') . ' ' . (string)($row['sn'] ?? '');
-        if ($this->creditGrowth((int)$row['site_id'], (int)$row['member_id'], $points, $fromType, trim($memo), (int)$row['id'])) {
-            $payload['growth_awarded'] = $points;
+        $site = (int)$row['site_id'];
+        $member = (int)$row['member_id'];
+        $order = (int)$row['id'];
+        $amountFen = (int)($row['amount_fen'] ?? 0);
+        $sn = (string)($row['sn'] ?? '');
+        $changed = false;
+        $growthType = (string)static::GROWTH_TYPE;
+        if ($growthType !== '' && empty($payload['growth_awarded_at'])) {
+            $growth = max(0, (int)($payload['growth_points'] ?? self::calcGrowthPoints($amountFen)));
+            if ($growth > 0) {
+                $this->creditAccount($site, $member, MemberAccountTypeDict::GROWTH, $growth, $growthType, trim((string)(static::GROWTH_LABEL ?: '订单完成成长值') . ' ' . $sn), $order);
+            }
+            $payload['growth_awarded'] = $growth;
             $payload['growth_awarded_at'] = time();
-            Db::name(static::TABLE)->where('id', $row['id'])->update([
+            $changed = true;
+        }
+        $pointType = (string)static::POINT_TYPE;
+        $perYuan = $pointType !== '' && empty($payload['point_awarded_at']) ? self::pointsPerYuan($site) : null;
+        if ($perYuan !== null) {
+            $points = self::calcOrderPoints($amountFen, $perYuan);
+            if ($points > 0) {
+                $this->creditAccount($site, $member, MemberAccountTypeDict::POINT, $points, $pointType, trim((string)(static::POINT_LABEL ?: '消费赠送积分') . ' ' . $sn), $order);
+            }
+            $payload['point_awarded'] = $points;
+            $payload['point_awarded_at'] = time();
+            $changed = true;
+        }
+        if ($changed) {
+            Db::name(static::TABLE)->where('id', $order)->update([
                 'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             ]);
-            return $points;
         }
-        return 0;
+        return ($growthType === '' || !empty($payload['growth_awarded_at']))
+            && ($pointType === '' || !empty($payload['point_awarded_at']));
     }
 
     protected function orderGateway(int $site, array $payload): NativeTradeGateway
@@ -189,7 +251,20 @@ abstract class NativeOrderFulfillment
         if ($row['state'] === 'issued') {
             $time = trim((string)($payload['show']['time'] ?? ''));
             $showAt = $time === '' ? false : strtotime($time . ' Asia/Shanghai');
-            if (time() >= ($showAt === false ? (int)$row['expires_at'] : $showAt) + 86400) {
+            $cutoff = ($showAt === false ? (int)$row['expires_at'] : $showAt) + 86400;
+            if (time() >= $cutoff) {
+                // Grant growth/points not yet awarded before parking. A transient failure (account
+                // write, point rule read) keeps the row on a 10-minute retry for up to 7 more days.
+                try { $done = $this->awardOrderBenefits($row, $payload); }
+                catch (\Throwable $e) {
+                    $done = false;
+                    Log::warning(sprintf('Native order %s benefits failed: %s', $row['sn'], get_class($e)));
+                }
+                if (!$done && time() < $cutoff + 7 * 86400) {
+                    $save(['next_check'=>time()+600]);
+                    return;
+                }
+                if (!$done) Log::warning(sprintf('Native order %s parked without benefits', $row['sn']));
                 $save(['next_check'=>4294967295]);
                 return;
             }
@@ -243,9 +318,11 @@ abstract class NativeOrderFulfillment
         $prevState = (string)$row['state'];
         if (($result['state'] ?? '') === 'issued') $result['next_check'] = time()+600;
         $saved = $save($result);
+        if ($saved && ($result['state'] ?? '') === 'issued') {
+            try { $this->awardOrderBenefits($row, $payload); }
+            catch (\Throwable $e) { Log::warning(sprintf('Native order %s benefit award failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
+        }
         if ($saved && $prevState !== 'issued' && ($result['state'] ?? '') === 'issued') {
-            try { $this->awardOrderGrowth($row, $payload); }
-            catch (\Throwable $e) { Log::warning(sprintf('Native order %s growth award failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
             try { $this->onOrderIssued($row, $payload, $result); }
             catch (\Throwable $e) { Log::warning(sprintf('Native order %s onOrderIssued hook failed: %s [%s]', $row['sn'], get_class($e), $e->getCode())); }
         }

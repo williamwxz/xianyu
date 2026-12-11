@@ -1,130 +1,111 @@
 <template>
     <view :style="themeColor()">
-        <scroll-view :scroll-y="true" class="w-screen h-screen bg-[var(--page-bg-color)]" v-if="!pageLoading && config.is_open == 1">
-            <view class="sidebar-margin pt-[var(--top-m)]">
-                <view class="card-template">
-                    <view class="font-500 text-[30rpx] text-[#333] leading-[42rpx]">最小提现金额为</view>
-                    <view class="flex pt-[30rpx] pb-[8rpx] items-center border-0 border-b-[2rpx] border-solid border-[#F1F2F5]">
-                        <text class="pt-[4rpx] text-[44rpx] text-[#333] iconfont iconrenminbiV6xx price-font "></text>
-                        <input type="digit" class="h-[76rpx] leading-[76rpx] pl-[10rpx] flex-1 font-500 text-[54rpx] bg-[#fff]"
-                               v-model="applyData.apply_money" maxlength="7"
-                               :placeholder="applyData.apply_money?'':('最小提现金额为' + t('currency') + moneyFormat(config.min))"
-                               placeholder-class="apply-price" :adjust-position="false" />
-                        <text v-if="Number(serviceMoney)" class="text-[24rpx] text-[var(--text-color-light6)] mr-[20rpx]">手续费{{ serviceMoney }}
-                        </text>
-                        <text @click="clearMoney" v-if="applyData.apply_money" class="nc-iconfont nc-icon-cuohaoV6xx1 !text-[32rpx] text-[var(--text-color-light9)]"></text>
+        <scroll-view :scroll-y="true" class="w-screen h-screen bg-[#ffffff]" v-if="!pageLoading && config.is_open == 1">
+            <view class="wd-body">
+                <view class="wd-heading">提现金额</view>
+                <view class="wd-amount-row">
+                    <text class="wd-currency">¥</text>
+                    <input type="digit" class="wd-input" v-model="applyData.apply_money" maxlength="7"
+                           placeholder="0.00" placeholder-style="color:#e0e0e0;font-size:110rpx;font-weight:500"
+                           :adjust-position="false" />
+                    <text @click="clearMoney" v-if="applyData.apply_money" class="nc-iconfont nc-icon-cuohaoV6xx1 wd-clear"></text>
+                    <text class="wd-all" @click="allMoney">全部提现</text>
+                </view>
+                <view class="wd-min">最低提现金额 ¥{{ moneyFormat(config.min) }}</view>
+                <view class="wd-divider"></view>
+                <view class="wd-meta">
+                    <view>
+                        <text class="wd-meta-label">可提现余额</text>
+                        <text class="wd-meta-value">¥{{ moneyFormat(cashOutMoney) }}</text>
                     </view>
-                    <view class="pt-[16rpx] flex items-center justify-between px-[4rpx]">
-                        <view class="text-[24rpx] text-[var(--text-color-light6)] leading-[36rpx]">
-                            <text>可提现余额：{{ t('currency') }}{{ moneyFormat(cashOutMoney) }}</text>
-                            <text>，手续费为{{ config.rate + '%' }}</text>
-                        </view>
-                        <view class="text-[24rpx] text-primary leading-[36rpx]" @click="allMoney">全部提现</view>
+                    <view>
+                        <text class="wd-meta-label">手续费</text>
+                        <text class="wd-meta-value">{{ config.rate + '%' }}</text>
+                        <text v-if="Number(serviceMoney)" class="wd-meta-fee">（¥{{ serviceMoney }}）</text>
                     </view>
                 </view>
 
-                <view class="mt-[20rpx] card-template">
-                    <view class="font-500 text-[30rpx] text-[#333] leading-[42rpx] mb-[30rpx]">到账方式</view>
-                    <!-- 提现到微信 -->
-                    <view class="p-[20rpx] mb-[20rpx] flex items-center rounded-[var(--rounded-mid)] border-[1rpx] border-solid border-[#eee]"
-                        v-if="config.transfer_type.includes('wechatpay') && openId"
-                        :class="{'wechat-wrap': applyData.transfer_type == 'wechatpay'}"
-                        @click="transferWeixin">
-                        <view>
-                            <image class="h-[60rpx] w-[60rpx] align-middle" :src="img('static/resource/images/member/apply_withdrawal/wechat.png')" mode="widthFix" />
-                        </view>
-                        <view class="flex-1 px-[20rpx]">
-                            <view class="text-[28rpx] text-[#333] leading-[40rpx] mb-[6rpx]">提现至微信零钱</view>
-                            <view class="text-[var(--text-color-light9)] text-[24rpx] leading-[34rpx]">提现至微信零钱</view>
-                        </view>
+                <view class="wd-section-title">到账方式</view>
+                <!-- 提现到微信零钱 -->
+                <view class="wd-card" v-if="config.transfer_type.includes('wechatpay') && openId" @click="transferWeixin">
+                    <image class="wd-card-icon" src="/static/design/wallet/wechat-pay.png" mode="aspectFill" />
+                    <view class="wd-card-main">
+                        <view class="wd-card-title">提现至微信零钱</view>
                     </view>
+                    <view class="wd-radio" :class="{ 'is-checked': applyData.transfer_type == 'wechatpay' }"></view>
+                </view>
 
-                    <!-- 提现到微信收款码 -->
-                    <view class="p-[20rpx] mb-[20rpx] flex items-center rounded-[var(--rounded-mid)] border-[1rpx] border-solid border-[#eee]"
-                        v-if="config.transfer_type.includes('wechat_code')"
-                        :class="{'wechat-wrap': applyData.transfer_type == 'wechat_code' && wechatCodeInfo}">
-                        <view @click="transferWechatCode">
-                            <image class="h-[60rpx] w-[60rpx] align-middle" :src="img('static/resource/images/member/apply_withdrawal/wechat_code.png')" mode="widthFix" />
-                        </view>
-                        <view class="flex-1 px-[22rpx]" @click="transferWechatCode">
-                            <view class="text-[28rpx] text-[#333] leading-[40rpx] mb-[6rpx]">提现至微信</view>
-                            <view class="text-[var(--text-color-light9)] text-[24rpx] leading-[34rpx]">
-                                <view v-if="wechatCodeInfo" class="truncate max-w-[440rpx]">
-                                    <text>提现到微信号</text>
-                                    <text class="text-[#333]">{{ wechatCodeInfo.account_no }}</text>
-                                </view>
-                                <view v-else>请先添加微信号</view>
+                <!-- 提现到微信收款码 -->
+                <view class="wd-card" v-if="config.transfer_type.includes('wechat_code')">
+                    <image class="wd-card-icon" :src="img('static/resource/images/member/apply_withdrawal/wechat_code.png')" mode="aspectFit" @click="transferWechatCode" />
+                    <view class="wd-card-main" @click="transferWechatCode">
+                        <view class="wd-card-title">提现至微信</view>
+                        <view class="wd-card-sub">
+                            <view v-if="wechatCodeInfo" class="truncate">
+                                <text>提现到微信号</text>
+                                <text class="text-[#333]">{{ wechatCodeInfo.account_no }}</text>
                             </view>
-                        </view>
-                        <view class="flex items-center">
-                            <button v-if="!wechatCodeInfo && !wechatCodeLoading" hover-class="none"
-                                    class="w-[110rpx] h-[54rpx] flex-center rounded-full p-[0] text-[var(--primary-color)] bg-transparent border-[2rpx] border-solid border-[var(--primary-color)] text-[22rpx]"
-                                    @click="redirect({ url: '/app/pages/member/account', param: { type: 'wechat_code', mode: 'select' } , mode: 'redirectTo'})">添加</button>
-                            <text v-else class="nc-iconfont nc-icon-youV6xx text-[28rpx] text-[var(--text-color-light9)] p-[10rpx]"
-                                  @click.stop="redirect({ url: '/app/pages/member/account', param: { type: 'wechat_code', mode: 'select' } , mode: 'redirectTo'})"></text>
+                            <view v-else>请先添加微信号</view>
                         </view>
                     </view>
+                    <button v-if="!wechatCodeInfo && !wechatCodeLoading" hover-class="none" class="wd-add"
+                            @click="redirect({ url: '/app/pages/member/account', param: { type: 'wechat_code', mode: 'select' } , mode: 'redirectTo'})">添加</button>
+                    <template v-else>
+                        <text class="nc-iconfont nc-icon-youV6xx wd-change"
+                              @click.stop="redirect({ url: '/app/pages/member/account', param: { type: 'wechat_code', mode: 'select' } , mode: 'redirectTo'})"></text>
+                        <view class="wd-radio" :class="{ 'is-checked': applyData.transfer_type == 'wechat_code' && wechatCodeInfo }" @click="transferWechatCode"></view>
+                    </template>
+                </view>
 
-                    <!-- 提现到支付宝 -->
-                    <view class="p-[20rpx] mb-[20rpx] flex items-center rounded-[var(--rounded-mid)] border-[1rpx] border-solid border-[#eee]"
-                        v-if="config.transfer_type.includes('alipay')"
-                        :class="{'alipay-wrap': applyData.transfer_type == 'alipay' && alipayAccountInfo}">
-                        <view @click="transferAlipay">
-                            <image class="h-[60rpx] w-[60rpx] align-middle" :src="img('static/resource/images/member/apply_withdrawal/alipay-icon.png')" mode="widthFix" />
-                        </view>
-                        <view class="flex-1 px-[22rpx]" @click="transferAlipay">
-                            <view class="text-[28rpx] text-[#333] leading-[40rpx] mb-[6rpx]">提现至支付宝</view>
-                            <view class="text-[var(--text-color-light9)] text-[24rpx] leading-[34rpx]">
-                                <view v-if="alipayAccountInfo" class="truncate max-w-[440rpx]">
-                                    <text>提现到支付宝账号</text>
-                                    <text class="text-[#333]">{{ alipayAccountInfo.account_no }}</text>
-                                </view>
-                                <view v-else>请先添加支付宝账号</view>
+                <!-- 提现到支付宝 -->
+                <view class="wd-card" v-if="config.transfer_type.includes('alipay')">
+                    <image class="wd-card-icon" :src="img('static/resource/images/member/apply_withdrawal/alipay-icon.png')" mode="aspectFit" @click="transferAlipay" />
+                    <view class="wd-card-main" @click="transferAlipay">
+                        <view class="wd-card-title">提现至支付宝</view>
+                        <view class="wd-card-sub">
+                            <view v-if="alipayAccountInfo" class="truncate">
+                                <text>提现到支付宝账号</text>
+                                <text class="text-[#333]">{{ alipayAccountInfo.account_no }}</text>
                             </view>
-                        </view>
-                        <view class="flex items-center">
-                            <button v-if="!alipayAccountInfo && !alipayLoading" hover-class="none"
-                                    class="w-[110rpx] h-[54rpx] flex-center rounded-full p-[0] text-[var(--primary-color)] bg-transparent border-[2rpx] border-solid border-[var(--primary-color)] text-[22rpx]"
-                                    @click="redirect({ url: '/app/pages/member/account', param: { type: 'alipay', mode: 'select' } , mode: 'redirectTo'})">添加</button>
-                            <text v-else class="nc-iconfont nc-icon-youV6xx text-[28rpx] text-[var(--text-color-light9)] p-[10rpx]"
-                                  @click.stop="redirect({ url: '/app/pages/member/account', param: { type: 'alipay', mode: 'select' } , mode: 'redirectTo'})"></text>
+                            <view v-else>请先添加支付宝账号</view>
                         </view>
                     </view>
+                    <button v-if="!alipayAccountInfo && !alipayLoading" hover-class="none" class="wd-add"
+                            @click="redirect({ url: '/app/pages/member/account', param: { type: 'alipay', mode: 'select' } , mode: 'redirectTo'})">添加</button>
+                    <template v-else>
+                        <text class="nc-iconfont nc-icon-youV6xx wd-change"
+                              @click.stop="redirect({ url: '/app/pages/member/account', param: { type: 'alipay', mode: 'select' } , mode: 'redirectTo'})"></text>
+                        <view class="wd-radio" :class="{ 'is-checked': applyData.transfer_type == 'alipay' && alipayAccountInfo }" @click="transferAlipay"></view>
+                    </template>
+                </view>
 
-                    <!-- 提现到银行卡 -->
-                    <view class="p-[20rpx] flex items-center rounded-[var(--rounded-mid)] border-[1rpx] border-solid border-[#eee]"
-                        v-if="config.transfer_type.includes('bank')"
-                        :class="{'bank-wrap': applyData.transfer_type == 'bank' && bankAccountInfo}">
-                        <view @click="transferBank">
-                            <image class="h-[42rpx] w-[60rpx] align-middle" :src="img('static/resource/images/member/apply_withdrawal/bank-icon.png')" mode="widthFix" />
-                        </view>
-                        <view class="flex-1 px-[20rpx]" @click="transferBank">
-                            <view class="text-[28rpx] text-[#333] leading-[40rpx] mb-[6rpx]">提现至银行卡</view>
-                            <view class="text-[var(--text-color-light9)] text-[24rpx] leading-[34rpx]">
-                                <view v-if="bankAccountInfo" class="truncate max-w-[440rpx]">
-                                    <text>提现到{{ bankAccountInfo.bank_name }}储蓄卡</text>
-                                    <text class="text-[#333]">{{ bankAccountInfo.account_no.substring(bankAccountInfo.account_no.length - 4) }}</text>
-                                </view>
-                                <view v-else>请先添加银行卡</view>
+                <!-- 提现到银行卡 -->
+                <view class="wd-card" v-if="config.transfer_type.includes('bank')">
+                    <image class="wd-card-icon" :src="img('static/resource/images/member/apply_withdrawal/bank-icon.png')" mode="aspectFit" @click="transferBank" />
+                    <view class="wd-card-main" @click="transferBank">
+                        <view class="wd-card-title">提现至银行卡</view>
+                        <view class="wd-card-sub">
+                            <view v-if="bankAccountInfo" class="truncate">
+                                <text>提现到{{ bankAccountInfo.bank_name }}储蓄卡</text>
+                                <text class="text-[#333]">{{ bankAccountInfo.account_no.substring(bankAccountInfo.account_no.length - 4) }}</text>
                             </view>
-                        </view>
-                        <view class="flex items-center">
-                            <button hover-class="none" class="h-[54rpx] flex-center rounded-full p-[0] w-[110rpx] text-[var(--primary-color)] bg-transparent border-[2rpx] border-solid border-[var(--primary-color)] text-[22rpx]"
-                                    v-if="!bankAccountInfo && !bankLoading"
-                                    @click="redirect({ url: '/app/pages/member/account', param: { type: 'bank', mode: 'select' }, mode: 'redirectTo' })">添加</button>
-                            <text v-else class="nc-iconfont nc-icon-youV6xx text-[28rpx] text-[var(--text-color-light9)] p-[10rpx]"
-                                  @click.stop="redirect({ url: '/app/pages/member/account', param: { type: 'bank', mode: 'select' }, mode: 'redirectTo' })"></text>
+                            <view v-else>请先添加银行卡</view>
                         </view>
                     </view>
+                    <button v-if="!bankAccountInfo && !bankLoading" hover-class="none" class="wd-add"
+                            @click="redirect({ url: '/app/pages/member/account', param: { type: 'bank', mode: 'select' }, mode: 'redirectTo' })">添加</button>
+                    <template v-else>
+                        <text class="nc-iconfont nc-icon-youV6xx wd-change"
+                              @click.stop="redirect({ url: '/app/pages/member/account', param: { type: 'bank', mode: 'select' }, mode: 'redirectTo' })"></text>
+                        <view class="wd-radio" :class="{ 'is-checked': applyData.transfer_type == 'bank' && bankAccountInfo }" @click="transferBank"></view>
+                    </template>
                 </view>
 
                 <view class="tab-bar-placeholder"></view>
-                <view class="fixed bottom-[0] tab-bar left-0 right-0 px-[var(--sidebar-m)] bg-[var(--page-bg-color)]">
-                    <button class="h-[80rpx] !text-[#fff] leading-[80rpx] primary-btn-bg rounded-[50rpx] text-[26rpx]" :disabled="applyData.apply_money == '' || applyData.apply_money == 0" :loading="loading" @click="cashOut">立即提现</button>
-                    <view class="mt-[30rpx] text-center text-[26rpx] text-primary"
-                          @click.stop="redirect({ url: '/app/pages/member/cash_out'})">提现记录</view>
+                <view class="wd-footer">
+                    <button class="wd-submit" :class="{ 'is-active': canSubmit }" :disabled="applyData.apply_money == '' || applyData.apply_money == 0" :loading="loading" @click="cashOut">立即提现</button>
+                    <view class="wd-record" @click.stop="redirect({ url: '/app/pages/member/cash_out'})">提现记录</view>
                 </view>
-
             </view>
         </scroll-view>
         <view class="h-[100vh] w-[100vw] bg-[var(--page-bg-color)] overflow-hidden" v-if="config.is_open == 0 && !pageLoading">
@@ -139,7 +120,6 @@
 
 <script lang="ts" setup>
 import { ref, reactive, watch, computed } from 'vue'
-import { t } from '@/locale'
 import { moneyFormat, redirect, getToken, img, deepClone, getWinxinOpenId } from '@/utils/common'
 import useMemberStore from '@/stores/member'
 import { cashOutConfig, cashOutApply, getFirstCashOutAccountInfo, getCashoutAccountInfo } from '@/app/api/member'
@@ -194,6 +174,9 @@ const config = reactive<AnyObject>({
 let query: any = {}
 let openId = ''
 onLoad(async(data) => {
+    // #ifndef H5
+    uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#ffffff' })
+    // #endif
     query = data
     openId = uni.getStorageSync('openid') || ''
     uni.getStorageSync('cashOutAccountType') && (applyData.account_type = uni.getStorageSync('cashOutAccountType'))
@@ -253,6 +236,14 @@ const serviceMoney = computed(() => {
         money = Number(applyData.apply_money) * Number(config.rate) / 100
     }
     return money.toFixed(2);
+})
+
+// 金额有效（> 0、不低于最低金额、不超过可提现余额）且有到账方式时，按钮高亮；无效时仍可点击以提示原因
+const canSubmit = computed(() => {
+    const money = parseFloat(applyData.apply_money)
+    if (!applyData.transfer_type || !money || money <= 0) return false
+    if (!uni.$u.test.amount(applyData.apply_money)) return false
+    return money >= parseFloat(config.min || 0) && money <= parseFloat(cashOutMoney.value || 0)
 })
 
 //全部提现
@@ -425,32 +416,253 @@ const transferWechatCode = () => {
 </script>
 
 <style lang="scss" scoped>
-:deep(.apply-price) {
-    color: var(--text-color-light9);
+/* Moonvy「申请提现」 750 设计稿：1px = 1rpx */
+.wd-body {
+    padding: 58rpx 48rpx 0;
+}
+
+.wd-heading {
+    font-size: 50rpx;
+    font-weight: 600;
+    line-height: 68rpx;
+    color: #191919;
+}
+
+.wd-amount-row {
+    display: flex;
+    align-items: center;
+    margin-top: 58rpx;
+    height: 124rpx;
+}
+
+.wd-currency {
+    flex-shrink: 0;
+    margin-top: 14rpx;
+    font-size: 60rpx;
+    font-weight: 500;
+    line-height: 80rpx;
+    color: #171717;
+}
+
+.wd-input {
+    flex: 1;
+    min-width: 0;
+    height: 124rpx;
+    min-height: 124rpx;
+    margin-left: 12rpx;
+    font-size: 110rpx;
+    font-weight: 500;
+    color: #171717;
+}
+
+.wd-clear {
+    flex-shrink: 0;
+    padding: 10rpx;
+    margin-right: 12rpx;
+    font-size: 32rpx !important;
+    color: #c4c4c4;
+}
+
+.wd-all {
+    flex-shrink: 0;
+    margin-top: 20rpx;
     font-size: 26rpx;
-    font-weight: normal;
-    line-height: 76rpx;
+    font-weight: 500;
+    line-height: 36rpx;
+    color: #191919;
+    text-decoration: underline;
+    text-underline-offset: 6rpx;
+}
+
+.wd-min {
+    margin-top: 24rpx;
+    font-size: 26rpx;
+    line-height: 36rpx;
+    color: #737373;
+}
+
+.wd-divider {
+    margin-top: 38rpx;
+    height: 2rpx;
+    background-color: #dedede;
+}
+
+.wd-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 32rpx;
+    font-size: 26rpx;
+    line-height: 36rpx;
+}
+
+.wd-meta-label {
+    color: #777777;
+    margin-right: 12rpx;
+}
+
+.wd-meta-value {
+    font-weight: 500;
+    color: #222222;
+}
+
+.wd-meta-fee {
+    color: #777777;
+}
+
+.wd-section-title {
+    margin-top: 78rpx;
+    font-size: 34rpx;
+    font-weight: 600;
+    line-height: 48rpx;
+    color: #191919;
+}
+
+.wd-card {
+    display: flex;
+    align-items: center;
+    min-height: 136rpx;
+    margin-top: 32rpx;
+    padding: 24rpx 30rpx 24rpx 32rpx;
+    border: 2rpx solid #dedede;
+    border-radius: 30rpx;
+    background-color: #ffffff;
+    box-sizing: border-box;
+
+    & + & {
+        margin-top: 24rpx;
+    }
+}
+
+.wd-card-icon {
+    flex-shrink: 0;
+    width: 66rpx;
+    height: 66rpx;
+    border-radius: 18rpx;
+    overflow: hidden;
+}
+
+.wd-card-main {
+    flex: 1;
+    min-width: 0;
+    padding: 0 24rpx;
+}
+
+.wd-card-title {
+    font-size: 30rpx;
+    font-weight: 500;
+    line-height: 40rpx;
+    color: #242424;
+}
+
+.wd-card-sub {
+    margin-top: 6rpx;
+    font-size: 24rpx;
+    line-height: 34rpx;
+    color: #9a9a9a;
+}
+
+.wd-radio {
+    flex-shrink: 0;
+    position: relative;
+    width: 36rpx;
+    height: 36rpx;
+    border-radius: 50%;
+    border: 2rpx solid #d0d0d0;
+    box-sizing: border-box;
+
+    &.is-checked {
+        background-color: #151515;
+        border-color: #151515;
+
+        &::after {
+            content: '';
+            position: absolute;
+            left: 11rpx;
+            top: 6rpx;
+            width: 8rpx;
+            height: 14rpx;
+            border: solid #ffffff;
+            border-width: 0 3.4rpx 3.4rpx 0;
+            transform: rotate(45deg);
+        }
+    }
+}
+
+.wd-change {
+    flex-shrink: 0;
+    padding: 10rpx;
+    margin-right: 8rpx;
+    font-size: 26rpx;
+    color: #b0b0b0;
+}
+
+.wd-add {
+    flex-shrink: 0;
+    width: 110rpx;
+    height: 54rpx;
+    margin: 0;
+    padding: 0;
+    border-radius: 27rpx;
+    border: 2rpx solid #111111;
+    background: transparent;
+    color: #111111;
+    font-size: 24rpx;
+    line-height: 50rpx;
+    text-align: center;
+
+    &::after {
+        border: none;
+    }
+}
+
+.wd-footer {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 24rpx 48rpx;
+    padding-bottom: calc(42rpx + constant(safe-area-inset-bottom));
+    padding-bottom: calc(42rpx + env(safe-area-inset-bottom));
+    background-color: #ffffff;
+}
+
+.wd-submit {
+    width: 100%;
+    height: 104rpx;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 52rpx;
+    background-color: #dfdfdf !important;
+    color: #ffffff !important;
+    opacity: 1 !important;
+    font-size: 32rpx;
+    font-weight: 500;
+    line-height: 104rpx;
+
+    &::after {
+        border: none;
+    }
+
+    &.is-active {
+        background-color: #111111 !important;
+    }
+}
+
+.wd-record {
+    margin-top: 34rpx;
+    text-align: center;
+    font-size: 26rpx;
+    font-weight: 500;
+    line-height: 36rpx;
+    color: #343434;
+    text-decoration: underline;
+    text-underline-offset: 6rpx;
 }
 
 .tab-bar-placeholder {
-    padding-bottom: calc(constant(safe-area-inset-bottom) + 166rpx);
-    padding-bottom: calc(env(safe-area-inset-bottom) + 166rpx);
-}
-
-.tab-bar {
-    padding-bottom: calc(constant(safe-area-inset-bottom) + 30rpx);
-    padding-bottom: calc(env(safe-area-inset-bottom) + 30rpx);
-}
-.wechat-wrap {
-    border-color: #00C800;
-    background-color: #ECF9EF;
-}
-.alipay-wrap {
-    border-color: #009FE8;
-    background-color: #EEF8FC;
-}
-.bank-wrap {
-    border-color: #089C98;
-    background-color: #F6FFFF;
+    padding-bottom: calc(constant(safe-area-inset-bottom) + 260rpx);
+    padding-bottom: calc(env(safe-area-inset-bottom) + 260rpx);
 }
 </style>

@@ -8,6 +8,9 @@ import '@/styles/index.scss'
 import 'virtual:windi.css'
 import { uniStorage } from './utils/storage'
 import mixin from './utils/mixin'
+import { installRabbitLoading } from './utils/rabbitLoading'
+
+installRabbitLoading()
 
 export function createApp() {
     const app = createSSRApp(App)

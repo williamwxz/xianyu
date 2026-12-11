@@ -27,13 +27,20 @@
       :scroll-top="scrollTop"
       :scroll-with-animation="false"
     >
+      <!-- 街区底图为远程大图：画布固定 750×2296rpx 底色占位，底图加载完再与灯牌一起淡入，避免灯牌先出、底图突然弹出 -->
       <view class="canvas">
-        <image class="street-art" :src="streetUrl" mode="scaleToFill" />
+        <image
+          :class="['street-art', streetLoaded ? 'is-loaded' : '']"
+          :src="streetUrl"
+          mode="scaleToFill"
+          @load="streetLoaded = true"
+          @error="streetLoaded = true"
+        />
         <image
           v-for="spot in SPOTS"
           :key="spot.key"
           class="spot"
-          :class="{ selected: selected?.key === spot.key }"
+          :class="{ selected: selected?.key === spot.key, 'is-loaded': streetLoaded }"
           :src="`/addon/baijia_tools/static/design/map/label-${spot.key}.png`"
           :style="{ left: `${spot.x * 2}rpx`, top: `${spot.y * 2}rpx`, width: `${spot.w * 2}rpx`, height: `${spot.h * 2}rpx` }"
           @click="selected = spot"
@@ -67,6 +74,7 @@ import { getService } from '../../lib/services.mjs'
 
 const selected = ref(null)
 const streetUrl = img('static/baijia_tools/map/street.png')
+const streetLoaded = ref(false)
 const cityId = ref('')
 const cityIndex = ref(0)
 const scrollTop = ref(0)
@@ -140,8 +148,11 @@ onShareAppMessage(() => buildShareAppPayload('/addon/baijia_tools/pages/map/inde
 
 .map-scroll { width: 100%; height: 100vh; background: #fff9f1; }
 .canvas { position: relative; width: 750rpx; height: 2296rpx; overflow: hidden; }
-.street-art { display: block; width: 750rpx; height: 2296rpx; }
-.spot { position: absolute; z-index: 1; transition: transform .2s ease-out; transform-origin: bottom center; }
+.street-art { display: block; width: 750rpx; height: 2296rpx; opacity: 0; transition: opacity .3s ease-out; }
+.street-art.is-loaded { opacity: 1; }
+/* 灯牌是本地小图会先于远程底图出现：底图就绪前隐藏且不可点 */
+.spot { position: absolute; z-index: 1; opacity: 0; pointer-events: none; transition: transform .2s ease-out, opacity .3s ease-out; transform-origin: bottom center; }
+.spot.is-loaded { opacity: 1; pointer-events: auto; }
 .spot:active { transform: scale(.94); }
 .spot.selected { animation: bounce .35s ease-out; transform: scale(1.08); }
 @keyframes bounce { 50% { transform: translateY(-8rpx) scale(1.12); } }

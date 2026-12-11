@@ -1,32 +1,34 @@
 <template>
-    <view class="w-screen h-screen flex flex-col  " :style="themeColor()" v-if="type">
+    <view class="af-page" :style="themeColor()" v-if="type">
         <!-- #ifdef MP-WEIXIN || APP-PLUS -->
         <view :style="{'height':headerHeight}">
             <top-tabbar :data="param" :scrollBool="topTabarObj.getScrollBool()" class="top-header" />
         </view>
         <!-- #endif -->
-        <view class="mx-[60rpx]">
-            <view class="pt-[140rpx] text-[44rpx] font-500 text-[#333]">{{ type == 'username' ? t('accountLogin') : t('mobileLogin') }}</view>
-            <view class="text-[26rpx] text-[#333] leading-[34rpx] mt-[24rpx] mb-[90rpx]" @click="redirect({ url: '/app/pages/auth/register',param:{type} })">
-                <text>{{ t('noAccount') }},</text>
-                <text class="text-primary">{{ t('toRegister') }}</text>
+        <view class="af-body">
+            <view class="af-title">{{ type == 'username' ? t('accountLogin') : t('mobileLogin') }}</view>
+            <view class="af-switch" @click="redirect({ url: '/app/pages/auth/register',param:{type} })">
+                <text>{{ t('noAccount') }}，</text>
+                <text class="af-switch-link">{{ t('toRegister') }}</text>
             </view>
-            <u-form labelPosition="left" :model="formData" errorType='toast' :rules="rules" ref="formRef">
+            <u-form labelPosition="left" :model="formData" errorType='toast' :rules="rules" ref="formRef" class="af-form">
                 <template v-if="type == 'username'">
-                    <view class="h-[88rpx] flex w-full items-center px-[30rpx] rounded-[40rpx] box-border bg-[#F6F6F6]">
+                    <view class="af-row">
+                        <text class="af-label">账号</text>
                         <u-form-item label="" prop="username" :border-bottom="false">
                             <u-input v-model="formData.username" border="none" maxlength="40"
                                      :placeholder="t('usernamePlaceholder')" autocomplete="off" class="!bg-transparent"
-                                     :disabled="real_name_input" fontSize="26rpx"
-                                     placeholderClass="!text-[var(--text-color-light9)] text-[26rpx]" />
+                                     :disabled="real_name_input" fontSize="30rpx" color="#202020"
+                                     placeholderStyle="color:#a0a0a0;font-size:30rpx" />
                         </u-form-item>
                     </view>
-                    <view class="h-[88rpx] flex w-full items-center px-[30rpx] rounded-[40rpx] box-border bg-[#F6F6F6] mt-[40rpx]">
+                    <view class="af-row">
+                        <text class="af-label">密码</text>
                         <u-form-item label="" prop="password" :border-bottom="false">
                             <u-input v-model="formData.password" border="none" :password="isPassword" maxlength="40"
                                      :placeholder="t('passwordPlaceholder')" autocomplete="new-password"
-                                     class="!bg-transparent" :disabled="real_name_input" fontSize="26rpx"
-                                     placeholderClass="!text-[var(--text-color-light9)] text-[26rpx]">
+                                     class="!bg-transparent" :disabled="real_name_input" fontSize="30rpx" color="#202020"
+                                     placeholderStyle="color:#a0a0a0;font-size:30rpx">
                                 <template #suffix>
                                     <!-- #ifndef APP-PLUS -->
                                     <view @click="changePassword" v-if="formData.password">
@@ -40,20 +42,22 @@
                     </view>
                 </template>
                 <template v-if="type == 'mobile'">
-                    <view class="h-[88rpx] flex w-full items-center px-[30rpx] rounded-[40rpx] box-border bg-[#F6F6F6]">
+                    <view class="af-row">
+                        <text class="af-label">手机号</text>
                         <u-form-item label="" prop="mobile" :border-bottom="false">
                             <u-input v-model="formData.mobile" type="number" maxlength="11" border="none"
                                      :placeholder="t('mobilePlaceholder')" autocomplete="off" class="!bg-transparent"
-                                     :disabled="real_name_input" fontSize="26rpx"
-                                     placeholderClass="!text-[var(--text-color-light9)] text-[26rpx]" />
+                                     :disabled="real_name_input" fontSize="30rpx" color="#202020"
+                                     placeholderStyle="color:#a0a0a0;font-size:30rpx" />
                         </u-form-item>
                     </view>
-                    <view class="h-[88rpx] flex w-full items-center px-[30rpx] rounded-[40rpx] box-border bg-[#F6F6F6] mt-[40rpx]">
+                    <view class="af-row">
+                        <text class="af-label">验证码</text>
                         <u-form-item label="" prop="mobile_code" :border-bottom="false">
                             <u-input v-model="formData.mobile_code" type="number" maxlength="4" border="none"
-                                     class="!bg-transparent" fontSize="26rpx" :disabled="real_name_input"
+                                     class="!bg-transparent" fontSize="30rpx" color="#202020" :disabled="real_name_input"
                                      :placeholder="t('codePlaceholder')"
-                                     placeholderClass="!text-[var(--text-color-light9)] text-[26rpx]">
+                                     placeholderStyle="color:#a0a0a0;font-size:30rpx">
                                 <template #suffix>
                                     <sms-code v-if="configStore.login.agreement_show" :mobile="formData.mobile" type="login" v-model="formData.mobile_key" :isAgree="isAgree"></sms-code>
                                     <sms-code v-else :mobile="formData.mobile" type="login" v-model="formData.mobile_key"></sms-code>
@@ -63,47 +67,55 @@
                     </view>
                 </template>
             </u-form>
-            <view class="h-[34rpx] text-right text-[24rpx] text-[var(--text-color-light6)] leading-[34rpx] mt-[20rpx] " @click="toResetpwd">{{ type == 'username' ? t('resetpwd') : '' }}</view>
-            <view class="mt-[106rpx]">
-                <button class="w-full h-[80rpx] !bg-[var(--primary-color)] text-[26rpx] rounded-[40rpx] leading-[80rpx] font-500 !text-[#fff] !mx-[0]" :loadingText="t('logining')" @click="handleLogin">{{ t('login') }}</button>
-                <view v-if="configStore.login.agreement_show" class="flex items-center mt-[20rpx] py-[14rpx]" @click.stop="agreeChange">
-                    <u-checkbox-group @change="agreeChange">
-                        <u-checkbox activeColor="var(--primary-color)" :checked="isAgree" shape="circle" size="24rpx" />
-                    </u-checkbox-group>
-                    <view class="text-[24rpx] text-[var(--text-color-light6)] flex items-center flex-wrap leading-[30rpx]">
+            <view class="af-forget" @click="toResetpwd">{{ type == 'username' ? t('resetpwd') : '' }}</view>
+            <view class="af-submit-wrap">
+                <button class="af-submit" :loadingText="t('logining')" @click="handleLogin">{{ t('login') }}</button>
+                <view v-if="configStore.login.agreement_show" class="af-agree" @click.stop="agreeChange">
+                    <view class="af-check" :class="{ 'is-checked': isAgree }"></view>
+                    <view class="af-agree-text">
                         <text>{{ t('agreeTips') }}</text>
-                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=privacy' })" class="text-primary">《{{ t('privacyAgreement') }}》</text>
+                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=privacy' })" class="af-link">《{{ t('privacyAgreement') }}》</text>
                         <text>{{ t('and') }}</text>
-                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=service' })" class="text-primary">《{{ t('userAgreement') }}》</text>
+                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=service' })" class="af-link">《{{ t('userAgreement') }}》</text>
                     </view>
                 </view>
             </view>
         </view>
         <uni-popup ref="popupRef" type="dialog">
-            <view class="bg-[#fff] flex flex-col justify-between w-[600rpx] min-h-[280rpx] rounded-[var(--rounded-big)] box-border px-[35rpx] pt-[35rpx] pb-[8rpx] relative">
+            <view class="bg-[#fff] flex flex-col justify-between w-[600rpx] min-h-[280rpx] rounded-[32rpx] box-border px-[40rpx] pt-[40rpx] pb-[12rpx] relative">
                 <view class="flex justify-center">
-                    <text class="text-[33rpx] font-700"> 用户协议及隐私保护</text>
+                    <text class="text-[33rpx] font-600 text-[#191919]">用户协议及隐私保护</text>
                 </view>
                 <view class="flex items-center mb-[20rpx] mt-[20rpx] py-[20rpx]" @click.stop="agreeChange">
-                    <view class="text-[26rpx] text-[var(--text-color-light6)] flex items-center flex-wrap">
+                    <view class="text-[26rpx] text-[#626262] flex items-center flex-wrap leading-[40rpx]">
                         <text>{{ t('agreeTips') }}</text>
-                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=privacy' })" class="text-primary">《{{ t('privacyAgreement') }}》</text>
+                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=privacy' })" class="af-link">《{{ t('privacyAgreement') }}》</text>
                         <text>{{ t('and') }}</text>
-                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=service' })" class="text-primary">《{{ t('userAgreement') }}》</text>
+                        <text @click.stop="redirect({ url: '/app/pages/auth/agreement?key=service' })" class="af-link">《{{ t('userAgreement') }}》</text>
                     </view>
                 </view>
                 <view>
-                    <view class="w-[100%] flex justify-center bg-[var(--primary-color)] h-[70rpx] leading-[70rpx] text-[#fff] text-[26rpx] border-[0] font-500 rounded-[50rpx]" @click="dialogConfirm">同意并登录</view>
-                    <view class="w-[100%] flex justify-center h-[70rpx] leading-[70rpx] text-[#999] text-[24rpx] border-[0] font-500 rounded-[50rpx]" @click="dialogClose">不同意</view>
+                    <view class="w-[100%] flex justify-center bg-[#111111] h-[80rpx] leading-[80rpx] text-[#fff] text-[28rpx] font-500 rounded-[40rpx]" @click="dialogConfirm">同意并登录</view>
+                    <view class="w-[100%] flex justify-center h-[72rpx] leading-[72rpx] text-[#999] text-[24rpx] font-500" @click="dialogClose">不同意</view>
                 </view>
             </view>
         </uni-popup>
-        <view class="footer w-full" v-if="type == 'mobile' && configStore.login.is_username || type == 'username' && configStore.login.is_mobile || isShowQuickLogin">
-            <view class="text-[26rpx] leading-[36rpx] text-[#666] text-center mb-[30rpx] font-400">其他登录方式</view>
+        <view class="af-footer" v-if="type == 'mobile' && configStore.login.is_username || type == 'username' && configStore.login.is_mobile || isShowQuickLogin">
+            <view class="af-footer-title">
+                <view class="af-footer-line"></view>
+                <text>其他登录方式</text>
+                <view class="af-footer-line"></view>
+            </view>
             <view class="flex justify-center gap-[40rpx]">
-                <text v-if="type == 'mobile' && configStore.login.is_username"  @click="setType" class="w-[66rpx] h-[66rpx] flex items-center justify-center iconfont iconmima6Vmm border-[2rpx] rounded-[50%] border-solid border-[#ddd] !text-[26rpx]"></text>
-                <text v-if="type == 'username' && configStore.login.is_mobile" @click="setType" class="w-[66rpx] h-[66rpx] flex items-center justify-center iconfont iconshouji6Vmm border-[2rpx] rounded-[50%] border-solid border-[#ddd] !text-[26rpx]"></text>
-                <text v-if="isShowQuickLogin" @click="toLink" class="w-[66rpx] h-[66rpx] !text-[#1AAB37] flex items-center justify-center iconfont iconweixinV6mm1 border-[2rpx] rounded-[50%] border-solid border-[#ddd] !text-[26rpx]"></text>
+                <view v-if="type == 'mobile' && configStore.login.is_username" @click="setType" class="af-other-icon">
+                    <image class="af-lock" src="/static/design/auth/lock.png" mode="aspectFit" />
+                </view>
+                <view v-if="type == 'username' && configStore.login.is_mobile" @click="setType" class="af-other-icon">
+                    <text class="iconfont iconshouji6Vmm !text-[34rpx] text-[#111]"></text>
+                </view>
+                <view v-if="isShowQuickLogin" @click="toLink" class="af-other-icon">
+                    <image class="af-wechat" src="/static/design/auth/wechat.png" mode="aspectFit" />
+                </view>
             </view>
         </view>
     </view>
@@ -344,30 +356,5 @@ const toResetpwd = () =>{
 }
 </script>
 <style lang="scss" scoped>
-:deep(.u-input) {
-    background-color: transparent !important;
-}
-
-:deep(.u-checkbox) {
-    margin: 0 !important;
-}
-
-:deep(.u-form-item) {
-    flex: 1;
-
-    .u-line {
-        display: none;
-    }
-}
-
-.footer {
-    // position: absolute;
-    // position: fixed;
-    margin-top: 200rpx;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    padding-bottom: calc(151rpx + constant(safe-area-inset-bottom));
-    padding-bottom: calc(151rpx + env(safe-area-inset-bottom));
-}
+@import './auth-form.scss';
 </style>

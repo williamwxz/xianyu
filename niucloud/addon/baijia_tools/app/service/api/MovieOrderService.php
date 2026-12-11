@@ -73,6 +73,8 @@ class MovieOrderService extends NativeOrderService
             'saved_amount'=>number_format($savedFen/100,2,'.',''),
             'growth_points'=>$growthPoints,
             'growth_awarded'=>!empty($p['growth_awarded_at']),
+            'point_points'=>(int)($p['point_awarded'] ?? MovieFulfillment::calcOrderPoints($amountFen, MovieFulfillment::pointsPerYuan($this->site_id) ?? 0.0)),
+            'point_awarded'=>!empty($p['point_awarded_at']),
             'expires_at'=>$row['expires_at'],
             'can_pay'=>in_array($state,['quoted','paying'],true) && $row['expires_at'] > time() && MovieGateway::approved($row['sn']),
             'tickets'=>$state === 'issued' ? json_decode($row['tickets'],true) : null];

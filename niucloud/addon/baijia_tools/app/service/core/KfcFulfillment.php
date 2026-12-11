@@ -13,6 +13,8 @@ class KfcFulfillment extends NativeOrderFulfillment
     protected const PENDING_LIMIT = 7200;
     protected const GROWTH_TYPE = 'baijia_dining_order';
     protected const GROWTH_LABEL = '在线点餐成长值';
+    protected const POINT_TYPE = 'baijia_dining_point';
+    protected const POINT_LABEL = '在线点餐赠送积分';
     public const LABELS = ['quoted'=>'待确认付款','expired'=>'报价已过期','payment_check'=>'正在核对付款','paying'=>'等待微信支付确认',
         'submitting'=>'正在核对下单结果','pending'=>'等待取餐码','issued'=>'已出取餐码','refund'=>'退款处理中','refunded'=>'已原路退款','review'=>'商户核实中'];
 
@@ -26,9 +28,12 @@ class KfcFulfillment extends NativeOrderFulfillment
         $goods = json_decode($params['goods'],true,512,JSON_THROW_ON_ERROR);
         $pf = (string)($params['pf'] ?? 'kfc');
         $quote = $gateway instanceof KfcGateway && $pf !== 'kfc'
-            ? $gateway->quoteBrand($pf, $params['storeId'], $goods)
+            ? $gateway->quoteBrand($pf, $params['storeId'], $goods, ($params['packFlag'] ?? '1') === '0')
             : $gateway->quote($params['storeId'], $goods);
-        return $quote['fen'] === (int)$row['amount_fen'];
+        // A 让利 order charged the member less than the supplier total; compare to the supplier figure.
+        $payload = json_decode((string)($row['payload'] ?? ''), true);
+        $expected = is_array($payload) && isset($payload['supplier_fen']) ? (int)$payload['supplier_fen'] : (int)$row['amount_fen'];
+        return $quote['fen'] === $expected;
     }
 
     protected function onOrderPaid(array $row, array $payload): void

@@ -45,7 +45,7 @@
           </view>
         </view>
 
-        <view v-if="loading" class="feedback">正在查找周边门店…</view>
+        <rabbit-loading v-if="loading" text="正在查找周边门店…" :size="160" />
         <view v-else-if="error" class="feedback">
           <text>门店加载失败</text>
           <button class="retry" @click="load">重新加载</button>
@@ -224,7 +224,7 @@ function select(store) {
 }
 
 function goOrders() {
-  uni.navigateTo({ url: '/addon/baijia_tools/pages/orders/index' })
+  uni.navigateTo({ url: '/addon/baijia_tools/pages/orders/index?tab=dining' })
 }
 
 onLoad(query => {

@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\DiningShare;
 use addon\baijia_tools\app\service\core\DiningNotifyService;
 use addon\baijia_tools\app\service\core\KfcGateway;
 use addon\baijia_tools\app\service\core\KfcFulfillment;
@@ -22,6 +23,8 @@ class KfcOrderService extends NativeOrderService
         if ($existing) return $this->view($existing);
         if (!$args['city'] || !$args['store']) throw new ApiException('请选择门店');
         $brand = (string)($args['brand'] ?? 'kfc');
+        // 就餐方式: packFlag 1 = 打包带走, 0 = 店内堂食. 星巴克 orders omit packFlag.
+        $dineIn = ($args['dine'] ?? 'pack') === 'dine';
         $pf = KfcGateway::pfForBrand($brand);
         $source = KfcSupply::forNewOrder($this->site_id,(string)$args['source']);
         $catalog = KfcSupply::catalog($source);
@@ -36,28 +39,45 @@ class KfcOrderService extends NativeOrderService
         $goods = KfcGateway::brandCart($brand,$args['goods']);
         $idKey = ['kfc'=>'linkId','mcdonalds'=>'code','starbucks'=>'productId','nayuki'=>'itemId','pizzahut'=>'linkId'][$brand];
         $qtyKey = ['kfc'=>'quantity','mcdonalds'=>'quantity','starbucks'=>'num','nayuki'=>'count','pizzahut'=>'count'][$brand];
-        $menuOrigFen = 0;
+        $menuOrigFen = 0;      // display comparison total (strike-through prices)
+        $menuOfficialFen = 0;  // what the store charges: official price, or the plain price for other lines
+        $menuMemberFen = 0;    // what the menu shows the member
+        $channelPriced = false;
         foreach ($goods as $item) {
             $itemId = (string)$item[$idKey];
             if (empty($menuById[$itemId]['available'])) throw new ApiException('餐品已停售，请刷新菜单');
             $m = $menuById[$itemId];
+            $qty = max(1, (int)($item[$qtyKey] ?? 1));
             $unitOrig = max((int)($m['original_price_fen'] ?? 0), (int)($m['price_fen'] ?? 0));
-            $menuOrigFen += $unitOrig * max(1, (int)($item[$qtyKey] ?? 1));
+            $menuOrigFen += $unitOrig * $qty;
+            $unitMember = (int)($m['price_fen'] ?? 0);
+            $menuMemberFen += $unitMember * $qty;
+            $menuOfficialFen += ($unitMember + max(0, (int)($m['share_fen'] ?? 0))) * $qty;
+            if (!empty($m['channel_priced'])) $channelPriced = true;
         }
         $gateway = KfcSupply::gateway($this->site_id,['source'=>$source]);
         $quote = $pf === 'kfc'
             ? $gateway->quote($args['store'],$goods)
-            : $gateway->quoteBrand($pf,$args['store'],$goods);
-        $origFen = max((int)$quote['fen'], (int)($quote['orig_fen'] ?? 0), $menuOrigFen);
-        $savedFen = max(0, $origFen - (int)$quote['fen']);
-        $growthPoints = KfcFulfillment::calcGrowthPoints((int)$quote['fen']);
+            : $gateway->quoteBrand($pf,$args['store'],$goods,$dineIn);
+        $supplierFen = (int)$quote['fen'];
+        // When the cart has channel-priced lines (让利 brands) the member pays the menu total
+        // (official − share per line, at any rate including 0%), plus whatever the supplier adds
+        // above the store total (e.g. packaging). Without channel prices (星巴克) the member pays
+        // the supplier total. supplier_fen is kept separately for the pre-submit recheck.
+        $payFen = DiningShare::checkoutFen($menuMemberFen, $menuOfficialFen, $supplierFen, $channelPriced);
+        $discountFen = max(0, $supplierFen - $payFen);
+        $origFen = max($supplierFen, (int)($quote['orig_fen'] ?? 0), $menuOrigFen);
+        $savedFen = max(0, $origFen - $payFen);
+        $growthPoints = KfcFulfillment::calcGrowthPoints($payFen);
         $sn = 'KF'.bin2hex(random_bytes(12));
         $params = ['third_orderid'=>$sn,'pf'=>$pf,'uid'=>$this->uid(),'phone'=>$args['phone'],'storeId'=>$args['store'],
             'storeName'=>$quote['name'],'storeAddress'=>$quote['address'],'goods'=>KfcGateway::encode($goods)];
-        if ($pf !== 'xbk') $params['packFlag'] = '1';
+        if ($pf !== 'xbk') $params['packFlag'] = $dineIn ? '0' : '1';
         return $this->saveQuote(['site_id'=>$this->site_id,'member_id'=>$this->member_id,'sn'=>$sn,'request_key'=>$key,
-            'amount_fen'=>$quote['fen'],'expires_at'=>time()+600,'payload'=>json_encode([
+            'amount_fen'=>$payFen,'expires_at'=>time()+600,'payload'=>json_encode([
                 'source'=>$source,
+                'supplier_fen'=>$supplierFen,
+                'discount_fen'=>$discountFen,
                 'params'=>$params,
                 'summary'=>$quote['summary'],
                 'orig_fen'=>$origFen,
@@ -76,8 +96,9 @@ class KfcOrderService extends NativeOrderService
         $gateway = KfcSupply::gateway($this->site_id,$payload);
         $quote = $pf === 'kfc'
             ? $gateway->quote($params['storeId'],$goods)
-            : $gateway->quoteBrand($pf,$params['storeId'],$goods);
-        if ($quote['fen'] !== (int)$row['amount_fen']) throw new ApiException('餐品价格已更新，请重新选餐');
+            : $gateway->quoteBrand($pf,$params['storeId'],$goods,($params['packFlag'] ?? '1') === '0');
+        $expected = (int)($payload['supplier_fen'] ?? $row['amount_fen']);
+        if ($quote['fen'] !== $expected) throw new ApiException('餐品价格已更新，请重新选餐');
     }
 
     public function notifyConfig(): array
@@ -107,6 +128,7 @@ class KfcOrderService extends NativeOrderService
             'address'=>$payload['params']['storeAddress'],
             'phone'=>(string)($payload['params']['phone'] ?? ''),
             'summary'=>$payload['summary'],
+            'dine'=>$pf === 'xbk' ? 'pickup' : ((($payload['params']['packFlag'] ?? '1') === '0') ? 'dine' : 'pack'),
             'state'=>$state,
             'status'=>KfcFulfillment::LABELS[$state],
             'amount'=>number_format($amountFen/100,2,'.',''),
@@ -115,6 +137,8 @@ class KfcOrderService extends NativeOrderService
             'saved_amount'=>number_format($savedFen/100,2,'.',''),
             'growth_points'=>$growthPoints,
             'growth_awarded'=>!empty($payload['growth_awarded_at']),
+            'point_points'=>(int)($payload['point_awarded'] ?? KfcFulfillment::calcOrderPoints($amountFen, KfcFulfillment::pointsPerYuan($this->site_id) ?? 0.0)),
+            'point_awarded'=>!empty($payload['point_awarded_at']),
             'pickup'=>(string)($tickets['ticketcode'][0] ?? ''),
             'pickup_qr'=>(string)($images[0] ?? ''),
             'pickup_qrs'=>$images,

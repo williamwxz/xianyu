@@ -19,7 +19,7 @@
 			<!-- <mescroll-down :option="mescroll.optDown" :type="downLoadType" :rate="downRate"></mescroll-down> -->
 			<view v-if="mescroll.optDown.use" class="mescroll-downwarp" :style="{'background':mescroll.optDown.bgColor,'color':mescroll.optDown.textColor}">
 				<view class="downwarp-content">
-					<view class="downwarp-progress mescroll-wxs-progress" :class="{'mescroll-rotate': isDownLoading}" :style="{'border-color':mescroll.optDown.textColor, 'transform': downRotate}"></view>
+					<image class="mescroll-rabbit" src="/static/design/loading-rabbit.gif" mode="aspectFit"></image>
 					<view class="downwarp-tip">{{downText}}</view>
 				</view>
 			</view>
@@ -35,7 +35,7 @@
 			<view v-if="mescroll.optUp.use && !isDownLoading && upLoadType!==3" class="mescroll-upwarp" :style="{'background':mescroll.optUp.bgColor,'color':mescroll.optUp.textColor}">
 				<!-- 加载中 (此处不能用v-if,否则android小程序快速上拉可能会不断触发上拉回调) -->
 				<view v-show="upLoadType===1">
-					<view class="upwarp-progress mescroll-rotate" :style="{'border-color':mescroll.optUp.textColor}"></view>
+					<image class="mescroll-rabbit" src="/static/design/loading-rabbit.gif" mode="aspectFit"></image>
 					<view class="upwarp-tip">{{ mescroll.optUp.textLoading }}</view>
 				</view>
 				<!-- 无数据 -->
@@ -398,4 +398,6 @@
 	@import "../mescroll-body/mescroll-body.css";
 	@import "../mescroll-uni/components/mescroll-down.css";
 	@import "../mescroll-uni/components/mescroll-up.css";
+/* 小兔 loading replaces the ring spinners */
+.mescroll-rabbit { display: inline-block; width: 72rpx; height: 60rpx; vertical-align: middle; margin-right: 8rpx; }
 </style>
