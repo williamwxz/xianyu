@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\DiningShare;
 use addon\baijia_tools\app\service\core\DiningNotifyService;
 use addon\baijia_tools\app\service\core\KfcGateway;
 use addon\baijia_tools\app\service\core\KfcFulfillment;
@@ -38,8 +39,10 @@ class KfcOrderService extends NativeOrderService
         $goods = KfcGateway::brandCart($brand,$args['goods']);
         $idKey = ['kfc'=>'linkId','mcdonalds'=>'code','starbucks'=>'productId','nayuki'=>'itemId','pizzahut'=>'linkId'][$brand];
         $qtyKey = ['kfc'=>'quantity','mcdonalds'=>'quantity','starbucks'=>'num','nayuki'=>'count','pizzahut'=>'count'][$brand];
-        $menuOrigFen = 0;
-        $shareFen = 0;
+        $menuOrigFen = 0;      // display comparison total (strike-through prices)
+        $menuOfficialFen = 0;  // what the store charges: official price, or the plain price for other lines
+        $menuMemberFen = 0;    // what the menu shows the member
+        $channelPriced = false;
         foreach ($goods as $item) {
             $itemId = (string)$item[$idKey];
             if (empty($menuById[$itemId]['available'])) throw new ApiException('餐品已停售，请刷新菜单');
@@ -47,17 +50,21 @@ class KfcOrderService extends NativeOrderService
             $qty = max(1, (int)($item[$qtyKey] ?? 1));
             $unitOrig = max((int)($m['original_price_fen'] ?? 0), (int)($m['price_fen'] ?? 0));
             $menuOrigFen += $unitOrig * $qty;
-            $shareFen += max(0, (int)($m['share_fen'] ?? 0)) * $qty;
+            $unitMember = (int)($m['price_fen'] ?? 0);
+            $menuMemberFen += $unitMember * $qty;
+            $menuOfficialFen += ($unitMember + max(0, (int)($m['share_fen'] ?? 0))) * $qty;
+            if (!empty($m['channel_priced'])) $channelPriced = true;
         }
         $gateway = KfcSupply::gateway($this->site_id,['source'=>$source]);
         $quote = $pf === 'kfc'
             ? $gateway->quote($args['store'],$goods)
             : $gateway->quoteBrand($pf,$args['store'],$goods,$dineIn);
         $supplierFen = (int)$quote['fen'];
-        // With 让利 the member price is fixed by the menu: official − share, plus any extras the
-        // supplier adds above the official total (e.g. packaging). Without channel prices
-        // (星巴克) the member simply pays the supplier total.
-        $payFen = $shareFen > 0 ? max(1, max($supplierFen, $menuOrigFen) - $shareFen) : $supplierFen;
+        // When the cart has channel-priced lines (让利 brands) the member pays the menu total
+        // (official − share per line, at any rate including 0%), plus whatever the supplier adds
+        // above the store total (e.g. packaging). Without channel prices (星巴克) the member pays
+        // the supplier total. supplier_fen is kept separately for the pre-submit recheck.
+        $payFen = DiningShare::checkoutFen($menuMemberFen, $menuOfficialFen, $supplierFen, $channelPriced);
         $discountFen = max(0, $supplierFen - $payFen);
         $origFen = max($supplierFen, (int)($quote['orig_fen'] ?? 0), $menuOrigFen);
         $savedFen = max(0, $origFen - $payFen);

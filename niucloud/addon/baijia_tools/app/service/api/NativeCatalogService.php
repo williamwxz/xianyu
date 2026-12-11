@@ -11,6 +11,9 @@ use think\facade\Cache;
 
 class NativeCatalogService extends BaseApiService
 {
+    /** Monotonic (hrtime) deadline in seconds for a multi-call request; null = per-call timeout only. */
+    private ?float $deadline = null;
+
     /**
      * Applies 在线点餐让利 when the supplier gives a channel price below the official price.
      * Returns [member price, original price or null, share per unit]. share_fen is what checkout
@@ -18,10 +21,13 @@ class NativeCatalogService extends BaseApiService
      */
     private function shared(int $officialFen, ?int $channelFen, int $priceFen, ?int $origFen): array
     {
+        // channel_priced: the line has a valid lower channel price, so checkout prices it from the
+        // menu (official − share) even when the configured rate gives no discount.
+        $eligible = $channelFen !== null && $channelFen > 0 && $channelFen < $officialFen;
         $member = DiningShare::memberFen($officialFen, $channelFen, DiningShare::rate((int)$this->site_id));
         // At 0% (or no usable channel price) the member pays the official price, never the bare channel price.
-        if ($member >= $officialFen) return [$officialFen, $origFen !== null && $origFen > $officialFen ? $origFen : null, 0];
-        return [$member, $officialFen, $officialFen - $member];
+        if ($member >= $officialFen) return [$officialFen, $origFen !== null && $origFen > $officialFen ? $origFen : null, 0, $eligible];
+        return [$member, $officialFen, $officialFen - $member, $eligible];
     }
 
     private function read(string $method, array $params): array
@@ -30,8 +36,13 @@ class NativeCatalogService extends BaseApiService
         if (!$key || (int)$this->site_id !== (int)env('HAOJINGKE.SITE_ID', 0)) {
             throw new ApiException('本站暂未开通该服务');
         }
+        $timeout = 10.0;
+        if ($this->deadline !== null) {
+            $timeout = min($timeout, $this->deadline - hrtime(true) / 1e9);
+            if ($timeout < 0.5) throw new ApiException('供应商响应超时，请稍后重试');
+        }
         try {
-            $response = (new Client(['timeout' => 10, 'connect_timeout' => 4, 'allow_redirects' => false]))
+            $response = (new Client(['timeout' => $timeout, 'connect_timeout' => min(4.0, $timeout), 'allow_redirects' => false]))
                 ->post('https://api-gw.haojingke.com/index.php/v2/api/' . $method, ['query' => ['apikey' => $key] + $params]);
             $body = json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING);
         } catch (\Throwable $e) {
@@ -165,10 +176,10 @@ class NativeCatalogService extends BaseApiService
                 $orig = $item['orgPrice'] ?? null;
                 $priceFen = (int)round($price * 100);
                 $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
-                [$priceFen, $origFen, $shareFen] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
+                [$priceFen, $origFen, $shareFen, $channelPriced] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
                 $img = (string)($item['imageUrl'] ?? $item['imageCnUrl'] ?? '');
                 $items[$id] = ['id' => $id, 'name' => $item['nameCn'], 'spec' => $group['topName'] ?? $group['nameCn'] ?? '',
-                    'price_fen' => $priceFen, 'original_price_fen' => $origFen, 'share_fen' => $shareFen, 'stock' => null,
+                    'price_fen' => $priceFen, 'original_price_fen' => $origFen, 'share_fen' => $shareFen, 'channel_priced' => $channelPriced, 'stock' => null,
                     'image' => str_starts_with($img, 'http') ? $img : '',
                     'available' => empty($item['disabledStatus']) && empty($item['invalidFlag'])];
             }
@@ -283,8 +294,9 @@ class NativeCatalogService extends BaseApiService
                     $priceFen = (int)round((float)$price * 100);
                     $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
                     $shareFen = 0;
+                    $channelPriced = false;
                     if ($origFen !== null && DiningShare::fen($pi['amount'] ?? null) !== null) {
-                        [$priceFen, $origFen, $shareFen] = $this->shared($origFen, DiningShare::fen($pi['amount']), $priceFen, $origFen);
+                        [$priceFen, $origFen, $shareFen, $channelPriced] = $this->shared($origFen, DiningShare::fen($pi['amount']), $priceFen, $origFen);
                     }
                     $sale = $item['saleStatus'] ?? 1;
                     $items[$pid] = [
@@ -294,6 +306,7 @@ class NativeCatalogService extends BaseApiService
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
                         'share_fen' => $shareFen ?? 0,
+                        'channel_priced' => $channelPriced,
                         'stock' => null,
                         'available' => !in_array($sale, [0, '0', false], true),
                         'has_options' => !empty($item['isChoices']) || !empty($item['supportChoice']) || !empty($item['mulSpec']) || !empty($item['groupList']),
@@ -350,7 +363,7 @@ class NativeCatalogService extends BaseApiService
                     $priceFen = (int)round((float)$price * 100);
                     $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
                     // discountPrice is the store price; amount is the lower channel price.
-                    [$priceFen, $origFen, $shareFen] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
+                    [$priceFen, $origFen, $shareFen, $channelPriced] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
                     $sku = (string)($item['skuCode'] ?? '');
                     $img = (string)($item['itemImage'] ?? $item['itemCoverImg'] ?? '');
                     $items[$pid] = [
@@ -360,6 +373,7 @@ class NativeCatalogService extends BaseApiService
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
                         'share_fen' => $shareFen ?? 0,
+                        'channel_priced' => $channelPriced,
                         'stock' => null,
                         'available' => !in_array($item['itemStatus'] ?? 1, [0, '0', false], true),
                         'sku_code' => $sku,
@@ -386,7 +400,7 @@ class NativeCatalogService extends BaseApiService
                     $orig = $item['orgPrice'] ?? null;
                     $priceFen = (int)round((float)$price * 100);
                     $origFen = is_numeric($orig) && (float)$orig > (float)$price ? (int)round((float)$orig * 100) : null;
-                    [$priceFen, $origFen, $shareFen] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
+                    [$priceFen, $origFen, $shareFen, $channelPriced] = $this->shared($priceFen, DiningShare::fen($item['amount'] ?? null), $priceFen, $origFen);
                     $items[$pid] = [
                         'id' => $pid,
                         'name' => $name,
@@ -394,6 +408,7 @@ class NativeCatalogService extends BaseApiService
                         'price_fen' => $priceFen,
                         'original_price_fen' => $origFen,
                         'share_fen' => $shareFen ?? 0,
+                        'channel_priced' => $channelPriced,
                         'stock' => null,
                         'available' => empty($item['disabledStatus']),
                         'has_options' => empty($item['singleFlag']) || (string)($item['menuFlag'] ?? '') === '2',
@@ -482,19 +497,23 @@ class NativeCatalogService extends BaseApiService
         $located = $lat !== null && $lng !== null;
         $key = 'baijia_movie_near_v1_' . $this->site_id . '_' . $id . ($located ? '_' . round($lat, 3) . '_' . round($lng, 3) : '');
         return Cache::remember($key, function () use ($id, $lat, $lng) {
-            $films = array_slice(MovieCatalog::filterFilms($this->hotFilms($id), 'hot'), 0, 5);
-            $lists = [];
-            $failure = null;
             // The supplier has no cinema-list endpoint, so the tab samples page 1 of the top films.
-            // Stop once ~6s are spent with something to show, so a cold cache never waits 5 × timeout.
-            $started = microtime(true);
-            foreach ($films as $film) {
-                if ($lists && microtime(true) - $started > 6) break;
-                try {
-                    $lists[] = $this->filmCinemas($id, $film['id'], 1, $lat, $lng)['list'];
-                } catch (ApiException $e) {
-                    $failure = $e;
+            // One 8s budget covers hotlist and every showlist call: each call gets only the time left.
+            $this->deadline = hrtime(true) / 1e9 + 8;
+            try {
+                $films = array_slice(MovieCatalog::filterFilms($this->hotFilms($id), 'hot'), 0, 5);
+                $lists = [];
+                $failure = null;
+                foreach ($films as $film) {
+                    if (hrtime(true) / 1e9 >= $this->deadline - 0.5) break;
+                    try {
+                        $lists[] = $this->filmCinemas($id, $film['id'], 1, $lat, $lng)['list'];
+                    } catch (ApiException $e) {
+                        $failure = $e;
+                    }
                 }
+            } finally {
+                $this->deadline = null;
             }
             if (!$lists && $failure) throw $failure;
             return MovieCatalog::mergeCinemas($lists);

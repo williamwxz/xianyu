@@ -43,6 +43,16 @@ class DiningShare
         return $officialFen - intdiv(($officialFen - $channelFen) * $bp, 10000);
     }
 
+    /**
+     * Cart total the member pays. Carts with channel-priced lines pay the menu total plus any
+     * supplier extras above the store total (packaging); other carts pay the supplier total.
+     */
+    public static function checkoutFen(int $menuMemberFen, int $menuOfficialFen, int $supplierFen, bool $channelPriced): int
+    {
+        if (!$channelPriced) return $supplierFen;
+        return max(1, $menuMemberFen + max(0, $supplierFen - $menuOfficialFen));
+    }
+
     /** Parses a supplier yuan amount ("15.26", 15.26) to fen, or null. */
     public static function fen($yuan): ?int
     {

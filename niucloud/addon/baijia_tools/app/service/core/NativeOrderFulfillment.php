@@ -85,7 +85,8 @@ abstract class NativeOrderFulfillment
      * so orders issued before a benefit existed still receive it; payload flags and the
      * account-log lookup stop a second credit.
      */
-    protected function awardOrderBenefits(array $row, array &$payload): void
+    /** Returns true once growth and points have both been decided and recorded on the order. */
+    protected function awardOrderBenefits(array $row, array &$payload): bool
     {
         $site = (int)$row['site_id'];
         $member = (int)$row['member_id'];
@@ -119,6 +120,8 @@ abstract class NativeOrderFulfillment
                 'payload' => json_encode($payload, JSON_THROW_ON_ERROR),
             ]);
         }
+        return ($growthType === '' || !empty($payload['growth_awarded_at']))
+            && ($pointType === '' || !empty($payload['point_awarded_at']));
     }
 
     protected function orderGateway(int $site, array $payload): NativeTradeGateway
@@ -248,10 +251,20 @@ abstract class NativeOrderFulfillment
         if ($row['state'] === 'issued') {
             $time = trim((string)($payload['show']['time'] ?? ''));
             $showAt = $time === '' ? false : strtotime($time . ' Asia/Shanghai');
-            if (time() >= ($showAt === false ? (int)$row['expires_at'] : $showAt) + 86400) {
-                // Last chance before the row is parked: grant growth/points not yet awarded.
-                try { $this->awardOrderBenefits($row, $payload); }
-                catch (\Throwable $e) { Log::warning(sprintf('Native order %s benefits failed: %s', $row['sn'], get_class($e))); }
+            $cutoff = ($showAt === false ? (int)$row['expires_at'] : $showAt) + 86400;
+            if (time() >= $cutoff) {
+                // Grant growth/points not yet awarded before parking. A transient failure (account
+                // write, point rule read) keeps the row on a 10-minute retry for up to 7 more days.
+                try { $done = $this->awardOrderBenefits($row, $payload); }
+                catch (\Throwable $e) {
+                    $done = false;
+                    Log::warning(sprintf('Native order %s benefits failed: %s', $row['sn'], get_class($e)));
+                }
+                if (!$done && time() < $cutoff + 7 * 86400) {
+                    $save(['next_check'=>time()+600]);
+                    return;
+                }
+                if (!$done) Log::warning(sprintf('Native order %s parked without benefits', $row['sn']));
                 $save(['next_check'=>4294967295]);
                 return;
             }

@@ -20,6 +20,13 @@ same(DiningShare::memberFen(2750, 2750, 0.5), 2750, 'channel not lower');
 same(DiningShare::memberFen(2750, 3000, 0.5), 2750, 'channel above official');
 same(DiningShare::memberFen(1999, 1000, 0.5), 1500, 'odd gap: member pays the extra fen');
 same(DiningShare::memberFen(200, 100, 0.29), 171, '29% of a 1 yuan gap is 29 fen, not a float-floored 28');
+// Checkout totals (menu member, store official, supplier quote, channel-priced?)
+same(DiningShare::checkoutFen(2500, 3000, 2800, true), 2500, 'quote between channel and official: menu member price');
+same(DiningShare::checkoutFen(2500, 3000, 2000, true), 2500, 'quote at channel price: still menu member price');
+same(DiningShare::checkoutFen(3000, 3000, 2000, true), 3000, '0% rate: official, not the bare quote');
+same(DiningShare::checkoutFen(3500, 4000, 4000, true), 3500, 'mixed cart: display orgPrice of plain lines does not inflate');
+same(DiningShare::checkoutFen(2500, 3000, 3200, true), 2700, 'supplier extras (packaging) pass through');
+same(DiningShare::checkoutFen(2500, 2500, 2380, false), 2380, '星巴克: supplier total');
 same(DiningShare::rate(100000), DiningShare::DEFAULT_RATE, 'default rate when unset');
 echo "dining-share ok\n";
 }

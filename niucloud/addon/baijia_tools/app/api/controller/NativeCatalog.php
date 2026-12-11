@@ -31,7 +31,7 @@ class NativeCatalog extends BaseApiController
     private static function publicMenu(array $menu): array
     {
         if (isset($menu['items']) && is_array($menu['items'])) {
-            foreach ($menu['items'] as &$item) unset($item['share_fen']);
+            foreach ($menu['items'] as &$item) unset($item['share_fen'], $item['channel_priced']);
             unset($item);
         }
         return $menu;
