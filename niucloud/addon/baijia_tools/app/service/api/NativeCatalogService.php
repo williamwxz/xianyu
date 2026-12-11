@@ -516,6 +516,8 @@ class NativeCatalogService extends BaseApiService
                 $this->deadline = null;
             }
             if (!$lists && $failure) throw $failure;
+            // Films exist but the budget ran out before any cinema lookup: don't cache an empty tab.
+            if (!$lists && $films) throw new ApiException('供应商响应超时，请稍后重试');
             return MovieCatalog::mergeCinemas($lists);
         }, 300);
     }
