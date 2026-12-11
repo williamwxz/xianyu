@@ -1,6 +1,6 @@
 <template>
     <slot />
-    <rabbit-loading mode="overlay" :show="rabbitLoadingState.visible" :text="rabbitLoadingState.title" :size="180" />
+    <rabbit-loading mode="overlay" :show="rabbitLoadingState.visible" :text="rabbitLoadingState.title" :mask="rabbitLoadingState.mask" :size="180" />
     <!-- #ifdef APP-PLUS -->
     <update-version ref="updateVersionRef"/>
     <!-- #endif -->

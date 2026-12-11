@@ -19,6 +19,7 @@ same(DiningShare::memberFen(2750, null, 0.5), 2750, 'no channel price');
 same(DiningShare::memberFen(2750, 2750, 0.5), 2750, 'channel not lower');
 same(DiningShare::memberFen(2750, 3000, 0.5), 2750, 'channel above official');
 same(DiningShare::memberFen(1999, 1000, 0.5), 1500, 'odd gap: member pays the extra fen');
+same(DiningShare::memberFen(200, 100, 0.29), 171, '29% of a 1 yuan gap is 29 fen, not a float-floored 28');
 same(DiningShare::rate(100000), DiningShare::DEFAULT_RATE, 'default rate when unset');
 echo "dining-share ok\n";
 }

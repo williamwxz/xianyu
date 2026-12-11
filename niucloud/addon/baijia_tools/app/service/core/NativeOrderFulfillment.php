@@ -35,18 +35,23 @@ abstract class NativeOrderFulfillment
      * Points per paid yuan, from 会员 → 积分规则 → 在线点餐/电影消费送积分.
      * Until an admin saves that rule it is on at 1 point per yuan.
      */
-    public static function pointsPerYuan(int $siteId): float
+    /** Null when the rule could not be read; callers then retry later instead of guessing. */
+    public static function pointsPerYuan(int $siteId): ?float
     {
         static $memo = [];
-        return $memo[$siteId] ??= self::readPointsPerYuan($siteId);
+        if (isset($memo[$siteId])) return $memo[$siteId];
+        $rate = self::readPointsPerYuan($siteId);
+        if ($rate !== null) $memo[$siteId] = $rate;
+        return $rate;
     }
 
-    private static function readPointsPerYuan(int $siteId): float
+    private static function readPointsPerYuan(int $siteId): ?float
     {
         try {
             $rules = (new CoreMemberConfigService())->getPointRuleConfig($siteId);
         } catch (\Throwable $e) {
-            $rules = [];
+            Log::warning(sprintf('Point rule read failed for site %d: %s', $siteId, get_class($e)));
+            return null;
         }
         $rule = is_array($rules) ? ($rules['grant'][self::POINT_RULE_KEY] ?? null) : null;
         if (!is_array($rule)) return 1.0;
@@ -99,8 +104,9 @@ abstract class NativeOrderFulfillment
             $changed = true;
         }
         $pointType = (string)static::POINT_TYPE;
-        if ($pointType !== '' && empty($payload['point_awarded_at'])) {
-            $points = self::calcOrderPoints($amountFen, self::pointsPerYuan($site));
+        $perYuan = $pointType !== '' && empty($payload['point_awarded_at']) ? self::pointsPerYuan($site) : null;
+        if ($perYuan !== null) {
+            $points = self::calcOrderPoints($amountFen, $perYuan);
             if ($points > 0) {
                 $this->creditAccount($site, $member, MemberAccountTypeDict::POINT, $points, $pointType, trim((string)(static::POINT_LABEL ?: '消费赠送积分') . ' ' . $sn), $order);
             }
@@ -243,6 +249,9 @@ abstract class NativeOrderFulfillment
             $time = trim((string)($payload['show']['time'] ?? ''));
             $showAt = $time === '' ? false : strtotime($time . ' Asia/Shanghai');
             if (time() >= ($showAt === false ? (int)$row['expires_at'] : $showAt) + 86400) {
+                // Last chance before the row is parked: grant growth/points not yet awarded.
+                try { $this->awardOrderBenefits($row, $payload); }
+                catch (\Throwable $e) { Log::warning(sprintf('Native order %s benefits failed: %s', $row['sn'], get_class($e))); }
                 $save(['next_check'=>4294967295]);
                 return;
             }

@@ -38,7 +38,9 @@ class DiningShare
     public static function memberFen(int $officialFen, ?int $channelFen, float $rate): int
     {
         if ($channelFen === null || $channelFen <= 0 || $channelFen >= $officialFen || $rate <= 0) return $officialFen;
-        return $officialFen - (int)floor(($officialFen - $channelFen) * $rate);
+        // Integer basis points: a float product such as 100 × 0.29 can land on 28.999… and floor a fen short.
+        $bp = min(10000, (int)round($rate * 10000));
+        return $officialFen - intdiv(($officialFen - $channelFen) * $bp, 10000);
     }
 
     /** Parses a supplier yuan amount ("15.26", 15.26) to fen, or null. */

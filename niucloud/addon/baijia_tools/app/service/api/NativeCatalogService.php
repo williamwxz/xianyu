@@ -19,7 +19,8 @@ class NativeCatalogService extends BaseApiService
     private function shared(int $officialFen, ?int $channelFen, int $priceFen, ?int $origFen): array
     {
         $member = DiningShare::memberFen($officialFen, $channelFen, DiningShare::rate((int)$this->site_id));
-        if ($member >= $officialFen) return [$priceFen, $origFen, 0];
+        // At 0% (or no usable channel price) the member pays the official price, never the bare channel price.
+        if ($member >= $officialFen) return [$officialFen, $origFen !== null && $origFen > $officialFen ? $origFen : null, 0];
         return [$member, $officialFen, $officialFen - $member];
     }
 
@@ -484,7 +485,11 @@ class NativeCatalogService extends BaseApiService
             $films = array_slice(MovieCatalog::filterFilms($this->hotFilms($id), 'hot'), 0, 5);
             $lists = [];
             $failure = null;
+            // The supplier has no cinema-list endpoint, so the tab samples page 1 of the top films.
+            // Stop once ~6s are spent with something to show, so a cold cache never waits 5 × timeout.
+            $started = microtime(true);
             foreach ($films as $film) {
+                if ($lists && microtime(true) - $started > 6) break;
                 try {
                     $lists[] = $this->filmCinemas($id, $film['id'], 1, $lat, $lng)['list'];
                 } catch (ApiException $e) {

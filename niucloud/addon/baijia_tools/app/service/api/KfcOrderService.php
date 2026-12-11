@@ -54,10 +54,11 @@ class KfcOrderService extends NativeOrderService
             ? $gateway->quote($args['store'],$goods)
             : $gateway->quoteBrand($pf,$args['store'],$goods,$dineIn);
         $supplierFen = (int)$quote['fen'];
-        // 让利 only applies when the supplier bills at least the official menu total; if its total
-        // is already lower (e.g. 星巴克), the member simply pays that.
-        $discountFen = $supplierFen >= $menuOrigFen ? min($shareFen, max(0, $supplierFen - 1)) : 0;
-        $payFen = $supplierFen - $discountFen;
+        // With 让利 the member price is fixed by the menu: official − share, plus any extras the
+        // supplier adds above the official total (e.g. packaging). Without channel prices
+        // (星巴克) the member simply pays the supplier total.
+        $payFen = $shareFen > 0 ? max(1, max($supplierFen, $menuOrigFen) - $shareFen) : $supplierFen;
+        $discountFen = max(0, $supplierFen - $payFen);
         $origFen = max($supplierFen, (int)($quote['orig_fen'] ?? 0), $menuOrigFen);
         $savedFen = max(0, $origFen - $payFen);
         $growthPoints = KfcFulfillment::calcGrowthPoints($payFen);
@@ -129,7 +130,7 @@ class KfcOrderService extends NativeOrderService
             'saved_amount'=>number_format($savedFen/100,2,'.',''),
             'growth_points'=>$growthPoints,
             'growth_awarded'=>!empty($payload['growth_awarded_at']),
-            'point_points'=>(int)($payload['point_awarded'] ?? KfcFulfillment::calcOrderPoints($amountFen, KfcFulfillment::pointsPerYuan($this->site_id))),
+            'point_points'=>(int)($payload['point_awarded'] ?? KfcFulfillment::calcOrderPoints($amountFen, KfcFulfillment::pointsPerYuan($this->site_id) ?? 0.0)),
             'point_awarded'=>!empty($payload['point_awarded_at']),
             'pickup'=>(string)($tickets['ticketcode'][0] ?? ''),
             'pickup_qr'=>(string)($images[0] ?? ''),

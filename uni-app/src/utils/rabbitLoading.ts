@@ -5,7 +5,7 @@ import { reactive } from 'vue'
  * 小兔 overlay rendered by layouts/default.vue (every page, including subpackages, uses that layout).
  * Callers keep using uni.showLoading / uni.hideLoading unchanged.
  */
-export const rabbitLoadingState = reactive({ visible: false, title: '' })
+export const rabbitLoadingState = reactive({ visible: false, title: '', mask: false })
 
 let installed = false
 export function installRabbitLoading() {
@@ -18,6 +18,8 @@ export function installRabbitLoading() {
     // uni.showLoading has no stacking: one hideLoading closes it, matching native behaviour.
     ;(uni as any).showLoading = (opts: any = {}) => {
         rabbitLoadingState.title = opts?.title || ''
+        // Like the native toast, only mask: true blocks touches on the page underneath.
+        rabbitLoadingState.mask = !!opts?.mask
         rabbitLoadingState.visible = true
         done(opts)
         return Promise.resolve({ errMsg: 'showLoading:ok' })
