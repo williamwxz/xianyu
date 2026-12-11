@@ -7,12 +7,12 @@ use core\exception\ApiException;
 /**
  * 在线点餐让利: the supplier menu gives each item an official store price and a lower channel
  * price (`amount`). The member pays official − (official − channel) × rate, so the platform and
- * the member share the gap. Rate is set in 系统工具 → 肯德基点餐货源 (default 50%).
+ * the member share the gap. Rate is set in 系统工具 → 肯德基点餐货源 (default 100%: the whole gap goes to the member).
  */
 class DiningShare
 {
     private const KEY = 'BAIJIA_DINING_SHARE';
-    public const DEFAULT_RATE = 0.5;
+    public const DEFAULT_RATE = 1.0;
 
     public static function rate(int $site): float
     {

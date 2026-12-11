@@ -29,7 +29,7 @@ import request from '@/utils/request'
 const endpoint = 'baijia_tools/kfc/supply'
 const options = ref<{label:string, value:string}[]>([])
 const selected = ref(''), saved = ref('')
-const sharePercent = ref(50), savedPercent = ref(50)
+const sharePercent = ref(100), savedPercent = ref(100)
 const loading = ref(false), saving = ref(false)
 const dirty = computed(() => selected.value !== saved.value || sharePercent.value !== savedPercent.value)
 async function load() {
@@ -38,7 +38,7 @@ async function load() {
     const { data } = await request.get(endpoint)
     options.value = data.options
     selected.value = saved.value = data.source
-    sharePercent.value = savedPercent.value = Math.round(Number(data.share_rate ?? 0.5) * 100)
+    sharePercent.value = savedPercent.value = Math.round(Number(data.share_rate ?? 1) * 100)
   } finally { loading.value = false }
 }
 async function save() {
