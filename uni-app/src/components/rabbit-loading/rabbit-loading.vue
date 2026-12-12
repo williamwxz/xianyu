@@ -3,14 +3,14 @@
        inline: in-flow block (lists, sheets). page: fills the screen over a page that is still loading. -->
   <view v-if="show && blocking" :class="['rabbit-loading', `rabbit-loading--${mode}`]" :style="mode === 'page' && bgColor ? { background: bgColor } : {}" @touchmove.stop.prevent>
     <view class="rabbit-loading__box">
-      <image class="rabbit-loading__gif" :style="{ width: `${size}rpx`, height: `${Math.round(size * 264 / 320)}rpx` }" src="/static/design/loading-rabbit.gif" mode="aspectFit" />
+      <image class="rabbit-loading__gif" :style="{ width: `${size}rpx`, height: `${Math.round(size * 264 / 320)}rpx` }" :src="RABBIT_GIF" mode="aspectFit" />
       <text v-if="text" class="rabbit-loading__text">{{ text }}</text>
     </view>
   </view>
   <!-- overlay without mask: shown on top but lets taps and scrolling reach the page -->
   <view v-else-if="show" class="rabbit-loading rabbit-loading--overlay rabbit-loading--passthrough">
     <view class="rabbit-loading__box">
-      <image class="rabbit-loading__gif" :style="{ width: `${size}rpx`, height: `${Math.round(size * 264 / 320)}rpx` }" src="/static/design/loading-rabbit.gif" mode="aspectFit" />
+      <image class="rabbit-loading__gif" :style="{ width: `${size}rpx`, height: `${Math.round(size * 264 / 320)}rpx` }" :src="RABBIT_GIF" mode="aspectFit" />
       <text v-if="text" class="rabbit-loading__text">{{ text }}</text>
     </view>
   </view>
@@ -18,6 +18,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RABBIT_GIF } from '@/utils/rabbitLoading'
 const props = defineProps({
   show: { type: Boolean, default: true },
   mode: { type: String, default: 'inline' }, // inline | page | overlay

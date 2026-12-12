@@ -19,7 +19,7 @@
 			<!-- <mescroll-down :option="mescroll.optDown" :type="downLoadType" :rate="downRate"></mescroll-down> -->
 			<view v-if="mescroll.optDown.use" class="mescroll-downwarp" :style="{'background':mescroll.optDown.bgColor,'color':mescroll.optDown.textColor}">
 				<view class="downwarp-content">
-					<image class="mescroll-rabbit" src="/static/design/loading-rabbit.gif" mode="aspectFit"></image>
+					<image class="mescroll-rabbit" :src="rabbitGif" mode="aspectFit"></image>
 					<view class="downwarp-tip">{{downText}}</view>
 				</view>
 			</view>
@@ -35,7 +35,7 @@
 			<view v-if="mescroll.optUp.use && !isDownLoading && upLoadType!==3" class="mescroll-upwarp" :style="{'background':mescroll.optUp.bgColor,'color':mescroll.optUp.textColor}">
 				<!-- 加载中 (此处不能用v-if,否则android小程序快速上拉可能会不断触发上拉回调) -->
 				<view v-show="upLoadType===1">
-					<image class="mescroll-rabbit" src="/static/design/loading-rabbit.gif" mode="aspectFit"></image>
+					<image class="mescroll-rabbit" :src="rabbitGif" mode="aspectFit"></image>
 					<view class="upwarp-tip">{{ mescroll.optUp.textLoading }}</view>
 				</view>
 				<!-- 无数据 -->
@@ -77,6 +77,7 @@
 <!-- #endif -->
 
 <script>
+	import { RABBIT_GIF } from '@/utils/rabbitLoading';
 	// 引入mescroll-uni.js,处理核心逻辑
 	import MeScroll from "../mescroll-uni/mescroll-uni.js";
 	// 引入全局配置
@@ -132,6 +133,7 @@
 		},
 		data() {
 			return {
+				rabbitGif: RABBIT_GIF,
 				mescroll: {optDown:{},optUp:{}}, // mescroll实例
 				downHight: 0, //下拉刷新: 容器高度
 				downRate: 0, // 下拉比率(inOffset: rate<1; outOffset: rate>=1)
