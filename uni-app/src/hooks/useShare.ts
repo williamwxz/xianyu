@@ -1,5 +1,7 @@
 import { img, isWeixinBrowser, currRoute, currShareRoute } from '@/utils/common'
 import { DEFAULT_SHARE_TITLE, getDefaultShareImage, buildShareAppPayload, buildShareTimelinePayload } from '@/utils/shareConfig'
+import { resolveCurrentMemberId } from '@/utils/referralSync'
+import { applyShareMidToPath, applyShareMidToQuery } from '@/addon/baijia_tools/lib/referral.mjs'
 import { onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getShareInfo } from '@/app/api/diy';
 import useSystemStore from '@/stores/system';
@@ -156,12 +158,13 @@ export const useShare = () => {
             let config: any = uni.getStorageSync('weappOptions')
             if (!config) config = {}
             if (systemStore.shareCallback) systemStore.shareCallback();
+            const rawPath = options.path || config.path || buildShareAppPayload().path
             return {
                 ...config,
                 ...options,
                 title: DEFAULT_SHARE_TITLE,
                 imageUrl: getDefaultShareImage(),
-                path: options.path || config.path || buildShareAppPayload().path
+                path: applyShareMidToPath(rawPath, resolveCurrentMemberId())
             }
         })
         // #endif
@@ -209,12 +212,13 @@ export const useShare = () => {
             let config: any = uni.getStorageSync('weappOptions')
             if (!config) config = {}
             if (systemStore.shareCallback) systemStore.shareCallback();
+            const rawQuery = options.query || config.query || buildShareTimelinePayload().query
             return {
                 ...config,
                 ...options,
                 title: DEFAULT_SHARE_TITLE,
                 imageUrl: getDefaultShareImage(),
-                query: options.query || config.query || buildShareTimelinePayload().query
+                query: applyShareMidToQuery(rawQuery, resolveCurrentMemberId())
             }
         })
         // #endif

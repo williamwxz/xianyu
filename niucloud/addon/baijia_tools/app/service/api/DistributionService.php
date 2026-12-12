@@ -3,6 +3,7 @@ namespace addon\baijia_tools\app\service\api;
 
 use addon\baijia_tools\app\service\core\PartnerShop;
 use addon\baijia_tools\app\service\core\ReferralCommission;
+use addon\baijia_tools\app\service\core\ReferrerBinder;
 use app\service\core\weapp\CoreWeappService;
 use core\base\BaseApiService;
 use think\facade\Db;
@@ -169,5 +170,10 @@ class DistributionService extends BaseApiService
             );
         }
         return ['member_id' => (int)$this->member_id, 'qrcode' => image_to_base64($path)];
+    }
+
+    public function bindReferrer(int $pid): array
+    {
+        return ReferrerBinder::bindIfUnbound((int)$this->site_id, (int)$this->member_id, $pid);
     }
 }
