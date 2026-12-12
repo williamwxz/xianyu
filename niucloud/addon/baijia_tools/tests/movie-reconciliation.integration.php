@@ -364,6 +364,9 @@ verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(2, 7, $look
 verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(2, 15, $lookupParent) === true, 'binding root under 3-hop descendant is a cycle');
 verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(20, 15, $lookupParent) === false, 'binding fresh member under existing chain is valid');
 
+if (!Db::name('member')->where('member_id', 8)->find()) {
+    Db::name('member')->insert(['member_id'=>8,'site_id'=>$site,'commission'=>0,'pid'=>0]);
+}
 Db::name('member')->whereIn('member_id', [7, 8])->update(['pid' => 0]);
 $selfRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound($site, 8, 8);
 verify($selfRes['bound'] === false && $selfRes['reason'] === 'self', 'self bind is rejected');
@@ -373,6 +376,9 @@ $overwriteRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbou
 verify($overwriteRes['bound'] === false && $overwriteRes['pid'] === 7 && $overwriteRes['reason'] === 'already_bound', 'existing referrer cannot be overwritten');
 $cycleRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound($site, 7, 8);
 verify($cycleRes['bound'] === false && $cycleRes['reason'] === 'cycle', 'reverse cycle bind is rejected');
+if (!Db::name('member')->where('member_id', 8)->find()) {
+    Db::name('member')->insert(['member_id'=>8,'site_id'=>$site,'commission'=>0,'pid'=>0]);
+}
 Db::name('member')->whereIn('member_id', [7, 8])->update(['pid' => 0]);
 
 echo "PASS all reconciliation fixtures\n";
