@@ -356,4 +356,23 @@ verify((int)$member['growth'] === 37 && (int)$member['point'] === 36
 verify(MovieFulfillment::calcOrderPoints(3690, 2.5) === 92 && MovieFulfillment::calcOrderPoints(3690, 0.0) === 0,
     'points follow the configured per-yuan rate and 0 when the rule is off');
 
+// Referrer binding: cycle detection + atomic once-only bind for unbound members.
+$parents = [2 => 0, 7 => 2, 10 => 7, 15 => 10];
+$lookupParent = static fn(int $id): int => $parents[$id] ?? 0;
+verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(2, 2, $lookupParent) === true, 'self referral is a cycle');
+verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(2, 7, $lookupParent) === true, 'binding ancestor under child is a cycle');
+verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(2, 15, $lookupParent) === true, 'binding root under 3-hop descendant is a cycle');
+verify(\addon\baijia_tools\app\service\core\ReferrerBinder::hasCycle(20, 15, $lookupParent) === false, 'binding fresh member under existing chain is valid');
+
+Db::name('member')->whereIn('member_id', [7, 8])->update(['pid' => 0]);
+$selfRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound($site, 8, 8);
+verify($selfRes['bound'] === false && $selfRes['reason'] === 'self', 'self bind is rejected');
+$bindRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound($site, 8, 7);
+verify($bindRes['bound'] === true && $bindRes['pid'] === 7, 'unbound member binds to valid same-site inviter');
+$overwriteRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound($site, 8, 999);
+verify($overwriteRes['bound'] === false && $overwriteRes['pid'] === 7 && $overwriteRes['reason'] === 'already_bound', 'existing referrer cannot be overwritten');
+$cycleRes = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound($site, 7, 8);
+verify($cycleRes['bound'] === false && $cycleRes['reason'] === 'cycle', 'reverse cycle bind is rejected');
+Db::name('member')->whereIn('member_id', [7, 8])->update(['pid' => 0]);
+
 echo "PASS all reconciliation fixtures\n";

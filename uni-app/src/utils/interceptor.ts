@@ -3,6 +3,9 @@ import { checkNeedLogin } from '@/utils/auth'
 import { redirect, getToken, getSiteId,currRoute, setThemeColor } from '@/utils/common'
 import { memberLog } from '@/app/api/auth'
 import { useShare } from '@/hooks/useShare'
+import { saveInviteReferrer, syncPendingReferrer } from '@/utils/referralSync'
+
+export { saveInviteReferrer, syncPendingReferrer }
 
 
 /**
@@ -31,6 +34,9 @@ export const redirectInterceptor = (route: { path: string, query: object }) => {
     }
     // #endif
 
+    // 捕获任意页面跳转携带的分享/扫码推荐人（?mid= 或 ?scene=mid-X）
+    saveInviteReferrer(route.query)
+
     // 校验是否需要登录
     checkNeedLogin(route)
 
@@ -48,14 +54,17 @@ export const redirectInterceptor = (route: { path: string, query: object }) => {
 /**
  * 应用初始化拦截器
  */
-export function saveInviteReferrer(mid: unknown) {
-    if ((typeof mid === 'string' || typeof mid === 'number') && /^[1-9]\d*$/.test(String(mid))) {
-        uni.setStorageSync('pid', String(mid))
-    }
-}
-
-export const launchInterceptor = () => {
+export const launchInterceptor = (launchOptions?: any) => {
     const launch = uni.getLaunchOptionsSync()
+    // 最先保存分享/扫码推荐人（支持 ?mid=、?pid=、?scene=mid-X），保证早于静默自动注册
+    saveInviteReferrer(launchOptions?.query || launchOptions)
+    saveInviteReferrer(launch?.query)
+    if (typeof uni.getEnterOptionsSync === 'function') {
+        try {
+            saveInviteReferrer(uni.getEnterOptionsSync()?.query)
+        } catch {}
+    }
+
     launch.path = `/${ launch.path }`
 
     // 开发模式下，如果未配置站点ID，则跳转到开发环境配置页面
@@ -88,9 +97,6 @@ export const launchInterceptor = () => {
 
     // 校验是否需要登录
     checkNeedLogin(launch)
-
-    // 存储分享会员id
-    saveInviteReferrer(launch.query?.mid)
 
     loadShare()
 

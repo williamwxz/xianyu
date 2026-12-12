@@ -43,6 +43,7 @@ Route::group('baijia_tools', function () {
     Route::get('distribution/fans', 'addon\baijia_tools\app\api\controller\Distribution@fans');
     Route::get('distribution/summary', 'addon\baijia_tools\app\api\controller\Distribution@summary');
     Route::get('distribution/qrcode', 'addon\baijia_tools\app\api\controller\Distribution@qrcode');
+    Route::post('distribution/bind-referrer', 'addon\baijia_tools\app\api\controller\Distribution@bindReferrer');
     Route::get('promotion/fans', 'addon\baijia_tools\app\api\controller\CpsOrder@fans');
     Route::get('profile', 'addon\baijia_tools\app\api\controller\Profile@get');
     Route::post('profile', 'addon\baijia_tools\app\api\controller\Profile@save');

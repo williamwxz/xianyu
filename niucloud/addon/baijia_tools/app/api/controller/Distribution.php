@@ -26,4 +26,10 @@ class Distribution extends BaseApiController
     {
         return success((new DistributionService())->qrcode());
     }
+
+    public function bindReferrer(): Response
+    {
+        $pid = (int)$this->request->param('pid', 0);
+        return success((new DistributionService())->bindReferrer($pid));
+    }
 }

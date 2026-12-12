@@ -72,6 +72,15 @@ class LoginService extends BaseApiService
         $member_info->login_count++;
         $member_info->last_visit_time = time();
         $member_info->save();
+        if ((int)($member_info->pid ?? 0) === 0 && class_exists(\addon\baijia_tools\app\service\core\ReferrerBinder::class)) {
+            $pid = (int)($this->request->param('pid', 0) ?: $this->request->post('pid', 0) ?: $this->request->get('pid', 0));
+            if ($pid > 0) {
+                $res = \addon\baijia_tools\app\service\core\ReferrerBinder::bindIfUnbound((int)$this->site_id, (int)$member_info->member_id, $pid);
+                if (!empty($res['bound'])) {
+                    $member_info->pid = $pid;
+                }
+            }
+        }
         $token_info = $this->createToken($member_info);
         event("MemberLogin", $member_info);
         return [

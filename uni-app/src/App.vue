@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onLaunch, onShow, onHide } from '@dcloudio/uni-app'
-import { launchInterceptor, saveInviteReferrer } from '@/utils/interceptor'
+import { launchInterceptor, saveInviteReferrer, syncPendingReferrer } from '@/utils/interceptor'
 import { getToken, isWeixinBrowser, getSiteId, currRoute, deepClone, setThemeColor } from '@/utils/common'
 import useMemberStore from '@/stores/member'
 import useConfigStore from '@/stores/config'
@@ -17,8 +17,8 @@ onLaunch((data: any) => {
     redirectToMerchantStore()
     // #endif
 
-    // 添加初始化拦截器
-    launchInterceptor()
+    // 添加初始化拦截器（传入 launch 参数，确保 scene=mid-X / query.mid 先于自动注册落盘）
+    launchInterceptor(data)
     const systemStore = useSystemStore()
 
     // 初始化全局数据
@@ -223,7 +223,9 @@ onLaunch((data: any) => {
 })
 
 onShow(options => {
-    saveInviteReferrer(options?.query?.mid)
+    const enter = typeof uni.getEnterOptionsSync === 'function' ? uni.getEnterOptionsSync() : null
+    saveInviteReferrer(options?.query || enter?.query)
+    syncPendingReferrer()
 })
 
 onHide(() => {

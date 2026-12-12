@@ -4,6 +4,7 @@ import { getMemberInfo as getMemberInfoApi, bindMobile as bindMobileApi } from '
 import { logout } from '@/app/api/auth'
 import useConfigStore from '@/stores/config'
 import { useLogin } from '@/hooks/useLogin'
+import { syncPendingReferrer } from '@/utils/referralSync'
 
 interface Member {
     token: string | null
@@ -31,6 +32,9 @@ const useMemberStore = defineStore('member', {
                 this.info = res.data;
                 uni.setStorageSync('wap_member_info', this.info)
                 uni.setStorageSync('wap_member_id', res.data.member_id)
+                if (Number(this.info?.pid || 0) === 0 && uni.getStorageSync('pid')) {
+                    syncPendingReferrer()
+                }
                 if (this.info.mobile) {
                     uni.removeStorageSync('isBindMobile')
                     uni.setStorageSync('wap_member_mobile', this.info.mobile) // 存储会员手机号，防止重复请求微信获取手机号接口
