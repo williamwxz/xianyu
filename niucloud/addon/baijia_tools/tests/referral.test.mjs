@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { extractInviteMid, normalizeMemberId, applyShareMidToPath, applyShareMidToQuery } from '../uni-app/lib/referral.mjs'
+import { extractInviteMid, normalizeMemberId, applyShareMidToPath, applyShareMidToQuery } from '../../../../uni-app/src/utils/referral.mjs'
 
 test('normalizeMemberId accepts positive member IDs and rejects invalid inputs', () => {
   assert.equal(normalizeMemberId(2), '2')

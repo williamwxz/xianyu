@@ -1,7 +1,7 @@
 import { getToken } from '@/utils/common'
 import request from '@/utils/request'
 import useMemberStore from '@/stores/member'
-import { extractInviteMid, normalizeMemberId } from '@/addon/baijia_tools/lib/referral.mjs'
+import { extractInviteMid, normalizeMemberId } from '@/utils/referral.mjs'
 
 let inflightBind: Promise<void> | null = null
 
