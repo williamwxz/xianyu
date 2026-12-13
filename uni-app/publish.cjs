@@ -130,6 +130,47 @@ const verifyWeappBundle = (mode) => {
         process.exit(1)
     }
     console.log('[publish] Verified mp-weixin utils/request.js contains production API base URL and site ID.')
+
+    // Guard against WeChat Mini Program startup white screen: main-package JS files
+    // must never synchronously require() a module inside a subpackage.
+    const distRoot = path.resolve(`./dist/${mode}/mp-weixin`)
+    const appJsonPath = path.join(distRoot, 'app.json')
+    if (fs.existsSync(appJsonPath)) {
+        const appJson = JSON.parse(fs.readFileSync(appJsonPath, 'utf8'))
+        const subRoots = (appJson.subPackages || appJson.subpackages || [])
+            .map((s) => String(s.root || '').replace(/^\/+|\/+$/g, ''))
+            .filter(Boolean)
+        const violations = []
+        const walk = (dir) => {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, entry.name)
+                const rel = path.relative(distRoot, full).replace(/\\/g, '/')
+                if (entry.isDirectory()) {
+                    if (subRoots.some((r) => rel === r || rel.startsWith(r + '/'))) continue
+                    walk(full)
+                } else if (entry.isFile() && entry.name.endsWith('.js')) {
+                    const src = fs.readFileSync(full, 'utf8')
+                    const re = /\brequire\(\s*["']([^"']+)["']\s*\)/g
+                    let m
+                    while ((m = re.exec(src)) !== null) {
+                        const target = m[1]
+                        if (!target.startsWith('.')) continue
+                        const resolved = path.relative(distRoot, path.resolve(path.dirname(full), target)).replace(/\\/g, '/')
+                        if (subRoots.some((r) => resolved === r || resolved.startsWith(r + '/'))) {
+                            violations.push(`${rel} -> require("${target}") [subpackage ${resolved}]`)
+                        }
+                    }
+                }
+            }
+        }
+        walk(distRoot)
+        if (violations.length) {
+            console.error('[publish] FATAL: Main package synchronously requires subpackage module(s) — causes instant white screen in WeChat Mini Program:')
+            for (const v of violations) console.error('  - ' + v)
+            process.exit(1)
+        }
+        console.log(`[publish] Verified zero main-package -> subpackage sync requires across ${subRoots.length} subpackages.`)
+    }
 }
 
 const listenWeappRunDev = () => {

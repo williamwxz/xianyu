@@ -1,7 +1,7 @@
 import { img, isWeixinBrowser, currRoute, currShareRoute } from '@/utils/common'
 import { DEFAULT_SHARE_TITLE, getDefaultShareImage, buildShareAppPayload, buildShareTimelinePayload } from '@/utils/shareConfig'
 import { resolveCurrentMemberId } from '@/utils/referralSync'
-import { applyShareMidToPath, applyShareMidToQuery } from '@/addon/baijia_tools/lib/referral.mjs'
+import { applyShareMidToPath, applyShareMidToQuery } from '@/utils/referral.mjs'
 import { onShareAppMessage, onShareTimeline } from '@dcloudio/uni-app'
 import { getShareInfo } from '@/app/api/diy';
 import useSystemStore from '@/stores/system';

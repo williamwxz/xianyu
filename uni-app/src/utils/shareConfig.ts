@@ -1,6 +1,6 @@
 import { img, currRoute, currShareRoute } from './common'
 import { resolveCurrentMemberId } from './referralSync'
-import { applyShareMidToPath, applyShareMidToQuery } from '@/addon/baijia_tools/lib/referral.mjs'
+import { applyShareMidToPath, applyShareMidToQuery } from '@/utils/referral.mjs'
 
 export const DEFAULT_SHARE_TITLE = '又便宜好多！快来跟我一起省 🐰'
 export const DEFAULT_SHARE_IMAGE_PATH = 'static/baijia_tools/share-cover.jpg'
