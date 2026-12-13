@@ -60,6 +60,7 @@
 </template>
 
 <script setup>
+import { DEFAULT_AVATAR } from '../../lib/avatar.mjs'
 import { reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
@@ -68,7 +69,6 @@ import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 import BjNav from '../../components/bj-nav.vue'
 
-const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
 const brokenIds = reactive({})
 
 const member = useMemberStore()

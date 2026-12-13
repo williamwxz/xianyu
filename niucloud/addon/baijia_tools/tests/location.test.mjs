@@ -53,5 +53,5 @@ test('home, checkout, order, and mine pages wire dynamic banner, GPS city sync, 
   assert.ok(order.includes('member.getMemberInfo()'), 'dining order page must refresh member store when issued')
 
   const mine = read('../uni-app/pages/mine/index.vue')
-  assert.ok(mine.includes('d.total_saved'), 'mine carrot ticket must include native dining/movie savings')
+  assert.ok(mine.includes('savingsTotal(res.data)'), 'mine carrot ticket must include native dining/movie savings')
 })

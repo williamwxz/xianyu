@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\NativeSavings;
 use core\base\BaseApiService;
 use think\facade\Db;
 
@@ -47,27 +48,25 @@ class CpsOrderApiService extends BaseApiService
 
         $nativeSavedFen = 0;
         $nativeCount = 0;
+        $unpricedCount = 0;
         foreach (['baijia_kfc_order', 'baijia_movie_order'] as $table) {
             try {
                 $rows = Db::name($table)
                     ->where(['site_id' => $this->site_id, 'member_id' => $this->member_id])
                     ->whereIn('state', ['issued', 'pending', 'submitting'])
-                    ->field('state,amount_fen,payload')
-                    ->select()
-                    ->toArray();
-                foreach ($rows as $row) {
-                    $nativeCount++;
-                    $payload = json_decode((string)($row['payload'] ?? ''), true);
-                    if (is_array($payload)) {
-                        $saved = (int)($payload['saved_fen'] ?? 0);
-                        if ($saved <= 0 && !empty($payload['orig_fen'])) {
-                            $saved = max(0, (int)$payload['orig_fen'] - (int)($row['amount_fen'] ?? 0));
-                        }
-                        if ($saved > 0) $nativeSavedFen += $saved;
-                    }
-                }
-            } catch (\Throwable $e) {
-                // Table may not exist on older installations.
+                    ->field('amount_fen,payload')
+                    ->select();
+            } catch (\think\db\exception\PDOException $e) {
+                // Older installations may lack one native table. Surface other database failures.
+                if (($e->getData()['PDO Error Info']['SQLSTATE'] ?? '') !== '42S02') throw $e;
+                continue;
+            }
+            foreach ($rows as $row) {
+                $nativeCount++;
+                $payload = json_decode($row['payload'], true);
+                $saved = is_array($payload) ? NativeSavings::fen($payload, (int)$row['amount_fen']) : null;
+                if ($saved === null) $unpricedCount++;
+                else $nativeSavedFen += $saved;
             }
         }
         $nativeSaved = round($nativeSavedFen / 100, 2);
@@ -78,6 +77,7 @@ class CpsOrderApiService extends BaseApiService
             'native_saved' => $nativeSaved,
             'total_saved' => round($credited + $pending + $nativeSaved, 2),
             'native_order_count' => $nativeCount,
+            'unpriced_order_count' => $unpricedCount,
             'order_count' => $cpsCount + $nativeCount,
             'rate' => (float)env('CPS.MEMBER_RATE', 0.5),
         ];

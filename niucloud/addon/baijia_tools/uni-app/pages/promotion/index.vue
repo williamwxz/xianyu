@@ -229,6 +229,7 @@
 </template>
 
 <script setup>
+import { DEFAULT_AVATAR } from '../../lib/avatar.mjs'
 import { computed, reactive, ref, watch } from 'vue'
 import { onShow, onShareAppMessage } from '@dcloudio/uni-app'
 import { buildShareAppPayload } from '@/utils/shareConfig'
@@ -248,7 +249,6 @@ const SHEET_TITLES = {
   data: '数据说明'
 }
 
-const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
 const member = useMemberStore()
 const report = ref(null)
 const userAvatarBroken = ref(false)

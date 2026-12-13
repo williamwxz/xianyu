@@ -26,10 +26,10 @@ export function levelProgress(levels, growth, currentId) {
     const from = Number(list[i].growth || 0)
     const span = Number(next.growth) - from
     const part = span > 0 ? Math.min(1, Math.max(0, (g - from) / span)) : 0
-    percent = Math.round(((i + part) / (list.length - 1)) * 100)
+    percent = (i + part) * 100 / (list.length - 1)
   }
   return {
-    nodes: list.map((l, k) => ({ id: l.level_id, name: formatLevelName(l.level_name), reached: k <= i, current: k === i, left: list.length > 1 ? Math.round((k / (list.length - 1)) * 100) : 0 })),
+    nodes: list.map((l, k) => ({ id: l.level_id, name: formatLevelName(l.level_name), reached: k <= i, current: k === i, left: list.length > 1 ? k * 100 / (list.length - 1) : 0 })),
     percent,
     growth: g,
     next: next ? { name: formatLevelName(next.level_name), gap: Math.max(0, Number(next.growth) - g) } : null
@@ -71,4 +71,12 @@ export function milkTeaCups(savedAmount, unitPrice = 16.5) {
   const n = Math.max(0, Number(savedAmount) || 0)
   if (n <= 0 || unitPrice <= 0) return 0
   return Math.max(1, Math.round(n / unitPrice))
+}
+
+// Older summary responses may only contain the individual yuan amounts.
+export function savingsTotal(data) {
+  if (!data || [data.total_saved, data.credited, data.pending, data.native_saved].every(v => v == null)) return null
+  const total = Number(data.total_saved ?? (Number(data.credited ?? 0) + Number(data.pending ?? 0) + Number(data.native_saved ?? 0)))
+  if (!Number.isFinite(total) || (total === 0 && Number(data.unpriced_order_count) > 0)) return null
+  return total
 }
