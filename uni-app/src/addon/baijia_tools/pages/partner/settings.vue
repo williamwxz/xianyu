@@ -87,10 +87,13 @@ import { reactive, ref } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
-import { uploadImage } from '@/app/api/system'
+import { fetchBase64Image, uploadImage } from '@/app/api/system'
+import { uploadLocalImage } from '../../lib/avatar.mjs'
 import BjNav from '../../components/bj-nav.vue'
 
 const saving = ref(false)
+const uploading = ref(false)
+const shopLoaded = ref(false)
 const wxPrivacyPopupRef = ref(null)
 const buttonCount = ref(0)
 const goodsCount = ref(0)
@@ -114,13 +117,24 @@ function onRegion(e) {
 }
 
 function chooseAvatar() {
+  if (uploading.value) return
   uni.chooseImage({
     count: 1,
-    success: ({ tempFilePaths }) => {
-      if (!tempFilePaths?.[0]) return
-      uploadImage({ filePath: tempFilePaths[0], name: 'file' })
-        .then((res) => { if (res.data?.url) form.avatar = res.data.url })
-        .catch(() => uni.showToast({ title: '头像上传失败', icon: 'none' }))
+    sizeType: ['compressed'],
+    success: async ({ tempFilePaths }) => {
+      const filePath = tempFilePaths?.[0]
+      if (!filePath) return
+      uploading.value = true
+      uni.showLoading({ title: '上传中' })
+      try {
+        form.avatar = await uploadLocalImage(filePath, { fetchBase64Image, uploadImage })
+      } catch (err) {
+        const msg = (err && typeof err.msg === 'string' && err.msg) ? err.msg : '头像上传失败'
+        uni.showToast({ title: msg, icon: 'none' })
+      } finally {
+        uploading.value = false
+        uni.hideLoading()
+      }
     }
   })
 }
@@ -141,10 +155,13 @@ async function save() {
 }
 
 onShow(() => {
+  if (uploading.value || shopLoaded.value) return
   request.get('baijia_tools/partner/shop', {}, { showErrorMessage: false })
     .then(({ data }) => {
+      if (uploading.value) return
       const s = data.shop
       if (!s) return
+      shopLoaded.value = true
       Object.assign(form, {
         shop_name: s.shop_name || '',
         avatar: s.avatar || '',

@@ -102,7 +102,7 @@ test('Mine, Profile, Promotion and Team share the Moonvy headshot and resolve me
   assert.ok(fs.existsSync(new URL('../uni-app/static/design/mine/default-avatar.png', import.meta.url)))
   for (const page of ['mine/index', 'profile/index', 'promotion/index', 'promotion/team']) {
     const src = fs.readFileSync(new URL(`../uni-app/pages/${page}.vue`, import.meta.url), 'utf8')
-    assert.match(src, /import \{ DEFAULT_AVATAR \} from '..\/..\/lib\/avatar.mjs'/)
+    assert.match(src, /import \{[^}]*\bDEFAULT_AVATAR\b[^}]*\} from '..\/..\/lib\/avatar.mjs'/)
     assert.match(src, /img\([^)]+\.headimg\) : DEFAULT_AVATAR/)
   }
 })

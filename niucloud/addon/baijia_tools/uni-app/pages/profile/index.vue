@@ -69,12 +69,12 @@
 </template>
 
 <script setup>
-import { DEFAULT_AVATAR } from '../../lib/avatar.mjs'
+import { DEFAULT_AVATAR, uploadLocalImage } from '../../lib/avatar.mjs'
 import { computed, reactive, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
 import { img } from '@/utils/common'
-import { uploadImage } from '@/app/api/system'
+import { fetchBase64Image, uploadImage } from '@/app/api/system'
 import { bindMobile } from '@/app/api/member'
 import { explainPhoneError } from '../../lib/wechat-phone.mjs'
 import { checkNeedPrivacyPrompt, clearPrivacyAccepted, isPrivacyDeniedDetail } from '@/utils/privacyConsent'
@@ -85,6 +85,7 @@ const JOBS = ['上班族', '自由职业', '学生', '宝妈', '个体商户', '
 const avatarBroken = ref(false)
 const memberStore = useMemberStore()
 const saving = ref(false)
+const uploading = ref(false)
 const dirty = ref(false)
 const loaded = ref(false)
 const form = reactive({
@@ -108,9 +109,12 @@ onShow(() => {
     useLogin().setLoginBack({ url: '/addon/baijia_tools/pages/profile/index' })
     return
   }
+  // Returning from chooseAvatar/album triggers onShow again; never overwrite unsaved edits or an in-flight upload.
+  if (uploading.value || dirty.value) return
   loaded.value = false
   request.get('baijia_tools/profile', {}, { showErrorMessage: false })
     .then(({ data }) => {
+      if (uploading.value || dirty.value) return
       Object.assign(form, {
         nickname: data.nickname || '',
         headimg: data.headimg || '',
@@ -127,14 +131,23 @@ onShow(() => {
     .catch(() => { loaded.value = true })
 })
 
-function onChooseAvatar(e) {
+async function onChooseAvatar(e) {
   const filePath = e.detail?.avatarUrl
-  if (!filePath) return
-  uploadImage({ filePath, name: 'file' })
-    .then((res) => {
-      if (res.data?.url) form.headimg = res.data.url
-    })
-    .catch(() => uni.showToast({ title: '头像上传失败', icon: 'none' }))
+  if (!filePath || uploading.value) return
+  uploading.value = true
+  uni.showLoading({ title: '上传中' })
+  try {
+    const url = await uploadLocalImage(filePath, { fetchBase64Image, uploadImage })
+    form.headimg = url
+    dirty.value = true
+    uni.showToast({ title: '头像已更新，请点保存', icon: 'none' })
+  } catch (err) {
+    const msg = (err && typeof err.msg === 'string' && err.msg) ? err.msg : '头像上传失败'
+    uni.showToast({ title: msg, icon: 'none' })
+  } finally {
+    uploading.value = false
+    uni.hideLoading()
+  }
 }
 
 const wxPrivacyPopupRef = ref(null)
