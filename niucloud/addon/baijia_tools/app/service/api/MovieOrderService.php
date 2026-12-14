@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\NativeSavings;
 use addon\baijia_tools\app\service\core\MovieGateway;
 use addon\baijia_tools\app\service\core\MovieFulfillment;
 use core\exception\ApiException;
@@ -62,8 +63,8 @@ class MovieOrderService extends NativeOrderService
         if ($state === 'quoted' && $row['expires_at'] <= time()) $state = 'expired';
         if ($state === 'paying' && $row['expires_at'] <= time()) $state = 'payment_check';
         $amountFen = (int)$row['amount_fen'];
-        $origFen = (int)($p['orig_fen'] ?? 0);
-        $savedFen = (int)($p['saved_fen'] ?? max(0, $origFen - $amountFen));
+        $savedFen = NativeSavings::fen($p, $amountFen) ?? 0;
+        $origFen = $amountFen + $savedFen;
         $growthPoints = (int)($p['growth_awarded'] ?? $p['growth_points'] ?? MovieFulfillment::calcGrowthPoints($amountFen));
         return ['id'=>$row['sn'],'title'=>$p['show']['film'],'cinema'=>$p['show']['cinema'],'time'=>$p['show']['time'],
             'seat'=>$p['params']['seat'],'state'=>$state,'status'=>MovieFulfillment::LABELS[$state],

@@ -73,7 +73,7 @@ test('kfc-cart auto-fills required combo defaults, scales fixed items by qty, an
   assert.match(kfc, /childrenWide/, 'kfc spec chips must use uniform width per group')
   assert.match(dining, /function isWideChipGroup/, 'dining spec chips must use uniform width per group')
   assert.match(dining, /\* draft\.qty/, 'dining fixed spec quantities must scale with draft.qty')
-  assert.match(promo, /rabbits\/lv1\.png/, 'promotion page must use rabbit default avatar')
+  assert.match(promo, /DEFAULT_AVATAR/, 'promotion page must use the shared default avatar')
   assert.doesNotMatch(promo, /avatar-empty/, 'promotion page must not fall back to text 省 avatar')
 })
 

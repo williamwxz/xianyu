@@ -1,6 +1,7 @@
 <?php
 namespace addon\baijia_tools\app\service\api;
 
+use addon\baijia_tools\app\service\core\NativeSavings;
 use addon\baijia_tools\app\service\core\DiningShare;
 use addon\baijia_tools\app\service\core\DiningNotifyService;
 use addon\baijia_tools\app\service\core\KfcGateway;
@@ -117,8 +118,8 @@ class KfcOrderService extends NativeOrderService
         $pf = (string)($payload['params']['pf'] ?? 'kfc');
         $brandNames = ['kfc'=>'肯德基','mdl'=>'麦当劳','xbk'=>'星巴克','nx'=>'奈雪的茶','bsk'=>'必胜客'];
         $amountFen = (int)$row['amount_fen'];
-        $origFen = (int)($payload['orig_fen'] ?? 0);
-        $savedFen = (int)($payload['saved_fen'] ?? max(0, $origFen - $amountFen));
+        $savedFen = NativeSavings::fen($payload, $amountFen) ?? 0;
+        $origFen = $amountFen + $savedFen;
         $growthPoints = (int)($payload['growth_awarded'] ?? $payload['growth_points'] ?? KfcFulfillment::calcGrowthPoints($amountFen));
         return [
             'id'=>$row['sn'],

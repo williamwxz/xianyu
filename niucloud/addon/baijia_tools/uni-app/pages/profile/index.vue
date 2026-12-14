@@ -69,6 +69,7 @@
 </template>
 
 <script setup>
+import { DEFAULT_AVATAR } from '../../lib/avatar.mjs'
 import { computed, reactive, ref, watch } from 'vue'
 import { onShow } from '@dcloudio/uni-app'
 import request from '@/utils/request'
@@ -81,7 +82,6 @@ import useMemberStore from '@/stores/member'
 import { useLogin } from '@/hooks/useLogin'
 
 const JOBS = ['上班族', '自由职业', '学生', '宝妈', '个体商户', '企业管理', '其他']
-const DEFAULT_AVATAR = '/addon/baijia_tools/static/design/rabbits/lv1.png'
 const avatarBroken = ref(false)
 const memberStore = useMemberStore()
 const saving = ref(false)
